@@ -73,36 +73,18 @@ export const generator_1172 = {
       </table>
     `;
 
-    // 5. Build Explanation
-    const explanation = `
-      The slope of a line is the change in $y$ divided by the change in $x$: $m = \\frac{y_2 - y_1}{x_2 - x_1}$.
-      We are given that the slope is ${slope}.
-      <br/><br/>
-      <strong>1. Find $k$:</strong>
-      Using the points $(${x1}, ${y1})$ and $(k, ${y2})$:
-      $$ \\frac{${y2} - ${y1}}{k - ${x1}} = ${slope} $$
-      $$ \\frac{${y2 - y1}}{k - ${x1}} = ${slope} $$
-      Multiply both sides by $(k - ${x1})$:
-      $$ ${y2 - y1} = ${slope}(k - ${x1}) $$
-      Divide by ${slope}:
-      $$ ${ (y2 - y1) / slope } = k - ${x1} $$
-      $$ k = ${ (y2 - y1) / slope } + ${x1} = ${k} $$
-      <br/>
-      <strong>2. Find $n$:</strong>
-      Using the points $(${x1}, ${y1})$ and $(${x3}, n)$:
-      $$ \\frac{n - ${y1}}{${x3} - ${x1}} = ${slope} $$
-      $$ \\frac{n - ${y1}}{${x3 - x1}} = ${slope} $$
-      Multiply both sides by ${x3 - x1}:
-      $$ n - ${y1} = ${slope} \\cdot ${x3 - x1} $$
-      $$ n - ${y1} = ${slope * (x3 - x1)} $$
-      $$ n = ${slope * (x3 - x1)} + ${y1} = ${n} $$
-      <br/>
-      <strong>3. Calculate sum:</strong>
-      $$ k + n = ${k} + ${n} = ${sum} $$
-    `;
+    // 5. Build Explanation. Before: a bold, numbered HTML outline with no
+    // "The correct answer is" lead, and the stem said "The table below".
+    const explanation = `The correct answer is ${sum}. The slope of a line through two points is the change in $y$ divided by the change in $x$, and the slope of this line is ${slope}.
+
+Using the points $(${x1}, ${y1})$ and $(k, ${y2})$ gives $\\frac{${y2} - ${y1}}{k - ${x1}} = ${slope}$, or $\\frac{${y2 - y1}}{k - ${x1}} = ${slope}$. Multiplying both sides by $k - ${x1}$ gives $${y2 - y1} = ${slope}(k - ${x1})$. Dividing both sides by ${slope} gives $${(y2 - y1) / slope} = k - ${x1}$, so $k = ${k}$.
+
+Using the points $(${x1}, ${y1})$ and $(${x3}, n)$ gives $\\frac{n - ${y1}}{${x3} - ${x1}} = ${slope}$, or $\\frac{n - ${y1}}{${x3 - x1}} = ${slope}$. Multiplying both sides by ${x3 - x1} gives $n - ${y1} = ${slope * (x3 - x1)}$, so $n = ${n}$.
+
+Therefore, $k + n = ${k} + ${n} = ${sum}$.`;
 
     return {
-      questionText: `The table below shows the coordinates of three points on a line, where $k$ and $n$ are constants. If the slope of the line is ${slope}, what is the value of $k + n$?`,
+      questionText: `The table shows the coordinates of three points on a line, where $k$ and $n$ are constants. If the slope of the line is ${slope}, what is the value of $k + n$?`,
       figureCode: tableHTML, // Table goes here for proper centering
       options: [], // Fill-in-the-blank
       correctAnswer: sum.toString(),
