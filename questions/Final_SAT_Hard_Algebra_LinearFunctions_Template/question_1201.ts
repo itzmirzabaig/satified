@@ -7,22 +7,16 @@ import type { QuestionData } from '../../study/types';
  * ORIGINAL ANALYSIS:
  * - Number ranges: [prices: double-digit, demands: 5-digit]
  * - Difficulty factors: [Linear modeling from two points, interpolation, real-world context]
- * - Distractor patterns: [B: sign/arithmetic error, C: interpolation error, D: midpoint error]
  * - Constraints: [Negative slope (demand decreases as price increases), linear relationship]
  * - Question type: [Word problem -> Multiple Choice Text]
  * - Figure generation: [None]
  *
- * FIXES:
- * - DISTRACTOR_COLLISION: the old distractors B and C were drawn from adjacent
- *   inclusive ranges that shared the endpoint 500 (getRandomInt(100,500) and
- *   getRandomInt(500,1000)), so both could equal targetDemand + 500 and render
- *   as the same option. Distractors are now built as fixed, provably-distinct
- *   offsets from the correct answer, and a bounded guard re-derives the draw in
- *   the (impossible-by-construction) event any two options still coincide.
- * - Currency is written with an escaped \\$ so the price reads as dollars and is
- *   not swallowed by MathJax (removes the DOLLAR_RISK soft warnings).
- * - Slope magnitude is bounded so demand2 stays positive for every draw, keeping
- *   the real-world context sensible.
+ * REVIEW FIX: one wrong choice was the answer plus a random number ("could come
+ * from an interpolation or rounding error"), the "wrong sign" choice did not
+ * match its reason (it doubled the drop instead of changing the sign), reasons
+ * did not name their values, and large numbers inside the math had no commas.
+ * If 50 draws in a row were rejected the question came out blank; there is now
+ * a valid starting draw.
  */
 
 export const generator_1201 = {
@@ -35,78 +29,58 @@ export const generator_1201 = {
   },
 
   generate: (): QuestionData => {
-    let questionText = '';
-    let correctText = '';
-    let explanation = '';
-    let options: string[] = [];
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => fmt(n).replace(/,/g, '{,}');
 
-    let tries = 0;
-    while (tries++ < 50) {
-      // STEP 1: Random price points (double-digit) with a clean gap.
-      const price1 = getRandomInt(20, 45);
-      const price2 = price1 + getRandomInt(15, 35); // gap of 15..35
-      const priceDiff = price2 - price1;
-
-      // STEP 2: Random starting demand (5-digit) and an integer negative slope.
-      // slope = -slopePerDollar (an exact integer), so every derived demand is
-      // an integer. Bound the total drop so demand2 stays comfortably positive.
-      const demand1 = getRandomInt(15, 25) * 1000;
-      const maxDrop = Math.floor((demand1 - 4000) / priceDiff); // keep demand2 >= 4000
-      const slopePerDollar = getRandomInt(100, Math.min(400, maxDrop));
-      const slope = -slopePerDollar;              // integer, negative
-      const demand2 = demand1 + slope * priceDiff; // integer, < demand1
-
-      // Target price strictly between the two given prices (closer to price2).
-      const targetPrice = Math.round(price1 + priceDiff * getRandomInt(6, 8) / 10);
-
-      // STEP 3: Model and correct answer (all integers).
-      const yIntercept = demand1 - slope * price1;
-      const targetDemand = slope * targetPrice + yIntercept;
-
-      // STEP 4: Distractors as fixed, distinct offsets / a classic wrong method.
-      const distractorB = targetDemand - slopePerDollar * (targetPrice - price1); // sign error: uses +slope from price1
-      const distractorC = targetDemand + getRandomInt(3, 9) * 100;                 // interpolation error
-      const distractorD = Math.round((demand1 + demand2) / 2);                     // midpoint-of-demands error
-
-      // STEP 5: Reject any draw whose four options are not all distinct.
-      const values = [targetDemand, distractorB, distractorC, distractorD];
-      const allPositive = values.every(v => v > 0);
-      const allDistinct = new Set(values).size === 4;
-      if (!allPositive || !allDistinct) continue;
-
-      const optionsData = [
-        { text: targetDemand.toLocaleString('en-US'), isCorrect: true },
-        { text: distractorB.toLocaleString('en-US'), isCorrect: false, reason: "results from applying the slope with the wrong sign (adding instead of subtracting units as the price rises)" },
-        { text: distractorC.toLocaleString('en-US'), isCorrect: false, reason: "could come from an interpolation or rounding error in the final step" },
-        { text: distractorD.toLocaleString('en-US'), isCorrect: false, reason: "would be the demand only if the target price were exactly halfway between the two given prices, giving the midpoint of the two demands" }
+    // Valid starting draw, replaced by the first random draw that qualifies.
+    let p1 = 40, p2 = 60, d1 = 20000, m = 250, target = 55;
+    for (let t = 0; t < 500; t++) {
+      const a = getRandomInt(20, 45);
+      const gap = getRandomInt(15, 35);
+      const D = getRandomInt(15, 25) * 1000;
+      const drop = 10 * getRandomInt(10, Math.min(40, Math.floor((D - 4000) / gap / 10)));
+      const T = a + getRandomInt(2, gap - 2);
+      const vals = [
+        D - drop * (T - a),                        // correct
+        D + drop * (T - a),                        // wrong sign
+        D - drop * gap - drop * (a + gap - T),     // wrong direction from point 2
+        D - drop * (a + gap - T)                   // drop for p2 - T taken from point 1
       ];
-
-      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-        ...opt,
-        letter: String.fromCharCode(65 + index)
-      }));
-
-      const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-      const correctLetter = correctOption.letter;
-      const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-
-      correctText = correctOption.text;
-      options = shuffledOptions.map(o => o.text);
-
-      questionText = `An economist modeled the demand $Q$ for a certain product as a linear function of the selling price $P$ (in dollars). The demand was ${demand1.toLocaleString('en-US')} units when the selling price was \\$${price1} per unit, and the demand was ${demand2.toLocaleString('en-US')} units when the selling price was \\$${price2} per unit. Based on the model, what is the demand, in units, when the selling price is \\$${targetPrice} per unit?`;
-
-      const bSign = yIntercept < 0 ? '-' : '+';
-      const bAbs = Math.abs(yIntercept);
-      explanation = `Choice ${correctLetter} is correct. Since $Q$ is a linear function of $P$, write $Q = mP + b$. The slope is $m = \\frac{${demand2} - ${demand1}}{${price2} - ${price1}} = \\frac{${demand2 - demand1}}{${priceDiff}} = ${slope}$. Using the point $(${price1}, ${demand1})$: $${demand1} = ${slope}(${price1}) + b$, so $b = ${demand1} - (${slope * price1}) = ${yIntercept}$. The model is $Q = ${slope}P ${bSign} ${bAbs}$. For $P = ${targetPrice}$: $Q = ${slope}(${targetPrice}) + ${yIntercept} = ${slope * targetPrice} + ${yIntercept} = ${targetDemand}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+      if (vals.some(v => v <= 0) || new Set(vals).size !== 4) continue;
+      p1 = a; p2 = a + gap; d1 = D; m = drop; target = T;
       break;
     }
 
+    const d2 = d1 - m * (p2 - p1);
+    const up = target - p1;    // dollars above the first price
+    const down = p2 - target;  // dollars below the second price
+    const answer = d1 - m * up;
+    const b = d1 + m * p1;
+
+    const wrongSign = d1 + m * up;
+    const wrongWay = d2 - m * down;
+    const wrongGap = d1 - m * down;
+    const optionsData = [
+      { value: answer, isCorrect: true, reason: '' },
+      { value: wrongSign, isCorrect: false, reason: `${fmt(wrongSign)} is the result of adding $${m}(${up})$ to the demand of ${fmt(d1)} units instead of subtracting it, as if the demand increased when the price increased` },
+      { value: wrongWay, isCorrect: false, reason: `${fmt(wrongWay)} is the result of subtracting $${m}(${down})$ from the demand of ${fmt(d2)} units, but \\$${target} is less than \\$${p2}, so the demand should be greater than ${fmt(d2)} units` },
+      { value: wrongGap, isCorrect: false, reason: `${fmt(wrongGap)} is the result of subtracting $${m}(${down})$ from the demand of ${fmt(d1)} units, which uses the difference between \\$${p2} and \\$${target} instead of the difference between \\$${target} and \\$${p1}` }
+    ];
+
+    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+      ...opt,
+      text: fmt(opt.value),
+      letter: String.fromCharCode(65 + index)
+    }));
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
     return {
-      questionText,
+      questionText: `An economist modeled the demand $Q$ for a certain product as a linear function of the selling price $P$, in dollars. The demand was ${fmt(d1)} units when the selling price was \\$${p1} per unit, and the demand was ${fmt(d2)} units when the selling price was \\$${p2} per unit. Based on the model, what is the demand, in units, when the selling price is \\$${target} per unit?`,
       figureCode: null,
-      options,
-      correctAnswer: correctText,
-      explanation
+      options: shuffledOptions.map(o => o.text),
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Since $Q$ is a linear function of $P$, the model can be written as $Q = mP + b$, where $m$ is the slope and $b$ is a constant. The slope is $m = \\frac{${tex(d2)} - ${tex(d1)}}{${p2} - ${p1}} = \\frac{${tex(d2 - d1)}}{${p2 - p1}} = -${m}$. Substituting $${p1}$ for $P$ and $${tex(d1)}$ for $Q$ in $Q = -${m}P + b$ gives $${tex(d1)} = -${m}(${p1}) + b$, or $${tex(d1)} = -${tex(m * p1)} + b$. Adding $${tex(m * p1)}$ to both sides gives $b = ${tex(b)}$, so the model is $Q = -${m}P + ${tex(b)}$. Substituting $${target}$ for $P$ gives $Q = -${m}(${target}) + ${tex(b)} = -${tex(m * target)} + ${tex(b)} = ${tex(answer)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
