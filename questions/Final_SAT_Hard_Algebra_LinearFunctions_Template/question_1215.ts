@@ -32,7 +32,9 @@ export const generator_1215 = {
     
     // 2. Generate Table Points
     // Pick integer x-values
-    const x1 = getRandomInt(-10, -5);
+    let x1 = getRandomInt(-10, -5);
+    // Keep the first y-value from being 0 so that the slope work never subtracts 0.
+    while (m * x1 + b === 0) x1 = getRandomInt(-10, -5);
     const x2 = getRandomInt(5, 10);
     
     const y1 = m * x1 + b;
@@ -98,22 +100,20 @@ export const generator_1215 = {
     `;
 
     // 5. Explanation
-    const explanation = `
-      To find the value of $a$, we first determine the equation of the line passing through the points given in the table: $(${x1}, ${y1})$ and $(${x2}, ${y2})$.
-      <br/><br/>
-      <strong>1. Find the slope ($m$):</strong>
-      $$ m = \\frac{y_2 - y_1}{x_2 - x_1} = \\frac{${y2} - (${y1})}{${x2} - (${x1})} = \\frac{${y2 - y1}}{${x2 - x1}} = ${m} $$       <br/>
-      <strong>2. Find the y-intercept ($b$):</strong>
-      Using point-slope form with $(${x2}, ${y2})$:
-      $$ y = mx + b $$       $$ ${y2} = ${m}(${x2}) + b $$       $$ ${y2} = ${m * x2} + b $$       $$ b = ${y2} - ${m * x2} = ${b} $$       So the equation is $y = ${m}x + ${b}$.
-      <br/><br/>
-      <strong>3. Evaluate at $x = ${inputFracDisplay}$:</strong>
-      Substitute $x = ${inputFracDisplay}$ into the equation to find $y$ (which is $a$):
-      $$ a = ${m}\\left(${inputFracDisplay}\\right) + ${b} $$       $$ a = \\frac{${m * frac.n}}{${frac.d}} + \\frac{${b * frac.d}}{${frac.d}} $$       $$ a = \\frac{${m * frac.n} + ${b * frac.d}}{${frac.d}} = \\frac{${numerator}}{${denominator}} $$       Simplify the fraction:
-      $$ a = ${answerDisplay} $$     `;
+    // Before: bold numbered headings, no "The correct answer is" sentence, the bare
+    // "$y_2 - (y_1)$" style setup, and no decimal form of the answer.
+    const decimalAnswer = numerator / denominator;
+    const answerSentence = simpleDen === 1
+      ? `The correct answer is $${simpleNum}$.`
+      : `The correct answer is $${answerDisplay}$, which can also be entered as $${decimalAnswer}$.`;
+    const paren = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+
+    const explanation = `${answerSentence} The line passes through the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$ from the table. Its slope is $\\frac{${y2} - ${paren(y1)}}{${x2} - (${x1})} = \\frac{${y2 - y1}}{${x2 - x1}} = ${m}$, so the equation of the line can be written as $y = ${m}x + b$, where $b$ is a constant. Substituting $${x2}$ for $x$ and $${y2}$ for $y$ gives $${y2} = ${m}(${x2}) + b$, or $${y2} = ${m * x2} + b$. Subtracting $${m * x2}$ from both sides gives $b = ${b}$, so the equation is $y = ${m}x + ${b}$. Since the line passes through $(${inputFracDisplay}, a)$, substituting $${inputFracDisplay}$ for $x$ and $a$ for $y$ gives $a = ${m}\\left(${inputFracDisplay}\\right) + ${b}$, or $a = ${answerDisplay}$.`;
 
     return {
-      questionText: `The table shows two values of $x$ and their corresponding values of $y$. The graph of the linear equation representing this relationship passes through the point $(${inputFracDisplay}, a)$. What is the value of $a$? (Enter your answer as a fraction or decimal.)`,
+      // "Enter your answer as a fraction or decimal" was dropped: the answer is
+      // sometimes a whole number.
+      questionText: `The table shows two values of $x$ and their corresponding values of $y$. The graph of the linear equation representing this relationship passes through the point $(${inputFracDisplay}, a)$. What is the value of $a$?`,
       figureCode: tableHTML,
       options: [], // Fill-in-the-blank
       correctAnswer: correctAnswer,
