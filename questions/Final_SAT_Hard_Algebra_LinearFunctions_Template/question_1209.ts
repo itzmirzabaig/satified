@@ -7,8 +7,7 @@ import type { QuestionData } from '../../study/types';
  * ORIGINAL ANALYSIS:
  * - Number ranges: [base price: 2.74 (decimal), rate: 0.19 (decimal), months: 3]
  * - Difficulty factors: [Interpreting linear model in point-slope form, understanding what constant represents]
- * - Distractor patterns: [A: rate of change, B: total difference, C: wrong date]
- * - Constraints: [F(x) = 2.74 - 0.19(x-3), interpret constant 2.74]
+ * - Constraints: [F(x) = 2.74 - 0.19(x-3), interpret 2.74 or 0.19]
  * - Question type: [Word problem → Multiple Choice Text]
  * - Figure generation: [None]
  */
@@ -23,52 +22,48 @@ export const generator_1209 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Base price (2.00-3.99 range), stored in cents to avoid float artifacts.
+    // Before: random prices were presented as real US Department of Energy data, and
+    // January and February ends kept the starting year ("from September 1, 2016, to
+    // January 1, 2016"). It also always asked about the same constant.
     const basePriceCents = getRandomInt(200, 399);
-    const basePrice = (basePriceCents / 100).toFixed(2); // e.g. "2.74"
-
-    // Rate of decrease (0.10-0.30 range), stored in cents.
     const rateCents = getRandomInt(10, 30);
-    const rate = (rateCents / 100).toFixed(2); // e.g. "0.19"
-
-    // Reference month (2-5), which indexes into the month list below.
     const refMonth = getRandomInt(2, 5);
+    const dollars = (cents: number) => (cents / 100).toFixed(2);
+    const basePrice = dollars(basePriceCents);
+    const rate = dollars(rateCents);
+    const drop = dollars(rateCents * refMonth);
+    const priceAtStart = dollars(basePriceCents + rateCents * refMonth);
 
-    // Month names: index 0 is the start month, index refMonth is the end month.
-    const months = ['September', 'October', 'November', 'December', 'January', 'February'];
-    const startMonth = months[0];
-    const endMonth = months[refMonth];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const startIndex = getRandomInt(0, 11);
+    const startYear = getRandomInt(2014, 2019);
+    const startDate = `${months[startIndex]} 1, ${startYear}`;
+    const endDate = `${months[(startIndex + refMonth) % 12]} 1, ${startYear + (startIndex + refMonth > 11 ? 1 : 0)}`;
 
-    const year = 2014 + getRandomInt(0, 5); // 2014-2019
-
-    // F(0) = base - rate*(0 - refMonth) = base + rate*refMonth (all in cents → exact).
-    const priceAtMonth0Cents = basePriceCents + rateCents * refMonth;
-    const priceAtMonth0 = (priceAtMonth0Cents / 100).toFixed(2);
-    // Difference F(refMonth) - F(0) = base - (base + rate*refMonth) = -rate*refMonth.
-    const differenceCents = -(rateCents * refMonth);
-    const difference = (differenceCents / 100).toFixed(2); // negative, e.g. "-0.57"
-
-    // STEP 2: Create options
-    const correctText = `The average price per gallon on ${endMonth} 1, ${year}`;
+    const askRate = getRandomInt(0, 1) === 1;
+    const asked = askRate ? rate : basePrice;
 
     const optionsData = [
       {
         text: `The average monthly decrease in the price per gallon`,
-        isCorrect: false,
-        reason: `the value \\$${basePrice} is a constant term, not a coefficient of $x$, so it cannot represent a rate of change in price`
+        isCorrect: askRate,
+        reason: askRate ? '' : `the average monthly decrease is \\$${rate}, the number multiplied by $(x-${refMonth})$, not \\$${basePrice}`
       },
       {
-        text: `The difference in the average price per gallon from ${startMonth} 1, ${year}, to ${endMonth} 1, ${year}`,
+        text: `The difference in the average price per gallon from ${startDate}, to ${endDate}`,
         isCorrect: false,
-        reason: `that difference is $F(${refMonth})-F(0)=${basePrice}-${priceAtMonth0}=${difference}$, not $${basePrice}$`
+        reason: `the price decreased by $${refMonth}(${rate})=${drop}$ dollars over those ${refMonth} months, so this difference is \\$${drop}, not \\$${asked}`
       },
       {
-        text: `The average price per gallon on ${startMonth} 1, ${year}`,
+        text: `The average price per gallon on ${startDate}`,
         isCorrect: false,
-        reason: `the average price on ${startMonth} 1 would be $F(0)=${basePrice}-${rate}(0-${refMonth})=${priceAtMonth0}$, not $${basePrice}$`
+        reason: `the average price on ${startDate}, is $F(0)=${basePrice}-${rate}(0-${refMonth})=${priceAtStart}$ dollars, not \\$${asked}`
       },
-      { text: correctText, isCorrect: true }
+      {
+        text: `The average price per gallon on ${endDate}`,
+        isCorrect: !askRate,
+        reason: askRate ? `the average price on ${endDate}, is $F(${refMonth})=${basePrice}-${rate}(${refMonth}-${refMonth})=${basePrice}$ dollars, not \\$${rate}` : ''
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -76,16 +71,19 @@ export const generator_1209 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
+    const solution = askRate
+      ? `In the function $F(x)=${basePrice}-${rate}(x-${refMonth})$, each time $x$ increases by 1, the value of $F(x)$ decreases by ${rate}. Since $x$ is the number of months after ${startDate}, and $F(x)$ is the average price per gallon in dollars, the model estimates that the average price per gallon decreased by \\$${rate} each month. Therefore, ${rate} estimates the average monthly decrease in the price per gallon.`
+      : `In the function $F(x)=${basePrice}-${rate}(x-${refMonth})$, the value of $F(x)$ is ${basePrice} when $x-${refMonth}=0$, which is when $x=${refMonth}$. Since $x$ is the number of months after ${startDate}, the value $x=${refMonth}$ represents ${endDate}. Therefore, ${basePrice} estimates the average price per gallon, in dollars, on ${endDate}.`;
+
     return {
-      questionText: `According to data provided by the US Department of Energy, the average price per gallon of regular gasoline in the United States from ${startMonth} 1, ${year}, to ${endMonth} 1, ${year}, is modeled by the function $F$ defined below, where $F(x)$ is the average price per gallon, in dollars, $x$ months after ${startMonth} 1. $$F(x)=${basePrice}-${rate}(x-${refMonth})$$ The constant $${basePrice}$ in this function estimates which of the following?`,
+      questionText: `The average price per gallon of regular gasoline in a certain region from ${startDate}, to ${endDate}, is modeled by the function $F$ defined by the given equation, where $F(x)$ is the average price per gallon, in dollars, $x$ months after ${startDate}. $$F(x)=${basePrice}-${rate}(x-${refMonth})$$ The constant $${asked}$ in this function estimates which of the following?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Because $${basePrice}$ is the constant term, it represents an actual price rather than a measure of change. To find which price, solve $F(x)=${basePrice}$: setting $${basePrice}=${basePrice}-${rate}(x-${refMonth})$ gives $0=-${rate}(x-${refMonth})$, so $x=${refMonth}$. Thus the model estimates an average price of \\$${basePrice} per gallon ${refMonth} months after ${startMonth} 1, ${year}, which is ${endMonth} 1, ${year}. Choice ${incorrectOptions[0].letter} is incorrect because ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
