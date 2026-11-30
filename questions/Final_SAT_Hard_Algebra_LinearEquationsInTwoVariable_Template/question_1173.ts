@@ -43,9 +43,12 @@ export const generator_1173 = {
     // STEP 2: x-intercept = slopeDen * t so y-intercept is an integer.
     const t = getRandomInt(1, 3);
     const xIntercept = slopeDen * t;          // integer, >= 2
-    const bShifted = slopeNum * t;            // integer y-intercept of shifted line, 1..9
+    const bShifted = slopeNum * t;            // integer y-intercept of shifted line, 1..12
 
-    const shift = getRandomInt(10, 20);       // vertical shift, integer
+    // Before: bShifted can reach 12, so a shift of 12 gave f(x) = ... + 0.
+    // The redraw keeps shift > bShifted, so the constant of f is always negative.
+    let shift = getRandomInt(10, 20);         // vertical shift, integer
+    while (shift <= bShifted) shift = getRandomInt(10, 20);
     const bOriginal = bShifted - shift;       // constant of f(x); always negative here
 
     const slopeStr = `-\\frac{${slopeNum}}{${slopeDen}}`;
@@ -55,9 +58,9 @@ export const generator_1173 = {
     const eqn = (c: number) => `f(x) = ${slopeStr}x ${term(c)}`;
 
     // Distractor constants (all compared on the constant term; slope identical).
-    const cCorrect = bOriginal;            // negative:  [1*1-20 .. 3*3-10] = [-19 .. -1]
-    const cAdd = bShifted + shift;         // positive:  [11 .. 29]  (added instead of subtracted)
-    const cNoShift = bShifted;             // positive:  [1 .. 9]    (ignored the shift)
+    const cCorrect = bOriginal;            // negative:  [-19 .. -1], since shift > bShifted
+    const cAdd = bShifted + shift;         // positive:  [11 .. 32]  (added instead of subtracted)
+    const cNoShift = bShifted;             // positive:  [1 .. 12]   (ignored the shift)
     const cOnlyShift = -shift;             // negative:  [-20 .. -10] (subtracted shift only)
     // Guard analysis (no collisions possible):
     //   cCorrect vs cOnlyShift: differ by bShifted >= 1  -> never equal
@@ -65,11 +68,13 @@ export const generator_1173 = {
     //   cAdd vs cNoShift: differ by shift >= 10          -> never equal
     //   cOnlyShift vs positives: negative vs positive    -> never equal
 
+    // Before: the reasons did not name the constants, and each option text
+    // carried its own "A. " prefix on top of the letter the page already shows.
     const optionsData = [
-      { text: `$${eqn(cCorrect)}$`, isCorrect: true },
-      { text: `$${eqn(cAdd)}$`, isCorrect: false, reason: "adds the shift instead of subtracting it" },
-      { text: `$${eqn(cNoShift)}$`, isCorrect: false, reason: "gives the graphed line without undoing the vertical shift" },
-      { text: `$${eqn(cOnlyShift)}$`, isCorrect: false, reason: "subtracts the shift but drops the graph's y-intercept" }
+      { text: `$${eqn(cCorrect)}$`, isCorrect: true, reason: '' },
+      { text: `$${eqn(cAdd)}$`, isCorrect: false, reason: `the constant ${cAdd} comes from adding ${shift} to the graph's $y$-intercept, ${bShifted}, instead of subtracting ${shift}` },
+      { text: `$${eqn(cNoShift)}$`, isCorrect: false, reason: `the constant ${cNoShift} is the $y$-intercept of the graph shown, which is the graph of $y = f(x) + ${shift}$, not the graph of $y = f(x)$` },
+      { text: `$${eqn(cOnlyShift)}$`, isCorrect: false, reason: `the constant $${cOnlyShift}$ subtracts ${shift} but leaves out the graph's $y$-intercept, ${bShifted}` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -78,42 +83,46 @@ export const generator_1173 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const displayOptions = shuffledOptions.map(o => ({ text: `${o.letter}. ${o.text}` }));
-
-    // STEP 3: Plain-SVG figure of the shifted line through (0, bShifted) and (xIntercept, 0).
-    const W = 460, H = 260, pad = 34;
+    // STEP 3: Hand-made SVG of the graphed line, drawn with the same scale on
+    // both axes so its steepness is true. Before: the axes had different
+    // scales, which distorted the slope, and only the segment between the two
+    // intercepts was drawn.
     const xMin = -2, xMax = xIntercept + 2;
     const yMin = -2, yMax = bShifted + 2;
-    const sx = (x: number) => pad + ((x - xMin) / (xMax - xMin)) * (W - 2 * pad);
-    const sy = (y: number) => H - pad - ((y - yMin) / (yMax - yMin)) * (H - 2 * pad);
-    const x0 = sx(0), y0 = sy(0);
-    // Endpoints of the drawn segment (the two intercept points).
-    const p1x = sx(0), p1y = sy(bShifted);
-    const p2x = sx(xIntercept), p2y = sy(0);
+    const pad = 30;
+    const unit = Math.min(400 / (xMax - xMin), 280 / (yMax - yMin));
+    const W = Math.round((xMax - xMin) * unit + 2 * pad);
+    const H = Math.round((yMax - yMin) * unit + 2 * pad);
+    const sx = (x: number) => (pad + (x - xMin) * unit).toFixed(1);
+    const sy = (y: number) => (H - pad - (y - yMin) * unit).toFixed(1);
+    const lineY = (x: number) => bShifted - (slopeNum / slopeDen) * x;
+    const xa = -1.5, xb = xIntercept + 1.5;
 
-    const figureCode = `<div style="text-align:center;">
-<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;color:currentColor;">
-  <line x1="${pad}" y1="${y0.toFixed(1)}" x2="${W - pad}" y2="${y0.toFixed(1)}" stroke="currentColor" stroke-width="1"/>
-  <line x1="${x0.toFixed(1)}" y1="${pad}" x2="${x0.toFixed(1)}" y2="${H - pad}" stroke="currentColor" stroke-width="1"/>
-  <text x="${(W - pad + 4).toFixed(1)}" y="${(y0 + 4).toFixed(1)}" font-size="12" fill="currentColor">x</text>
-  <text x="${(x0 - 10).toFixed(1)}" y="${(pad - 6).toFixed(1)}" font-size="12" fill="currentColor">y</text>
-  <line x1="${p1x.toFixed(1)}" y1="${p1y.toFixed(1)}" x2="${p2x.toFixed(1)}" y2="${p2y.toFixed(1)}" stroke="#3b82f6" stroke-width="2.5"/>
-  <circle cx="${p1x.toFixed(1)}" cy="${p1y.toFixed(1)}" r="4" fill="#3b82f6"/>
-  <circle cx="${p2x.toFixed(1)}" cy="${p2y.toFixed(1)}" r="4" fill="#3b82f6"/>
-  <text x="${(p1x + 6).toFixed(1)}" y="${(p1y - 6).toFixed(1)}" font-size="12" fill="currentColor">(0, ${bShifted})</text>
-  <text x="${(p2x + 6).toFixed(1)}" y="${(p2y + 16).toFixed(1)}" font-size="12" fill="currentColor">(${xIntercept}, 0)</text>
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;">
+<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;color:currentColor;">
+  <line x1="${pad}" y1="${sy(0)}" x2="${W - pad}" y2="${sy(0)}" stroke="currentColor" stroke-width="1"/>
+  <line x1="${sx(0)}" y1="${pad}" x2="${sx(0)}" y2="${H - pad}" stroke="currentColor" stroke-width="1"/>
+  <text x="${W - pad + 6}" y="${(Number(sy(0)) + 4).toFixed(1)}" font-size="14" font-style="italic" fill="currentColor">x</text>
+  <text x="${(Number(sx(0)) - 4).toFixed(1)}" y="${pad - 8}" font-size="14" font-style="italic" fill="currentColor">y</text>
+  <text x="${(Number(sx(0)) - 14).toFixed(1)}" y="${(Number(sy(0)) + 16).toFixed(1)}" font-size="13" fill="currentColor">O</text>
+  <line x1="${sx(xa)}" y1="${sy(lineY(xa))}" x2="${sx(xb)}" y2="${sy(lineY(xb))}" stroke="currentColor" stroke-width="2.5"/>
+  <circle cx="${sx(0)}" cy="${sy(bShifted)}" r="4" fill="currentColor"/>
+  <circle cx="${sx(xIntercept)}" cy="${sy(0)}" r="4" fill="currentColor"/>
+  <text x="${(Number(sx(0)) + 8).toFixed(1)}" y="${(Number(sy(bShifted)) - 8).toFixed(1)}" font-size="13" fill="currentColor">(0, ${bShifted})</text>
+  <text x="${(Number(sx(xIntercept)) + 2).toFixed(1)}" y="${(Number(sy(0)) - 9).toFixed(1)}" font-size="13" fill="currentColor">(${xIntercept}, 0)</text>
 </svg>
 </div>`;
+
+    const slopeSteps = t > 1 ? `-\\frac{${bShifted}}{${xIntercept}} = ${slopeStr}` : slopeStr;
 
     return {
       questionText: `The graph of $y = f(x) + ${shift}$ is shown. Which equation defines function $f$?`,
       figureCode,
-      options: displayOptions,
-      correctAnswer: correctOption ? `${correctOption.letter}. ${correctOption.text}` : "",
-      explanation: `Choice ${correctLetter} is correct. The line shown has slope $${slopeStr}$ and passes through $(0, ${bShifted})$, so its equation is $y = ${slopeStr}x + ${bShifted}$. Since $y = f(x) + ${shift}$, we have $f(x) + ${shift} = ${slopeStr}x + ${bShifted}$, so $f(x) = ${slopeStr}x + ${bShifted} - ${shift} = ${slopeStr}x ${term(bOriginal)}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      options: shuffledOptions.map(o => ({ text: o.text })),
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The line shown passes through $(0, ${bShifted})$ and $(${xIntercept}, 0)$. From the first point to the second, $y$ decreases by ${bShifted} while $x$ increases by ${xIntercept}, so the slope is $${slopeSteps}$ and the $y$-intercept is ${bShifted}. So the graph shown is $y = ${slopeStr}x + ${bShifted}$. Since this is the graph of $y = f(x) + ${shift}$, it follows that $f(x) + ${shift} = ${slopeStr}x + ${bShifted}$. Subtracting ${shift} from both sides gives $f(x) = ${slopeStr}x + ${bShifted} - ${shift}$, or $${eqn(cCorrect)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
