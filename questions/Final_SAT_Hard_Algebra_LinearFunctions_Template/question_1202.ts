@@ -3,15 +3,20 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1202
- * 
+ *
  * ANALYSIS:
  * - Domain: Algebra
  * - Skill: Linear Functions
- * - Concept: Function Transformation.
- * - Problem: Given graph of y = f(x) + V.
- * - Logic: Graph shows a line with negative slope and y-intercept < V.
- *          Equation y = -cx + (V - d) corresponds to f(x) = -cx - d.
- * - Fixes: Converted to SVG, removed text labels on graph, ensured clear intercepts.
+ * - Concept: Function transformation.
+ * - Problem: Given the graph of y = f(x) + V, choose the form of f(x), where the
+ *   signs of the slope and of f(0) are read from the graph.
+ *
+ * REVIEW FIX: the answer was f(x) = -d - cx in every draw; the signs of the
+ * slope and of the constant are now random. The graph was only a segment in the
+ * first quadrant with different scales on the two axes; it is now a full line on
+ * a square grid with equal units. The explanation used bold headings and left
+ * math such as "12 - d < 12" outside of $...$, and choices had no reasons of
+ * their own.
  */
 
 export const generator_1202 = {
@@ -21,144 +26,81 @@ export const generator_1202 = {
     skill: "Linear Functions",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // 1. Generate Constants
-    const verticalShift = getRandomInt(12, 25); // The "+ V" in y = f(x) + V
-    const c = getRandomInt(1, 4);  // Slope magnitude (positive constant)
-    const d = getRandomInt(3, 8);  // Intercept adjustment (positive constant)
-    
-    // The transformed line equation:
-    // y = f(x) + verticalShift
-    // Correct f(x) is -d - cx
-    // So y = (-d - cx) + verticalShift
-    // y = -cx + (verticalShift - d)
-    
-    const slope = -c;
-    const yInt = verticalShift - d; // This will be strictly less than verticalShift
-    const xInt = yInt / c;
+    // 1. Values: the graph of y = f(x) + V has slope sc*c and y-intercept V + sd*d
+    const V = getRandomInt(6, 12);
+    const c = getRandomInt(1, 3);
+    const d = getRandomInt(2, 5);
+    const sc = getRandomInt(0, 1) ? 1 : -1;
+    const sd = getRandomInt(0, 1) ? 1 : -1;
+    const slope = sc * c;
+    const yInt = V + sd * d;
 
-    // 2. Options
-    // A: f(x) = -d - cx (Correct). Slope -c, Intercept V - d.
-    const optCorrect = `f(x) = -d - cx`;
-    
-    // B: f(x) = d - cx (Incorrect). Slope -c, Intercept V + d (would be higher than V).
-    const optHighInt = `f(x) = d - cx`;
-    
-    // C: f(x) = -d + cx (Incorrect). Slope +c (Positive).
-    const optPosSlope1 = `f(x) = -d + cx`;
-    
-    // D: f(x) = d + cx (Incorrect). Slope +c (Positive).
-    const optPosSlope2 = `f(x) = d + cx`;
+    // 2. Options: every combination of the two signs
+    const form = (s1: number, s2: number) => `f(x) = ${s1 > 0 ? 'd' : '-d'} ${s2 > 0 ? '+' : '-'} cx`;
+    const word = (s: number) => s > 0 ? 'positive' : 'negative';
+    const cTex = (s: number) => s > 0 ? 'c' : '-c';
+    const dTex = (s: number) => s > 0 ? 'd' : '-d';
 
-    // Tag each option with a stable id so the explanation can reference the
-    // ACTUAL shuffled letter of each family (never a hardcoded A/B/C/D).
-    const optionsData = [
-      { id: 'correct', text: `$${optCorrect}$`, isCorrect: true },   // slope -c, intercept V - d
-      { id: 'highInt', text: `$${optHighInt}$`, isCorrect: false },  // slope -c, intercept V + d (too high)
-      { id: 'posSlope1', text: `$${optPosSlope1}$`, isCorrect: false }, // slope +c (positive)
-      { id: 'posSlope2', text: `$${optPosSlope2}$`, isCorrect: false }  // slope +c (positive)
-    ];
+    const optionsData = [[sd, sc], [-sd, sc], [sd, -sc], [-sd, -sc]].map(([s1, s2]) => {
+      const parts: string[] = [];
+      if (s2 !== sc) parts.push(`the slope of the graph of $y = f(x) + ${V}$ would be $${cTex(s2)}$, which is ${word(s2)}, but the slope of the line shown is ${word(sc)}`);
+      if (s1 !== sd) parts.push(`the $y$-intercept of the graph of $y = f(x) + ${V}$ would be $(0, ${V} ${s1 > 0 ? '+' : '-'} d)$, which is ${s1 > 0 ? 'above' : 'below'} $(0, ${V})$, but the line shown crosses the $y$-axis ${sd > 0 ? 'above' : 'below'} $(0, ${V})$`);
+      return {
+        text: `$${form(s1, s2)}$`,
+        isCorrect: s1 === sd && s2 === sc,
+        reason: parts.length ? `if $${form(s1, s2)}$, then ${parts.join(', and ')}` : ''
+      };
+    });
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Live letters for each distractor family, derived from the shuffle.
-    const letterOf = (id: string) => shuffledOptions.find(o => o.id === id)!.letter;
-    const highIntLetter = letterOf('highInt');
-    // The two positive-slope options, sorted so the explanation lists them A..D order.
-    const posSlopeLetters = ['posSlope1', 'posSlope2']
-      .map(letterOf)
-      .sort();
+    // 3. Figure: x from -12 to 12 and y from -4 to 20, the same unit on both axes
+    const u = 15;
+    const pad = 20;
+    const xMin = -12, xMax = 12, yMin = -4, yMax = 20;
+    const size = 24 * u + 2 * pad;
+    const X = (x: number) => pad + (x - xMin) * u;
+    const Y = (y: number) => pad + (yMax - y) * u;
 
-    // 3. Build SVG Graph
-    // Define bounds
-    const xMax = Math.ceil(xInt) + 2;
-    const yMax = verticalShift + 2;
-    
-    const width = 350;
-    const height = 350;
-    const margin = 40;
-    
-    const scaleX = (x: number) => margin + (x / xMax) * (width - 2*margin);
-    const scaleY = (y: number) => (height - margin) - (y / yMax) * (height - 2*margin);
-
-    // Grid Lines
-    let gridHTML = '';
-    // Vertical
-    for (let i = 0; i <= xMax; i++) {
-        const xPos = scaleX(i);
-        gridHTML += `<line x1="${xPos}" y1="${scaleY(0)}" x2="${xPos}" y2="${scaleY(yMax)}" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />`;
-        if (i % 2 === 0) gridHTML += `<text x="${xPos}" y="${scaleY(0) + 15}" text-anchor="middle" font-size="12" fill="currentColor">${i}</text>`;
+    let svg = '';
+    for (let i = xMin; i <= xMax; i++) {
+      svg += `<line x1="${X(i)}" y1="${Y(yMax)}" x2="${X(i)}" y2="${Y(yMin)}" stroke="currentColor" stroke-opacity="0.15" stroke-width="1" />`;
+      if (i % 2 === 0 && i !== 0) svg += `<text x="${X(i)}" y="${Y(0) + 13}" text-anchor="middle" font-size="10" fill="currentColor">${i < 0 ? '−' + -i : i}</text>`;
     }
-    // Horizontal
-    for (let i = 0; i <= yMax; i += 2) {
-        const yPos = scaleY(i);
-        gridHTML += `<line x1="${scaleX(0)}" y1="${yPos}" x2="${scaleX(xMax)}" y2="${yPos}" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />`;
-        if (i > 0) gridHTML += `<text x="${scaleX(0) - 10}" y="${yPos + 4}" text-anchor="end" font-size="12" fill="currentColor">${i}</text>`;
+    for (let i = yMin; i <= yMax; i++) {
+      svg += `<line x1="${X(xMin)}" y1="${Y(i)}" x2="${X(xMax)}" y2="${Y(i)}" stroke="currentColor" stroke-opacity="0.15" stroke-width="1" />`;
+      if (i % 2 === 0 && i !== 0) svg += `<text x="${X(0) - 4}" y="${Y(i) + 4}" text-anchor="end" font-size="10" fill="currentColor">${i < 0 ? '−' + -i : i}</text>`;
     }
+    // Clip the line to the grid
+    const xs = [(yMin - yInt) / slope, (yMax - yInt) / slope].sort((p, q) => p - q);
+    const xL = Math.max(xMin, xs[0]);
+    const xR = Math.min(xMax, xs[1]);
+    svg += `
+        <line x1="${X(xMin)}" y1="${Y(0)}" x2="${X(xMax)}" y2="${Y(0)}" stroke="currentColor" stroke-width="2" />
+        <line x1="${X(0)}" y1="${Y(yMin)}" x2="${X(0)}" y2="${Y(yMax)}" stroke="currentColor" stroke-width="2" />
+        <text x="${X(xMax) + 8}" y="${Y(0) + 4}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">x</text>
+        <text x="${X(0)}" y="${Y(yMax) - 7}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">y</text>
+        <text x="${X(0) - 4}" y="${Y(0) + 13}" text-anchor="end" font-size="10" fill="currentColor">0</text>
+        <line x1="${X(xL).toFixed(2)}" y1="${Y(slope * xL + yInt).toFixed(2)}" x2="${X(xR).toFixed(2)}" y2="${Y(slope * xR + yInt).toFixed(2)}" stroke="currentColor" stroke-width="3" />`;
 
-    // Axes
-    const axesHTML = `
-        <line x1="${scaleX(0)}" y1="${scaleY(0)}" x2="${scaleX(xMax)}" y2="${scaleY(0)}" stroke="currentColor" stroke-width="2" />
-        <line x1="${scaleX(0)}" y1="${scaleY(0)}" x2="${scaleX(0)}" y2="${scaleY(yMax)}" stroke="currentColor" stroke-width="2" />
-        <text x="${scaleX(xMax) - 5}" y="${scaleY(0) - 5}" text-anchor="end" font-size="12" font-weight="bold" fill="currentColor">x</text>
-        <text x="${scaleX(0) + 5}" y="${scaleY(yMax) + 15}" text-anchor="start" font-size="12" font-weight="bold" fill="currentColor">y</text>
-    `;
-
-    // The Line
-    const lineHTML = `<line x1="${scaleX(0)}" y1="${scaleY(yInt)}" x2="${scaleX(xInt)}" y2="${scaleY(0)}" stroke="currentColor" stroke-width="3" />`;
-
-    // Points
-    const pointsHTML = `
-        <circle cx="${scaleX(0)}" cy="${scaleY(yInt)}" r="5" fill="currentColor" />
-        <circle cx="${scaleX(xInt)}" cy="${scaleY(0)}" r="5" fill="currentColor" />
-    `;
-
-    const svgContent = `
-    <div style="width: 100%; max-width: 400px; margin: 0 auto;">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; display: block; color: inherit;">
-        ${gridHTML}
-        ${axesHTML}
-        ${lineHTML}
-        ${pointsHTML}
-      </svg>
-    </div>
-    `;
+    const figure = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${size} ${size}" style="width:100%;height:auto;display:block;color:inherit;">${svg}</svg></div>`;
 
     // 4. Explanation
-    const explanation = `
-      Choice ${correctLetter} is correct.
-      <br/><br/>
-      The problem states that the graph shows $y = f(x) + ${verticalShift}$.
-      <br/>
-      1. <strong>Analyze the Slope:</strong>
-      The graph shows a line sloping downwards, so the slope is negative.
-      The correct choice, $f(x) = -d - cx$, has slope $-c$. Since $c$ is positive, $-c$ is negative. This matches.
-      (Choices ${posSlopeLetters[0]} and ${posSlopeLetters[1]} have positive slope $+c$, so they are incorrect.)
-      <br/>
-      2. <strong>Analyze the Y-Intercept:</strong>
-      The y-intercept of the graph is clearly less than ${verticalShift} (visible as ${yInt} on the graph).
-      The equation for the graph is $y = f(x) + ${verticalShift}$.
-      Substitute the correct choice $f(x) = -d - cx$:
-      $$ y = (-d - cx) + ${verticalShift} $$
-      $$ y = -cx + (${verticalShift} - d) $$
-      The y-intercept is ${verticalShift} - d. Since $d$ is positive, ${verticalShift} - d < ${verticalShift}. This matches the graph.
-      <br/>
-      (Choice ${highIntLetter}, $f(x) = d - cx$, would give an intercept of ${verticalShift} + d, which would be greater than ${verticalShift}.)
-    `;
+    const explanation = `Choice ${correctOption.letter} is correct. The line shown is the graph of $y = f(x) + ${V}$. Adding $${V}$ to $f(x)$ moves the graph of $y = f(x)$ up but does not change its slope. The line goes ${sc > 0 ? 'up' : 'down'} from left to right, so its slope is ${word(sc)}. Since $c$ is positive, the coefficient of $x$ in $f(x)$ must be $${cTex(sc)}$. The line crosses the $y$-axis at $(0, ${yInt})$, so $f(0) + ${V} = ${yInt}$. Subtracting $${V}$ from both sides gives $f(0) = ${sd * d}$, which is ${word(sd)}. Since $d$ is positive, the constant term of $f(x)$ must be $${dTex(sd)}$. Therefore, $${form(sd, sc)}$ could define $f$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `The graph of the linear function $y = f(x) + ${verticalShift}$ is shown. If $c$ and $d$ are positive constants, which equation could define $f$?`,
-      figureCode: svgContent,
+      questionText: `The graph of $y = f(x) + ${V}$ is shown, where $f$ is a linear function. If $c$ and $d$ are positive constants, which equation could define $f$?`,
+      figureCode: figure,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: explanation
+      explanation
     };
   }
 };
