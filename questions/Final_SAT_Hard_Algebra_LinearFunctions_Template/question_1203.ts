@@ -3,17 +3,15 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1203
- * 
+ *
  * ANALYSIS:
  * - Domain: Algebra
  * - Skill: Linear Functions
  * - Format: Table.
  * - Logic: Find a and b from points, then calculate a - b.
- * - Fixes: Table borders made visible (no fill). Replaced Mafs with SVG.
- * - Removed the SVG graph from the figure per review — the figure is now the
- *   table only (the three table points still determine the line, so the
- *   question remains fully answerable); the graph-building code went with it.
- *   Everything else is unchanged.
+ *
+ * REVIEW FIX: the explanation used bold numbered headings, printed
+ * "b = -180 = -180", and gave no reason for any wrong choice.
  */
 
 export const generator_1203 = {
@@ -23,94 +21,47 @@ export const generator_1203 = {
     skill: "Linear Functions",
     difficulty: "Hard"
   },
-  
-  generate: (): QuestionData => {
-    // 1. Generate Function Parameters
-    // f(x) = ax + b
-    const a = getRandomInt(30, 80); // Slope
-    // We want a point where f(x) = 0 for clean graphing, let's say at x = xIntercept
-    const xIntercept = getRandomInt(2, 5);
-    const b = -a * xIntercept; // Ensures f(xIntercept) = 0
-    
-    // 2. Generate Points for Table
-    // Point 1
-    const x1 = xIntercept - 1;
-    const y1 = a * x1 + b;
-    
-    // Point 2 (The intercept)
-    const x2 = xIntercept;
-    const y2 = 0;
-    
-    // Point 3
-    const x3 = xIntercept + 1;
-    const y3 = a * x3 + b;
 
-    // 3. Calculate Target
+  generate: (): QuestionData => {
+    // f(x) = ax + b, with f(xInt) = 0
+    const a = getRandomInt(30, 80);
+    const xInt = getRandomInt(2, 5);
+    const b = -a * xInt;
+
+    const rows = [xInt - 1, xInt, xInt + 1].map(x => ({ x, y: a * x + b }));
     const answer = a - b;
 
-    // 4. Options
     const optionsData = [
-      { text: `${answer}`, isCorrect: true },
-      { text: `${a + b}`, isCorrect: false }, // Wrong sign
-      { text: `${a}`, isCorrect: false },     // Just the slope
-      { text: `${-b}`, isCorrect: false }     // Just -intercept
+      { value: answer, isCorrect: true, reason: '' },
+      { value: a + b, isCorrect: false, reason: `$${a + b}$ is the value of $a + b$, not $a - b$` },
+      { value: a, isCorrect: false, reason: `$${a}$ is the value of $a$, not $a - b$` },
+      { value: -b, isCorrect: false, reason: `$${-b}$ is the value of $-b$, not $a - b$` }
     ];
-
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: `$${opt.value}$`,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // 5. Build Table HTML
     // Borders only, transparent background, centered
+    const cell = 'border: 1px solid currentColor; padding: 6px 20px;';
     const tableHTML = `
       <table style="border-collapse: collapse; margin: 0 auto 20px auto; text-align: center; font-size: 0.9em;">
-        <thead>
-          <tr>
-            <th style="border: 1px solid currentColor; padding: 6px 20px;">$x$</th>
-            <th style="border: 1px solid currentColor; padding: 6px 20px;">$f(x)$</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${x1}</td>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${y1}</td>
-          </tr>
-          <tr>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${x2}</td>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${y2}</td>
-          </tr>
-          <tr>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${x3}</td>
-            <td style="border: 1px solid currentColor; padding: 6px 20px;">${y3}</td>
-          </tr>
-        </tbody>
+        <thead><tr><th style="${cell}">$x$</th><th style="${cell}">$f(x)$</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td style="${cell}">$${r.x}$</td><td style="${cell}">$${r.y}$</td></tr>`).join('')}</tbody>
       </table>
     `;
 
-    // 6. Explanation
-    const explanation = `
-      Choice ${correctOption.letter} is correct.
-      <br/><br/>
-      We need to find the values of $a$ and $b$ for the function $f(x) = ax + b$.
-      <br/>
-      <strong>1. Find the slope ($a$):</strong>
-      Using the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$ from the table:
-      $$ a = \\frac{\\text{change in } f(x)}{\\text{change in } x} = \\frac{${y2} - (${y1})}{${x2} - ${x1}} = \\frac{${y2 - y1}}{1} = ${a} $$       <br/>
-      <strong>2. Find the y-intercept ($b$):</strong>
-      Using the point $(${x2}, ${y2})$ and $a = ${a}$:
-      $$ f(x) = ax + b $$       $$ ${y2} = ${a}(${x2}) + b $$       $$ 0 = ${a * x2} + b $$       $$ b = -${a * x2} = ${b} $$       <br/>
-      <strong>3. Calculate $a - b$:</strong>
-      $$ a - b = ${a} - (${b}) = ${a} + ${Math.abs(b)} = ${answer} $$     `;
+    const explanation = `Choice ${correctOption.letter} is correct. For the function $f(x) = ax + b$, the constant $a$ is the slope of the graph of $y = f(x)$. Using the points $(${rows[0].x}, ${rows[0].y})$ and $(${rows[1].x}, 0)$ from the table, $a = \\frac{0 - (${rows[0].y})}{${rows[1].x} - ${rows[0].x}} = \\frac{${a}}{1} = ${a}$. The table shows that $f(${xInt}) = 0$, so substituting $${xInt}$ for $x$ and $${a}$ for $a$ gives $0 = ${a}(${xInt}) + b$, or $0 = ${a * xInt} + b$. Subtracting $${a * xInt}$ from both sides gives $b = ${b}$. Therefore, $a - b = ${a} - (${b}) = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `For the linear function $f$, the table shows three values of $x$ and their corresponding values of $f(x)$. The function $f$ is defined by $f(x) = ax + b$, where $a$ and $b$ are constants. What is the value of $a - b$?`,
       figureCode: tableHTML,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: explanation
+      explanation
     };
   }
 };
