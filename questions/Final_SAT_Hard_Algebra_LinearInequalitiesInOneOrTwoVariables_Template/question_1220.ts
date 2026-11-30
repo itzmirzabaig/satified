@@ -43,32 +43,33 @@ export const generator_1220 = {
     // The four option strings differ by operator (+/-) and direction (</>) for
     // every draw, so no two can ever collide.
 
+    // Before: "a 18-minute walk" (wrong article and hyphenated), and two of the reasons
+    // said the same thing without naming the choice or what it describes.
     const correctText = `$w + ${busRideTime} > ${walkTime}$`;
 
     const optionsData = [
-      { text: `$w - ${busRideTime} < ${walkTime}$`, isCorrect: false, reason: "subtracts the ride time from the wait time instead of adding it" },
-      { text: `$w - ${busRideTime} > ${walkTime}$`, isCorrect: false, reason: "subtracts the ride time instead of adding it to get the total bus time" },
-      { text: `$w + ${busRideTime} < ${walkTime}$`, isCorrect: false, reason: "reverses the inequality, describing when the bus is faster instead of the walk" },
-      { text: correctText, isCorrect: true }
+      { text: `$w - ${busRideTime} < ${walkTime}$`, isCorrect: false, reason: `$w - ${busRideTime}$ subtracts the ${busRideTime} minutes of riding from the waiting time instead of adding them, and the sign $<$ requires the bus to take less time than the walk` },
+      { text: `$w - ${busRideTime} > ${walkTime}$`, isCorrect: false, reason: `$w - ${busRideTime}$ subtracts the ${busRideTime} minutes of riding from the waiting time instead of adding them to get the total time by bus` },
+      { text: `$w + ${busRideTime} < ${walkTime}$`, isCorrect: false, reason: `$w + ${busRideTime} < ${walkTime}$ gives the values of $w$ for which it would be faster to take the bus` },
+      { text: correctText, isCorrect: true, reason: '' }
     ];
-    
+
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
+
     // STEP 5: Return question data
     return {
-      questionText: `A student's school is a $${walkTime}$-minute walk or a $${busRideTime}$-minute bus ride away from home. The bus runs once every $${maxWaitTime}$ minutes, and the number of minutes, $w$, that the student waits for the bus varies between $0$ and $${maxWaitTime}$. Which of the following inequalities gives the values of $w$ for which it would be faster for the student to walk to school?`,
+      questionText: `A student can get from home to school by walking for $${walkTime}$ minutes or by riding a bus for $${busRideTime}$ minutes. The bus runs once every $${maxWaitTime}$ minutes, and the number of minutes, $w$, that the student waits for the bus varies between $0$ and $${maxWaitTime}$. Which of the following inequalities gives the values of $w$ for which it would be faster for the student to walk to school?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. To determine when walking is faster, compare the total time for each method. Walking takes $${walkTime}$ minutes. The bus takes $w$ minutes waiting plus $${busRideTime}$ minutes riding, for a total of $w + ${busRideTime}$ minutes. Walking is faster when the bus time exceeds the walking time: $w + ${busRideTime} > ${walkTime}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. Walking to school takes $${walkTime}$ minutes. Taking the bus means waiting $w$ minutes and then riding for $${busRideTime}$ minutes, for a total of $w + ${busRideTime}$ minutes. It would be faster to walk when the total time by bus is greater than the time it takes to walk, so $w + ${busRideTime} > ${walkTime}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
