@@ -58,11 +58,14 @@ export const generator_1185 = {
     const invBA = fracTeX(b, a);         // b/a
     const negBA = fracTeX(-b, a);        // -b/a
 
+    // Review fix: reasons used to be generic ("keeps an extra negative sign");
+    // each now names the value and the slip that produces it.
+    const rPos = fracTeX(-c, a); // x-intercept with its sign dropped
     const optionsData = [
       { text: `$${correctTeX}$`, isCorrect: true, reason: "" },
-      { text: `$${negAB}$`, isCorrect: false, reason: "keeps an extra negative sign on the ratio" },
-      { text: `$${invBA}$`, isCorrect: false, reason: "inverts the ratio, computing $r/t$ instead of $t/r$" },
-      { text: `$${negBA}$`, isCorrect: false, reason: "both inverts the ratio and adds an extra negative sign" }
+      { text: `$${negAB}$`, isCorrect: false, reason: `$${negAB}$ results from a sign slip on one intercept, such as taking $r = ${rPos}$ instead of $r = ${fracTeX(c, a)}$, which gives $r$ and $t$ opposite signs` },
+      { text: `$${invBA}$`, isCorrect: false, reason: `$${invBA}$ is the value of $\\frac{r}{t}$, the ratio inverted` },
+      { text: `$${negBA}$`, isCorrect: false, reason: `$${negBA}$ inverts the ratio to $\\frac{r}{t}$ and also makes a sign slip on one intercept` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -88,7 +91,7 @@ export const generator_1185 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. To find the $x$-intercept, substitute $y = 0$: $${a}x = ${c}$, so $r = ${rTeX}$. To find the $y$-intercept, substitute $x = 0$: $${b}y = ${c}$, so $t = ${tTeX}$. The requested ratio is $\\frac{t}{r} = \\frac{c/${b}}{c/${a}}$, where $c = ${c}$. The factor $c$ cancels, leaving $\\frac{t}{r} = ${finalStep}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. To find the $x$-intercept, substitute $y = 0$: $${a}x = ${c}$, so $r = ${rTeX}$. To find the $y$-intercept, substitute $x = 0$: $${b}y = ${c}$, so $t = ${tTeX}$. Dividing, $\\frac{t}{r} = \\left(${tTeX}\\right) \\div \\left(${rTeX}\\right) = \\frac{${-c}}{${b}} \\cdot \\frac{${a}}{${-c}} = ${finalStep}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
