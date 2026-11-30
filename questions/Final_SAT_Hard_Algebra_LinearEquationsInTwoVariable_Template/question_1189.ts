@@ -32,10 +32,17 @@ export const generator_1189 = {
     const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
 
     // STEP 1: Random values.
-    const num1 = getRandomInt(2, 5);
-    const den1 = getRandomInt(5, 9);
-    const num2 = getRandomInt(3, 7);
-    const den2 = getRandomInt(7, 11);
+    // Review fix: the printed fractions could be unreduced (3x/6, 4y/10) or even
+    // equal to a whole variable (5x/5, 7y/7), so both are now in lowest terms.
+    let num1 = 0, den1 = 0, num2 = 0, den2 = 0;
+    do {
+      num1 = getRandomInt(2, 5);
+      den1 = getRandomInt(5, 9);
+    } while (gcd(num1, den1) !== 1);
+    do {
+      num2 = getRandomInt(3, 7);
+      den2 = getRandomInt(7, 11);
+    } while (gcd(num2, den2) !== 1);
     const c = getRandomInt(15, 30);
 
     // STEP 2: y-intercept (set x = 0): y = c * den2 / num2.
@@ -66,7 +73,8 @@ export const generator_1189 = {
       figureCode: null,
       options: [],
       correctAnswer: answerStr,
-      explanation: `The $y$-intercept is the point where $x = 0$. Substituting $x = 0$ makes the left side equal to zero, which gives the equation $-\\frac{${num2}y}{${den2}} + ${c} = 0$. Then $\\frac{${num2}y}{${den2}} = ${c}$, so $y = \\frac{${c} \\cdot ${den2}}{${num2}} = ${finalChain}$.`
+      // Review fix: the explanation did not open by stating the answer.
+      explanation: `The correct answer is ${isInteger ? rNum : `$\\frac{${rNum}}{${rDen}}$`}. The $y$-intercept is the point where $x = 0$. Substituting $x = 0$ makes the left side equal to zero, which gives the equation $-\\frac{${num2}y}{${den2}} + ${c} = 0$. Adding $\\frac{${num2}y}{${den2}}$ to both sides gives $\\frac{${num2}y}{${den2}} = ${c}$. Multiplying both sides by $\\frac{${den2}}{${num2}}$ gives $y = \\frac{${c} \\cdot ${den2}}{${num2}} = ${finalChain}$.`
     };
   }
 };
