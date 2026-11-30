@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -24,45 +24,32 @@ export const generator_1226 = {
   },
 
   generate: (): QuestionData => {
-    // Format numbers as integers, or one-decimal for half-integers.
+    // Before: the stem said "inequalities above", a y-intercept of 0 showed as "+ 0", one
+    // wrong choice used x one more than the boundary (not a real slip), and the slope was
+    // always positive. The slope is now positive with x > c or negative with x < c, and
+    // that wrong choice comes from using the next integer instead of the boundary.
     const formatNum = (n: number) => (Number.isInteger(n) ? n.toString() : n.toFixed(1));
 
-    // "mx + b" or "mx - |b|"
-    const formatLinear = (slope: number, intercept: number) => {
-      const sign = intercept >= 0 ? "+" : "-";
-      return `${slope}x ${sign} ${Math.abs(intercept)}`;
-    };
-
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES (bounded retry so the four option bounds are distinct)
-    // ----------------------------------------------------------------------
-    let m = 0, b = 0, c = 0, yBound = 0, valA = 0;
-    let tries = 0;
+    let m = 0, b = 0, c = 0, nextInteger = 0, yBound = 0, yNext = 0;
     do {
-      m = getRandomInt(2, 4);            // positive slope keeps the bound direction fixed
-      b = getRandomInt(-4, 4);           // y-intercept
-      c = getRandomInt(1, 3) + 0.5;      // x-bound: 1.5, 2.5, or 3.5
-      yBound = m * c + b;                // correct greatest-lower-bound for y
-      valA = m * (c + 1) + b;            // distractor A: substitutes x = c + 1
-      tries++;
-      // Require the four numeric bounds (yBound, valA, c, b) to be pairwise
-      // distinct so no two option strings collide.
-    } while (
-      tries < 50 &&
-      (yBound === valA || yBound === c || yBound === b ||
-       valA === c || valA === b || c === b)
-    );
+      m = getRandomInt(2, 4) * getRandomElement([-1, 1]);
+      b = getRandomInt(1, 5) * getRandomElement([-1, 1]);
+      c = (getRandomInt(1, 3) + 0.5) * getRandomElement([-1, 1]);
+      nextInteger = m > 0 ? c + 0.5 : c - 0.5; // nearest integer inside the x-range
+      yBound = m * c + b;
+      yNext = m * nextInteger + b;
+    } while (new Set([yBound, yNext, c, b]).size !== 4);
 
-    // ----------------------------------------------------------------------
-    // 2. OPTIONS
-    // ----------------------------------------------------------------------
-    // Correct: y > yBound.  A: uses x = c + 1.  B: uses the x-bound c as a y-bound.
-    // C: uses the intercept b, ignoring the slope term.
+    const xSign = m > 0 ? '>' : '<';
+    const xWord = m > 0 ? 'greater' : 'less';
+    const tail = `${b > 0 ? '+' : '-'} ${Math.abs(b)}`;
+    const line = `${m}x ${tail}`;
+
     const optionsData = [
-      { text: `$y > ${formatNum(yBound)}$`, isCorrect: true,  kind: "correct" },
-      { text: `$y > ${formatNum(valA)}$`,   isCorrect: false, kind: "a" },
-      { text: `$y > ${formatNum(c)}$`,      isCorrect: false, kind: "b" },
-      { text: `$y > ${formatNum(b)}$`,      isCorrect: false, kind: "c" }
+      { text: `$y > ${formatNum(yBound)}$`, isCorrect: true, reason: '' },
+      { text: `$y > ${formatNum(yNext)}$`, isCorrect: false, reason: `$${formatNum(yNext)}$ is the value of $${line}$ when $x = ${formatNum(nextInteger)}$, the first integer ${xWord} than $${formatNum(c)}$, but $x$ can be any number ${xWord} than $${formatNum(c)}$` },
+      { text: `$y > ${formatNum(c)}$`, isCorrect: false, reason: `$${formatNum(c)}$ is the boundary for $x$, not for $y$` },
+      { text: `$y > ${formatNum(b)}$`, isCorrect: false, reason: `$${formatNum(b)}$ is the value of $${line}$ when $x = 0$, not when $x = ${formatNum(c)}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -71,30 +58,14 @@ export const generator_1226 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
-
-    const bSign = b >= 0 ? "+" : "-";
-    const absB = Math.abs(b);
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `$$\\begin{cases} y > ${formatLinear(m, b)} \\\\ x > ${formatNum(c)} \\end{cases}$$ Which of the following consists of the $y$-coordinates of all the points $(x, y)$ that satisfy the system of inequalities above?`,
+      questionText: `The following is a system of inequalities. $$\\begin{cases} y > ${line} \\\\ x ${xSign} ${formatNum(c)} \\end{cases}$$ Which of the following consists of the $y$-coordinates of all the points $(x, y)$ that satisfy this system?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        The second inequality gives $x > ${formatNum(c)}$, and the first gives $y > ${m}x ${bSign} ${absB}$.
-        <br/><br/>
-        Because the slope $${m}$ is positive, $${m}x ${bSign} ${absB}$ increases as $x$ increases, so the smallest boundary value of $y$ occurs at the smallest boundary value of $x$. Substituting $x = ${formatNum(c)}$:
-        $$${m}(${formatNum(c)}) ${bSign} ${absB} = ${formatNum(yBound)}$$
-        Since $x > ${formatNum(c)}$ (not equal), it follows that $y > ${formatNum(yBound)}$.
-        <br/><br/>
-        Choice ${letterOf("a")} is incorrect: it substitutes $x = ${formatNum(c + 1)}$ instead of the boundary $x = ${formatNum(c)}$.
-        Choice ${letterOf("b")} is incorrect: it uses the $x$-bound $${formatNum(c)}$ as if it were the $y$-bound.
-        Choice ${letterOf("c")} is incorrect: it uses only the intercept $${formatNum(b)}$, ignoring the $${m}x$ term.
-      `
+      explanation: `Choice ${correctOption.letter} is correct. Because the slope, $${m}$, is ${m > 0 ? 'positive' : 'negative'}, the value of $${line}$ increases as $x$ ${m > 0 ? 'increases' : 'decreases'}. When $x = ${formatNum(c)}$, the value of $${line}$ is $${m}(${formatNum(c)}) ${tail} = ${formatNum(yBound)}$. Therefore, for every $x$ ${xWord} than $${formatNum(c)}$, the value of $${line}$ is greater than $${formatNum(yBound)}$. Since $y > ${line}$, every solution has $y > ${formatNum(yBound)}$. Any value of $y$ greater than $${formatNum(yBound)}$ is possible by choosing $x$ close enough to $${formatNum(c)}$, so the $y$-coordinates are all the values with $y > ${formatNum(yBound)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
