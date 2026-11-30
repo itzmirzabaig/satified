@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomNonZeroInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -7,13 +7,13 @@ import type { QuestionData } from '../../study/types';
  * ANALYSIS:
  * - Domain: Algebra
  * - Skill: Linear Equations In Two Variables
- * - Logic: The line x = xVal is vertical (undefined slope). A line
- *   perpendicular to a vertical line is horizontal, so its slope is 0.
- * - Correct answer: 0.
- * - Distractors: reciprocal-style trap (-1/xVal), negative-of-x trap (-xVal),
- *   and the "no defined slope" trap (mistaking perpendicular for parallel).
- * - Guards: xVal in [2,10] keeps -xVal and -1/xVal distinct from each other
- *   and from 0, and avoids the degenerate 1/1.
+ * - Logic: A line perpendicular to a vertical line is horizontal, and a line
+ *   perpendicular to a horizontal line is vertical. The line also passes through
+ *   a given point, which fixes its equation.
+ * - Review fix: the question asked for the slope of a line perpendicular to
+ *   x = c, so the answer was 0 on every draw. It now asks for the equation of the
+ *   perpendicular line through a point, and the given line is randomly vertical
+ *   or horizontal. The old reasons were generic and named no values.
  */
 
 export const generator_1186 = {
@@ -26,14 +26,31 @@ export const generator_1186 = {
   },
 
   generate: (): QuestionData => {
-    const xVal = getRandomInt(2, 10);
+    const givenIsVertical = getRandomInt(0, 1) === 0;
 
-    // Build options. correctAnswer will be the exact text of the correct one.
+    // Line l passes through (p, q). p and q differ so the four choices differ,
+    // and the given line uses a third value.
+    let p = 0, q = 0, k = 0;
+    do {
+      p = getRandomNonZeroInt(-9, 9);
+      q = getRandomNonZeroInt(-9, 9);
+      k = getRandomNonZeroInt(-9, 9);
+    } while (p === q || k === p || k === q);
+
+    const given = givenIsVertical ? `x = ${k}` : `y = ${k}`;
+    const point = `(${p}, ${q})`;
+    const givenKind = givenIsVertical ? 'vertical' : 'horizontal';
+    const lineKind = givenIsVertical ? 'horizontal' : 'vertical';
+    const coord = givenIsVertical ? 'y' : 'x';
+    const other = givenIsVertical ? 'x' : 'y';
+    const right = givenIsVertical ? q : p;
+    const wrong = givenIsVertical ? p : q;
+
     const optionsData = [
-      { text: `$0$`, isCorrect: true, reason: "" },
-      { text: `$-\\frac{1}{${xVal}}$`, isCorrect: false, reason: "incorrectly treats the answer as a negative reciprocal slope" },
-      { text: `$-${xVal}$`, isCorrect: false, reason: "confuses the slope with the negative of the $x$-value" },
-      { text: `$\\frac{1}{${xVal}}$`, isCorrect: false, reason: "incorrectly treats the answer as a reciprocal slope" }
+      { text: `$${coord} = ${right}$`, isCorrect: true, reason: '' },
+      { text: `$${other} = ${wrong}$`, isCorrect: false, reason: `$${other} = ${wrong}$ is the ${givenKind} line through $${point}$, which is parallel to the line $${given}$, not perpendicular to it` },
+      { text: `$${coord} = ${wrong}$`, isCorrect: false, reason: `$${coord} = ${wrong}$ is ${lineKind}, but it uses the $${other}$-coordinate of $${point}$ in place of the $${coord}$-coordinate, so it does not pass through the point` },
+      { text: `$${other} = ${right}$`, isCorrect: false, reason: `$${other} = ${right}$ is ${givenKind}, so it is parallel to the line $${given}$, and it also uses the $${coord}$-coordinate of $${point}$ in place of the $${other}$-coordinate` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -42,15 +59,14 @@ export const generator_1186 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `Line $\\ell$ in the $xy$-plane is perpendicular to the line with equation $x = ${xVal}$. What is the slope of line $\\ell$?`,
+      questionText: `In the $xy$-plane, line $\\ell$ passes through the point $${point}$ and is perpendicular to the line with equation $${given}$. Which of the following is an equation of line $\\ell$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The equation $x = ${xVal}$ represents a vertical line, which has no defined slope. A line perpendicular to a vertical line is horizontal, and a horizontal line has slope $m = 0$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. The equation $${given}$ represents a ${givenKind} line. A line perpendicular to a ${givenKind} line is ${lineKind}, and every point on a ${lineKind} line has the same $${coord}$-coordinate. Since line $\\ell$ passes through $${point}$, the $${coord}$-coordinate of every point on it is $${right}$, so an equation of line $\\ell$ is $${coord} = ${right}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
