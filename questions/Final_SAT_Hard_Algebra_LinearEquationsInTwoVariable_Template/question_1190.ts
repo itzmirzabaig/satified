@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -31,10 +31,12 @@ export const generator_1190 = {
     // Constrain the draw so x is a whole number: (strongPct - targetPct) must
     // divide weakLiters*(targetPct - weakPct) exactly. This keeps the exact
     // solution as the stored fill-in answer and makes the explanation chain true.
+    // Fallback values solve to exactly 3 liters (the old fallback, 40, 12 and 16,
+    // really solved to 0.5 but stored 3).
     let strongPct = 40;
-    let weakPct = 12;
+    let weakPct = 10;
     let weakLiters = 3;
-    let targetPct = 16;
+    let targetPct = 25;
     let x = 3;
     let tries = 0;
     while (tries++ < 50) {
@@ -57,12 +59,16 @@ export const generator_1190 = {
     // Render a whole-number percent as a two-digit decimal, e.g. 6 -> "0.06", 40 -> "0.40".
     const dec = (pct: number): string => `0.${pct < 10 ? '0' : ''}${pct}`;
 
+    // Review fix: the stem printed "a 8%", "a 11%" and "a 18%".
+    const art = (pct: number): string => ([8, 11, 18].includes(pct) ? 'an' : 'a');
+
     return {
-      questionText: `How many liters of a ${strongPct}% saline solution must be added to ${weakLiters} liters of a ${weakPct}% saline solution to obtain a ${targetPct}% saline solution?`,
+      questionText: `How many liters of a ${strongPct}% saline solution must be added to ${weakLiters} liters of ${art(weakPct)} ${weakPct}% saline solution to obtain ${art(targetPct)} ${targetPct}% saline solution?`,
       figureCode: null,
       options: [],
       correctAnswer: result.toString(),
-      explanation: `Let $x$ be liters of ${strongPct}% solution. Total salt: $${dec(strongPct)}x + ${dec(weakPct)}(${weakLiters}) = ${dec(targetPct)}(x + ${weakLiters})$. Solving: $${strongPct}x + ${weakPct * weakLiters} = ${targetPct}x + ${targetPct * weakLiters}$, so $${strongPct - targetPct}x = ${targetPct * weakLiters - weakPct * weakLiters}$, giving $x = ${result}$.`
+      // Review fix: the explanation did not open with the answer and skipped steps.
+      explanation: `The correct answer is ${result}. Let $x$ be the number of liters of the ${strongPct}% saline solution that must be added. The amount of salt in the two solutions combined must equal the amount of salt in the final solution, which has a volume of $x + ${weakLiters}$ liters: $${dec(strongPct)}x + ${dec(weakPct)}(${weakLiters}) = ${dec(targetPct)}(x + ${weakLiters})$. Multiplying both sides by $100$ and distributing gives $${strongPct}x + ${weakPct * weakLiters} = ${targetPct}x + ${targetPct * weakLiters}$. Subtracting $${targetPct}x$ and $${weakPct * weakLiters}$ from both sides gives $${strongPct - targetPct}x = ${targetPct * weakLiters - weakPct * weakLiters}$. Dividing both sides by $${strongPct - targetPct}$ gives $x = ${result}$.`
     };
   }
 };
