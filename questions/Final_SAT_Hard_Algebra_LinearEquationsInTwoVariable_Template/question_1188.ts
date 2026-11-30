@@ -7,19 +7,15 @@ import type { QuestionData } from '../../study/types';
  * ANALYSIS:
  * - Domain: Algebra
  * - Skill: Linear Equations In Two Variables
- * - Logic: Given line y = mx + b (via graph/intercepts), find x (d) for a specific y.
- * - Math:
- *    Slope m = -A/B  (A = rise magnitude, B = run, both > 0)
- *    Equation: y = -(A/B)x + C
- *    Point (d, targetY) on the line. Solve for d:
- *    targetY = -(A/B)d + C
- *    (A/B)d = C - targetY
- *    d = (C - targetY) * (B / A)
- * - Fixes:
- *    1. Bounded retry guarantees all four option strings are distinct
- *       for every draw (previously correct/dist1/dist3 could collide).
- *    2. Precise fraction arithmetic with positive-denominator normalization.
- *    3. SVG figure plotted from the same intercepts used in the math.
+ * - Logic: A line is graphed with y-intercept (0, Y) and x-intercept (X, 0), so
+ *   its equation is y = -(Y/X)x + Y. The point (d, t) is on the line, so
+ *   d = (Y - t) * X / Y.
+ * - Review fixes:
+ *   1. The x-intercept could be a fraction such as 56/3, which nobody can read
+ *      from a graph. Both intercepts are now whole numbers on a unit grid.
+ *   2. One wrong choice was "half the y-intercept", a guess rather than a slip.
+ *   3. The slope was shown unreduced (-3/9), the wrong choices had no reasons,
+ *      and the explanation was a bold outline with bullets.
  */
 
 export const generator_1188 = {
@@ -33,51 +29,35 @@ export const generator_1188 = {
   generate: (): QuestionData => {
     const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
 
-    // Format n/d in lowest terms with a positive denominator (bare integer when d|n).
-    const formatFrac = (n: number, d: number): string => {
-      const common = Math.abs(gcd(n, d)) || 1;
-      let sn = n / common;
-      let sd = d / common;
-      if (sd < 0) { sn = -sn; sd = -sd; }
-      if (sd === 1) return `${sn}`;
-      const sign = sn < 0 ? "-" : "";
-      return `${sign}\\frac{${Math.abs(sn)}}{${sd}}`;
+    // n/d in lowest terms (all values here are positive).
+    const frac = (n: number, d: number): string => {
+      const g = gcd(n, d);
+      return d / g === 1 ? `${n / g}` : `\\frac{${n / g}}{${d / g}}`;
     };
 
-    // --- Draw parameters with a bounded retry so all four options are distinct ---
-    let A = 0, B = 0, C = 0, targetY = 0, numRaw = 0, denRaw = 0;
-    let correctAns = '', dist1 = '', dist2 = '', dist3 = '';
-    let tries = 0;
+    // --- Draw until the four choices differ by value ---
+    let X = 0, Y = 0, t = 0;
+    let correct = '', inverted = '', signSlip = '', fromX = '';
     do {
-      // Negative slope m = -A/B
-      A = getRandomInt(3, 9);
-      B = getRandomInt(4, 10);
-      // Y-intercept
-      C = getRandomInt(6, 12);
-      // Target Y (< C keeps d positive; <= C-2 keeps K = C - targetY >= 2)
-      targetY = getRandomInt(2, C - 2);
+      X = getRandomInt(3, 9);
+      Y = getRandomInt(4, 9);
+      t = getRandomInt(2, Y - 2);
+      correct = frac((Y - t) * X, Y);
+      inverted = frac((Y - t) * Y, X);
+      signSlip = frac((Y + t) * X, Y);
+      fromX = frac(t * X, Y);
+    } while (X === Y || new Set([correct, inverted, signSlip, fromX]).size !== 4);
 
-      // Solve for d = (C - targetY) * B / A
-      numRaw = (C - targetY) * B;
-      denRaw = A;
-      correctAns = formatFrac(numRaw, denRaw);
-
-      // Distractors
-      dist1 = formatFrac((C - targetY) * A, B);   // inverted slope (A/B instead of B/A)
-      dist2 = formatFrac((C + targetY) * B, A);   // sign error (C + targetY)
-      dist3 = formatFrac(C, 2);                    // guess: half the y-intercept
-
-      tries++;
-    } while (
-      tries < 50 &&
-      new Set([correctAns, dist1, dist2, dist3]).size !== 4
-    );
+    const slope = frac(Y, X);      // the slope of the line is -slope
+    const recip = frac(X, Y);
+    const rawSlope = `\\frac{${Y}}{${X}}`;
+    const slopeStep = rawSlope === slope ? `$-${slope}$` : `$-${rawSlope} = -${slope}$`;
 
     const optionsData = [
-      { text: `$${correctAns}$`, isCorrect: true },
-      { text: `$${dist1}$`, isCorrect: false },
-      { text: `$${dist2}$`, isCorrect: false },
-      { text: `$${dist3}$`, isCorrect: false }
+      { text: `$${correct}$`, isCorrect: true, reason: '' },
+      { text: `$${inverted}$`, isCorrect: false, reason: `$${inverted}$ comes from using $-${recip}$ as the slope, which divides the change in $x$ by the change in $y$` },
+      { text: `$${signSlip}$`, isCorrect: false, reason: `$${signSlip}$ comes from adding $${t}$ to $${Y}$ instead of subtracting $${t}$ from $${Y}$ when solving for $d$` },
+      { text: `$${fromX}$`, isCorrect: false, reason: `$${fromX}$ is the horizontal distance between the point and the $x$-intercept, not the $x$-coordinate of the point` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -86,88 +66,49 @@ export const generator_1188 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // 4. Build SVG Graph from the same intercepts used in the math.
-    // y-intercept: (0, C).  x-intercept: 0 = -(A/B)x + C => x = B*C/A.
-    const xInt = (B * C) / A;
+    // --- Figure: one grid square is one unit on both axes ---
+    const u = 34;
+    const pad = 22;
+    const gx = (x: number) => pad + (x + 1) * u;
+    const gy = (y: number) => pad + (Y + 1 - y) * u;
+    const W = 2 * pad + (X + 2) * u;
+    const H = 2 * pad + (Y + 2) * u;
 
-    const xMax = Math.ceil(xInt) + 2;
-    const yMax = C + 2;
-
-    const width = 350;
-    const height = 300;
-    const margin = 40;
-
-    const scaleX = (x: number) => margin + (x / xMax) * (width - 2 * margin);
-    const scaleY = (y: number) => (height - margin) - (y / yMax) * (height - 2 * margin);
-
-    // Grid
-    let gridHTML = '';
-    for (let i = 0; i <= xMax; i += 2) {
-      const xPos = scaleX(i);
-      gridHTML += `<line x1="${xPos}" y1="${scaleY(0)}" x2="${xPos}" y2="${scaleY(yMax)}" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />`;
-      if (i !== 0) gridHTML += `<text x="${xPos}" y="${scaleY(0) + 15}" text-anchor="middle" font-size="12" fill="currentColor">${i}</text>`;
+    let svg = '';
+    for (let i = -1; i <= X + 1; i++) {
+      svg += `<line x1="${gx(i)}" y1="${gy(-1)}" x2="${gx(i)}" y2="${gy(Y + 1)}" stroke="currentColor" stroke-opacity="0.2" stroke-width="1" />`;
+      // Tick labels sit down and left of their gridlines so the line never crosses them, and stop at the intercepts.
+      if (i > 0 && i <= X) svg += `<text x="${gx(i) - 4}" y="${gy(0) + 15}" text-anchor="end" font-size="13" fill="currentColor">${i}</text>`;
     }
-    for (let i = 0; i <= yMax; i += 2) {
-      const yPos = scaleY(i);
-      gridHTML += `<line x1="${scaleX(0)}" y1="${yPos}" x2="${scaleX(xMax)}" y2="${yPos}" stroke="currentColor" stroke-opacity="0.1" stroke-width="1" />`;
-      if (i !== 0) gridHTML += `<text x="${scaleX(0) - 10}" y="${yPos + 4}" text-anchor="end" font-size="12" fill="currentColor">${i}</text>`;
+    for (let i = -1; i <= Y + 1; i++) {
+      svg += `<line x1="${gx(-1)}" y1="${gy(i)}" x2="${gx(X + 1)}" y2="${gy(i)}" stroke="currentColor" stroke-opacity="0.2" stroke-width="1" />`;
+      if (i > 0 && i <= Y) svg += `<text x="${gx(0) - 5}" y="${gy(i) + 14}" text-anchor="end" font-size="13" fill="currentColor">${i}</text>`;
     }
+    svg += `<text x="${gx(0) - 5}" y="${gy(0) + 15}" text-anchor="end" font-size="13" font-style="italic" fill="currentColor">O</text>`;
+    svg += `<line x1="${gx(-1)}" y1="${gy(0)}" x2="${gx(X + 1)}" y2="${gy(0)}" stroke="currentColor" stroke-width="2" />`;
+    svg += `<line x1="${gx(0)}" y1="${gy(-1)}" x2="${gx(0)}" y2="${gy(Y + 1)}" stroke="currentColor" stroke-width="2" />`;
+    svg += `<text x="${gx(X + 1) + 7}" y="${gy(0) + 5}" font-size="15" font-style="italic" fill="currentColor">x</text>`;
+    svg += `<text x="${gx(0)}" y="${gy(Y + 1) - 7}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">y</text>`;
+    // Extend the line past both intercepts while staying inside the grid.
+    const e = 0.95 / Math.max(X, Y);
+    svg += `<line x1="${gx(-e * X)}" y1="${gy(Y + e * Y)}" x2="${gx(X + e * X)}" y2="${gy(-e * Y)}" stroke="currentColor" stroke-width="3" />`;
 
-    const axesHTML = `
-        <line x1="${scaleX(0)}" y1="${scaleY(0)}" x2="${scaleX(xMax)}" y2="${scaleY(0)}" stroke="currentColor" stroke-width="2" />
-        <line x1="${scaleX(0)}" y1="${scaleY(0)}" x2="${scaleX(0)}" y2="${scaleY(yMax)}" stroke="currentColor" stroke-width="2" />
-        <text x="${scaleX(xMax) - 5}" y="${scaleY(0) - 5}" text-anchor="end" font-size="12" font-weight="bold" fill="currentColor">x</text>
-        <text x="${scaleX(0) + 5}" y="${scaleY(yMax) + 15}" text-anchor="start" font-size="12" font-weight="bold" fill="currentColor">y</text>
-    `;
-
-    const lineHTML = `<line x1="${scaleX(0)}" y1="${scaleY(C)}" x2="${scaleX(xInt)}" y2="${scaleY(0)}" stroke="#3b82f6" stroke-width="2.5" />`;
-
-    const pointsHTML = `
-        <circle cx="${scaleX(0)}" cy="${scaleY(C)}" r="4" fill="#3b82f6" />
-        <circle cx="${scaleX(xInt)}" cy="${scaleY(0)}" r="4" fill="#3b82f6" />
-    `;
-
-    const svgContent = `
-    <div style="width: 100%; max-width: 400px; margin: 0 auto;">
-      <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; display: block; color: inherit;">
-        ${gridHTML}
-        ${axesHTML}
-        ${lineHTML}
-        ${pointsHTML}
-      </svg>
+    const figure = `
+    <div style="width:100%;max-width:${Math.min(W, 400)}px;margin:0 auto;">
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;color:inherit;">${svg}</svg>
     </div>
     `;
 
-    // 5. Explanation
-    const K = C - targetY;
-    const explanation = `
-      Choice ${correctOption.letter} is correct.
-      <br/><br/>
-      <strong>1. Find the equation of the line:</strong>
-      Read the intercepts from the graph:
-      <ul>
-        <li>$y$-intercept: $(0, ${C})$</li>
-        <li>$x$-intercept: $\\left(\\frac{${B * C}}{${A}}, 0\\right)$</li>
-      </ul>
-      Compute the slope $m$:
-      $$ m = \\frac{0 - ${C}}{\\frac{${B * C}}{${A}} - 0} = -${C} \\cdot \\frac{${A}}{${B * C}} = -\\frac{${A}}{${B}} $$
-      Equation: $y = -\\frac{${A}}{${B}}x + ${C}$.
-      <br/><br/>
-      <strong>2. Find $d$ when $y = ${targetY}$:</strong>
-      Substitute $y = ${targetY}$ and $x = d$:
-      $$ ${targetY} = -\\frac{${A}}{${B}}d + ${C} $$
-      $$ \\frac{${A}}{${B}}d = ${C} - ${targetY} = ${K} $$
-      Multiply both sides by $\\frac{${B}}{${A}}$:
-      $$ d = ${K} \\cdot \\frac{${B}}{${A}} = \\frac{${numRaw}}{${denRaw}} = ${correctAns} $$
-    `;
+    const explanation = `Choice ${correctOption.letter} is correct. The line crosses the $y$-axis at $(0, ${Y})$ and the $x$-axis at $(${X}, 0)$. Between these points, $x$ increases by ${X} and $y$ decreases by ${Y}, so the slope of the line is ${slopeStep}. An equation of the line is $y = -${slope}x + ${Y}$. Since the point $(d, ${t})$ lies on the line, substituting $d$ for $x$ and $${t}$ for $y$ gives $${t} = -${slope}d + ${Y}$. Adding $${slope}d$ to both sides and subtracting $${t}$ from both sides gives $${slope}d = ${Y - t}$. Dividing both sides by $${slope}$ gives $d = ${correct}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `The point with coordinates $(d, ${targetY})$ lies on the line shown. What is the value of $d$?`,
-      figureCode: svgContent,
+      questionText: `The graph of a line is shown in the $xy$-plane. The point with coordinates $(d, ${t})$ lies on the line. What is the value of $d$?`,
+      figureCode: figure,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: explanation
+      explanation
     };
   }
 };
