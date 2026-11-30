@@ -35,56 +35,41 @@ export const generator_1229 = {
   },
 
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. RANDOM VALUES (answer-first construction for a clean integer target)
-    // ----------------------------------------------------------------------
-    const savingsPercent = getRandomElement([80, 90]); // clean decimals: 0.8 / 0.9
+    // Before: the goal was rounded down and the solution showed rounded values as exact,
+    // two wrong choices were the answer plus or minus a random number, and the solution
+    // was a bold numbered outline. Values are now exact and every wrong choice is a slip.
+    let savingsPercent = 90, firstHours = 10, firstRate = 8, secondRate = 10, hours = 22;
+    let firstEarnings = 0, totalEarnings = 0, goal = 0;
+    let slips: { value: number; reason: string }[] = [];
+    do {
+      savingsPercent = getRandomElement([60, 70, 75, 80, 90]);
+      firstHours = getRandomElement([5, 8, 10, 12, 15]);
+      firstRate = getRandomInt(8, 14);
+      secondRate = firstRate + getRandomInt(2, 5);
+      hours = getRandomInt(12, 30);
+      firstEarnings = firstHours * firstRate;
+      totalEarnings = firstEarnings + hours * secondRate;
+      goal = (totalEarnings * savingsPercent) / 100;
+
+      const candidates = [
+        { value: (goal - firstEarnings) / secondRate, reason: `is the number of hours needed to earn a total of \\$${goal}, but the student must save \\$${goal} after keeping only ${savingsPercent}% of the earnings` },
+        { value: totalEarnings / secondRate, reason: `comes from dividing \\$${totalEarnings} by \\$${secondRate} without first subtracting the \\$${firstEarnings} already earned` },
+        { value: firstHours + hours, reason: `is the total number of hours for the week, including the first ${firstHours} hours` },
+        { value: (totalEarnings - firstEarnings) / firstRate, reason: `comes from dividing the remaining \\$${totalEarnings - firstEarnings} by the first rate of \\$${firstRate} per hour instead of \\$${secondRate} per hour` },
+        { value: ((goal * savingsPercent) / 100 - firstEarnings) / secondRate, reason: `comes from multiplying \\$${goal} by ${savingsPercent / 100} instead of dividing by it to find the total earnings needed` }
+      ].filter(s => Number.isInteger(s.value) && s.value > 0);
+      slips = shuffle(candidates).slice(0, 3);
+    } while (
+      !Number.isInteger(goal) ||
+      slips.length < 3 ||
+      new Set([hours, ...slips.map(s => s.value)]).size !== 4
+    );
+
     const savingsDecimal = savingsPercent / 100;
 
-    const firstHours = getRandomElement([5, 8, 10, 12]);
-    const firstRate = getRandomInt(8, 12);
-    const firstEarnings = firstHours * firstRate;
-
-    const secondRate = firstRate + getRandomInt(2, 5); // higher than the first rate
-
-    // Pick the intended answer, build a total, then set an integer savings goal so that
-    // this answer is exactly the LEAST integer number of hours that reaches the goal.
-    const targetAdditionalHours = getRandomInt(15, 25);
-    const totalEarnings = firstEarnings + targetAdditionalHours * secondRate;
-    const targetSavings = Math.floor(totalEarnings * savingsDecimal);
-
-    // Recompute the least hours from the integer goal (verified against the inequality below).
-    const requiredTotalEarnings = targetSavings / savingsDecimal;
-    const requiredSecondEarnings = requiredTotalEarnings - firstEarnings;
-    const calculatedHours = requiredSecondEarnings / secondRate;
-    const finalAnswer = Math.ceil(calculatedHours);
-
-    // ----------------------------------------------------------------------
-    // 2. DISTRACTORS (distinct integers, each a real student error)
-    // ----------------------------------------------------------------------
-    // C: forgot to subtract the first-part earnings before dividing by the second rate.
-    //    firstEarnings >= 40 and secondRate <= 17, so this is always at least 2 above
-    //    the correct answer -> never equal to finalAnswer.
-    const distractorC = Math.ceil(requiredTotalEarnings / secondRate);
-
-    // A (too high) and B (too low) via offsets, guarded so all four options are distinct.
-    let distractorA = finalAnswer + getRandomInt(5, 10);
-    let distractorB = Math.max(1, finalAnswer - getRandomInt(5, 10));
-    let tries = 0;
-    while (
-      tries < 50 &&
-      new Set([finalAnswer, distractorA, distractorB, distractorC]).size !== 4
-    ) {
-      distractorA = finalAnswer + getRandomInt(5, 12);
-      distractorB = Math.max(1, finalAnswer - getRandomInt(4, 10));
-      tries++;
-    }
-
     const optionsData = [
-      { text: finalAnswer.toString(), isCorrect: true },
-      { text: distractorA.toString(), isCorrect: false },
-      { text: distractorB.toString(), isCorrect: false },
-      { text: distractorC.toString(), isCorrect: false }
+      { text: hours.toString(), isCorrect: true, reason: '' },
+      ...slips.map(s => ({ text: s.value.toString(), isCorrect: false, reason: `${s.value} ${s.reason}` }))
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -93,33 +78,14 @@ export const generator_1229 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // ----------------------------------------------------------------------
-    // 3. FORMATTING & RETURN  (currency escaped as \$)
-    // ----------------------------------------------------------------------
     return {
-      questionText: `A student is working this summer as part of a crew on a farm. They earned \\$${firstRate} per hour for the first ${firstHours} hours they worked this week. Because of their performance, their crew leader raised their pay to \\$${secondRate} per hour for the rest of the week. The student saves ${savingsPercent}\% of their earnings from each week. What is the least number of hours they must work the rest of the week to save at least \\$${targetSavings} for the week?`,
+      questionText: `A student is working this summer as part of a crew on a farm. The student earned \\$${firstRate} per hour for the first ${firstHours} hours worked this week. Because of the student's performance, the crew leader raised the student's pay to \\$${secondRate} per hour for the rest of the week. The student saves ${savingsPercent}% of the earnings from each week. What is the least number of hours the student must work the rest of the week to save at least \\$${goal} for the week?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: finalAnswer.toString(),
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        1. <b>Earnings from the first part of the week:</b>
-        $$ ${firstHours} \\times ${firstRate} = ${firstEarnings} $$         <br/>
-        2. <b>Set up the savings inequality.</b> Let $x$ be the number of additional hours worked at the higher rate. The total earnings are $${firstEarnings} + ${secondRate}x$, and the student saves ${savingsPercent}% (that is, ${savingsDecimal}) of them:
-        $$ ${savingsDecimal}(${firstEarnings} + ${secondRate}x) \\ge ${targetSavings} $$         <br/>
-        3. <b>Solve for $x$.</b> Divide both sides by ${savingsDecimal}:
-        $$ ${firstEarnings} + ${secondRate}x \\ge ${requiredTotalEarnings.toFixed(2)} $$         <br/>
-        Subtract ${firstEarnings}:
-        $$ ${secondRate}x \\ge ${requiredSecondEarnings.toFixed(2)} $$         <br/>
-        Divide by ${secondRate}:
-        $$ x \\ge ${calculatedHours.toFixed(2)} $$         <br/>
-        4. <b>Round up.</b> Because $x$ must be a whole number of hours and it must be at least ${calculatedHours.toFixed(2)}, the least value is ${finalAnswer}.
-        <br/><br/>
-        The value ${distractorC} comes from dividing the required earnings by the second rate without first subtracting the ${firstEarnings} earned at the lower rate. The values ${distractorA} and ${distractorB} are too high and too low, respectively, to be the least number of hours that reaches the goal.
-      `
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. For the first ${firstHours} hours, the student earned $${firstHours}(${firstRate}) = ${firstEarnings}$ dollars. Let $x$ be the number of hours the student works the rest of the week, so the total earnings for the week, in dollars, are $${firstEarnings} + ${secondRate}x$. The student saves ${savingsPercent}% of this amount and needs to save at least \\$${goal}, so $${savingsDecimal}(${firstEarnings} + ${secondRate}x) \\ge ${goal}$. Dividing both sides by ${savingsDecimal} gives $${firstEarnings} + ${secondRate}x \\ge ${totalEarnings}$. Subtracting ${firstEarnings} from both sides gives $${secondRate}x \\ge ${totalEarnings - firstEarnings}$, and dividing both sides by ${secondRate} gives $x \\ge ${hours}$. The least number of hours is ${hours}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
