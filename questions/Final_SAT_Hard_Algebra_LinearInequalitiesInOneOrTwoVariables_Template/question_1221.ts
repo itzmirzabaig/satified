@@ -91,34 +91,38 @@ export const generator_1221 = {
       `;
     };
 
+    // Before: the explanation talked about "the correct table" before naming the choice,
+    // was broken up with line breaks, and gave no reason for any wrong choice.
+    const bound = (x: number) => `${m}(${x}) - ${Math.abs(b)}`;
+    const rowText = (d: { x: number, y: number }) => `when $x = ${d.x}$ and $y = ${d.y}$, the inequality becomes $${d.y} > ${bound(d.x)}$, or $${d.y} > ${getBoundary(d.x)}$`;
+
     // Prepare Options
     const optionsData = [
-      { html: createTableHTML(dataCorrect), correct: true, label: "Correct (All y > mx + b)" },
-      { html: createTableHTML(dataBelow), correct: false, label: "Below" },
-      { html: createTableHTML(dataBoundary), correct: false, label: "Boundary" },
-      { html: createTableHTML(dataMixed), correct: false, label: "Mixed" },
+      { html: createTableHTML(dataCorrect), correct: true, reason: '' },
+      { html: createTableHTML(dataBelow), correct: false, reason: `every value of $y$ in the table is less than the corresponding value of $${rhsLatex}$, so the pairs are solutions to $y < ${rhsLatex}$. For example, ${rowText(dataBelow[0])}, which is false` },
+      { html: createTableHTML(dataBoundary), correct: false, reason: `every value of $y$ in the table is equal to the corresponding value of $${rhsLatex}$, so the pairs are solutions to $y = ${rhsLatex}$. For example, ${rowText(dataBoundary[0])}, which is false` },
+      { html: createTableHTML(dataMixed), correct: false, reason: `the first and last pairs are solutions but the middle pair is not. That is, ${rowText(dataMixed[1])}, which is false` },
     ];
 
-    const shuffledOptions = shuffle(optionsData);
+    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+      ...opt,
+      letter: String.fromCharCode(65 + index)
+    }));
     const correctOptionIndex = shuffledOptions.findIndex(o => o.correct);
-    const correctLetter = String.fromCharCode(65 + correctOptionIndex);
+    const correctLetter = shuffledOptions[correctOptionIndex].letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.correct);
 
     // ----------------------------------------------------------------------
     // 3. QUESTION TEXT & RETURN
     // ----------------------------------------------------------------------
+    const correctRows = dataCorrect.map(rowText);
+
     return {
       questionText: `Which of the following tables shows values of $x$ and their corresponding values of $y$ that are all solutions to the inequality $y > ${rhsLatex}$?`,
       figureCode: null,
       options: shuffledOptions.map(opt => ({ text: opt.html })),
       correctAnswer: correctOptionIndex,
-      explanation: `
-        The correct table must satisfy the inequality $y > ${rhsLatex}$ for every pair.
-        <br/><br/>
-        Testing the values from the correct table:
-        ${dataCorrect.map(d => `<br/>For $x = ${d.x}$: is $${d.y} > ${m}(${d.x}) ${b < 0 ? `- ${Math.abs(b)}` : `+ ${b}`}$? This gives $${d.y} > ${m * d.x + b}$, which is true.`).join('')}
-        <br/><br/>
-        Since all pairs in this table satisfy the condition, choice ${correctLetter} is correct. Every other table contains at least one pair with $y \\le ${rhsLatex}$, so it does not satisfy the strict inequality.
-      `
+      explanation: `Choice ${correctLetter} is correct. Each pair of values in the table must make the inequality $y > ${rhsLatex}$ true. For the table in choice ${correctLetter}, ${correctRows[0]}, which is true. Next, ${correctRows[1]}, which is true. Finally, ${correctRows[2]}, which is true. Since all three pairs make the inequality true, they are all solutions. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
