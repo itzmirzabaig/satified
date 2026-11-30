@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -32,34 +32,31 @@ export const generator_1228 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Random values for the inequality y < slope*x + intercept
+    // Before: two wrong tables were copies of the correct table with one cell changed, so
+    // the table sharing the most cells gave the answer away, the same rows always failed,
+    // and the wrong choices had no reasons of their own. The wrong tables are now pairs
+    // on the line, pairs on the wrong side, and one failing pair in a random row.
     const slope = getRandomInt(3, 7);
     const intercept = getRandomInt(2, 10);
     const startX = getRandomInt(2, 4);
     const xGap = getRandomInt(1, 3);
     const xValues = [startX, startX + xGap, startX + 2 * xGap];
-
-    // STEP 2: Boundary (threshold) y-value for each x
     const thresholdValues = xValues.map(x => slope * x + intercept);
 
-    // STEP 3: Table data
-    // Correct table: every y strictly below its threshold (margin 1..4).
-    const correctYValues = thresholdValues.map(t => t - getRandomInt(1, 4));
+    const sign = getRandomElement(['<', '>']);
+    const inside = sign === '<' ? -1 : 1; // direction from the line into the solutions
+    const insideWord = sign === '<' ? 'less' : 'greater';
+    const outsideWord = sign === '<' ? 'greater' : 'less';
+    const line = `${slope}x + ${intercept}`;
 
-    // Distractor 1: one pair lands exactly on the boundary (y = threshold, not < ).
-    const distractor1Y = [...correctYValues];
-    distractor1Y[1] = thresholdValues[1];
+    const correctYValues = thresholdValues.map(t => t + inside * getRandomInt(1, 4));
+    const onLineY = [...thresholdValues];
+    const wrongSideY = thresholdValues.map(t => t - inside * getRandomInt(1, 4));
+    const badRow = getRandomInt(0, 2);
+    const mixedY = thresholdValues.map((t, i) => t + (i === badRow ? -inside : inside) * getRandomInt(1, 4));
+    // The four tables always differ: the number of pairs that are solutions is 3, 0, 0
+    // and 2, and only the second table lies on the line.
 
-    // Distractor 2: one pair exceeds the boundary.
-    const distractor2Y = [...correctYValues];
-    distractor2Y[2] = thresholdValues[2] + getRandomInt(1, 5);
-
-    // Distractor 3: every pair is above the boundary.
-    const distractor3Y = thresholdValues.map(t => t + getRandomInt(1, 3));
-    // (All four tables are provably distinct: correct[i] < threshold[i] for all i,
-    //  while each distractor sets at least one entry >= its threshold.)
-
-    // STEP 4: Table HTML
     const buildTable = (yVals: number[]) => {
       const rows = xValues.map((x, i) => `
         <tr>
@@ -79,29 +76,31 @@ export const generator_1228 = {
         </table>`;
     };
 
-    // STEP 5: Options + shuffle (index-based correctAnswer)
+    const value = (i: number) => `$${slope}(${xValues[i]}) + ${intercept} = ${thresholdValues[i]}$`;
+
     const optionsData = [
-      { text: buildTable(correctYValues), isCorrect: true },
-      { text: buildTable(distractor1Y), isCorrect: false },
-      { text: buildTable(distractor2Y), isCorrect: false },
-      { text: buildTable(distractor3Y), isCorrect: false }
+      { text: buildTable(correctYValues), isCorrect: true, reason: '' },
+      { text: buildTable(onLineY), isCorrect: false, reason: `every value of $y$ is equal to $${line}$, and a number is not ${insideWord} than itself; for example, when $x = ${xValues[0]}$, both $y$ and $${line}$ are ${thresholdValues[0]}` },
+      { text: buildTable(wrongSideY), isCorrect: false, reason: `every value of $y$ is ${outsideWord} than $${line}$; for example, when $x = ${xValues[0]}$, $y = ${wrongSideY[0]}$ is ${outsideWord} than ${value(0)}` },
+      { text: buildTable(mixedY), isCorrect: false, reason: `only two of its three pairs are solutions; when $x = ${xValues[badRow]}$, $y = ${mixedY[badRow]}$ is ${outsideWord} than ${value(badRow)}` }
     ];
 
-    const shuffledOptions = shuffle(optionsData);
+    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+      ...opt,
+      letter: String.fromCharCode(65 + index)
+    }));
     const correctOptionIndex = shuffledOptions.findIndex(o => o.isCorrect);
-    const correctLetter = String.fromCharCode(65 + correctOptionIndex);
+    const correctOption = shuffledOptions[correctOptionIndex];
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Row-by-row verification for the correct table, computed from live values.
-    const verifications = xValues.map((x, i) =>
-      `for $x = ${x}$, $${correctYValues[i]} < ${slope}(${x}) + ${intercept} = ${thresholdValues[i]}$`
-    ).join('; ');
+    const checks = xValues.map((x, i) => `When $x = ${x}$, the value of $${line}$ is ${value(i)}, and $${correctYValues[i]} ${sign} ${thresholdValues[i]}$.`).join(' ');
 
     return {
-      questionText: `For which of the following tables are all the values of $x$ and their corresponding values of $y$ solutions to the given inequality $y < ${slope}x + ${intercept}$?`,
+      questionText: `For which of the following tables are all the values of $x$ and their corresponding values of $y$ solutions to the inequality $y ${sign} ${line}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOptionIndex,
-      explanation: `Choice ${correctLetter} is correct. Substituting each $x$-value from this table into $y < ${slope}x + ${intercept}$ shows every corresponding $y$-value is below the boundary: ${verifications}. Each of the other tables contains at least one pair whose $y$-value is equal to or greater than $${slope}x + ${intercept}$, so those pairs are not solutions.`
+      explanation: `Choice ${correctOption.letter} is correct. Each pair in the table must have a value of $y$ that is ${insideWord} than $${line}$. ${checks} All three pairs are solutions. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
