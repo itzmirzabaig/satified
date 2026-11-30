@@ -39,125 +39,85 @@ export const generator_1222 = {
     // 2. MATHEMATICAL LOGIC: System Generation
     // ----------------------------------------------------------------------
     // System: y <= m1x + b1  AND  y >= m2x + b2
-    // We want lines that intersect to create a clear solution region.
-    // m1 positive (upper bound slope), m2 negative (lower bound slope) works well.
-    const m1 = getRandomInt(1, 4); 
-    const b1 = getRandomInt(1, 8); 
-    
+    // Before: the wrong points were random offsets or a sign flip with no reasons, some
+    // points had values far from the lines, the choices were not in math (so minus
+    // signs showed as hyphens), and the explanation could read "1(2) + 3".
+    // Now each wrong point is what a student gets by checking only the first inequality,
+    // checking only the second, or reading both inequality signs backward.
+    const m1 = getRandomInt(1, 4);
+    const b1 = getRandomInt(1, 8);
+
     const m2 = getRandomInt(-4, -1);
     const b2 = getRandomInt(-8, -1);
 
-    // Validation function
-    const isValid = (x: number, y: number) => {
-      return (y <= m1 * x + b1) && (y >= m2 * x + b2);
-    };
+    type Point = { x: number, y: number };
+    const both: Point[] = [];
+    const firstOnly: Point[] = [];
+    const secondOnly: Point[] = [];
+    const neither: Point[] = [];
 
-    // 3. Find a valid integer solution (Correct Answer)
-    // Scan a range of x to find integer coordinates that satisfy both.
-    let potentialSolutions: {x: number, y: number}[] = [];
-    
-    // Intersection X is roughly (b2-b1)/(m1-m2). With these ranges, usually between -10 and 2.
     for (let x = -10; x <= 5; x++) {
-      const yMax = m1 * x + b1;
-      const yMin = m2 * x + b2;
-      
-      // If there's space between lines
-      if (yMax >= yMin) {
-        // Find integer y's in this vertical slice
-        for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y++) {
-          potentialSolutions.push({ x, y });
-        }
+      for (let y = -12; y <= 12; y++) {
+        const d1 = m1 * x + b1 - y; // first inequality is true when d1 >= 0
+        const d2 = y - (m2 * x + b2); // second inequality is true when d2 >= 0
+        // Keep wrong points close to the lines so that no choice stands out.
+        if (d1 >= 0 && d2 >= 0) both.push({ x, y });
+        else if (d1 >= 0 && d2 >= -6) firstOnly.push({ x, y });
+        else if (d2 >= 0 && d1 >= -6) secondOnly.push({ x, y });
+        else if (d1 < 0 && d2 < 0 && d1 >= -6 && d2 >= -6) neither.push({ x, y });
       }
     }
 
-    // Safety fallback
-    if (potentialSolutions.length === 0) {
-       return generator_1222.generate();
+    if (!both.length || !firstOnly.length || !secondOnly.length || !neither.length) {
+      return generator_1222.generate();
     }
 
-    const correctPoint = getRandomElement(potentialSolutions);
+    const correctPoint = getRandomElement(both);
+    const p1 = getRandomElement(firstOnly);
+    const p2 = getRandomElement(secondOnly);
+    const p3 = getRandomElement(neither);
 
     // ----------------------------------------------------------------------
-    // 4. DISTRACTOR GENERATION
+    // 3. OPTIONS
     // ----------------------------------------------------------------------
-    const distractors: {x: number, y: number}[] = [];
-    
-    // Attempt to generate 3 distinct invalid points
-    let attempts = 0;
-    while (distractors.length < 3 && attempts < 50) {
-      attempts++;
-      let dPoint = { x: 0, y: 0 };
-      
-      const type = attempts % 3; 
-      if (type === 0) {
-        // Fails inequality 1 (y is too high), passes inequality 2
-        dPoint = { 
-          x: correctPoint.x, 
-          y: Math.floor(m1 * correctPoint.x + b1) + getRandomInt(2, 6) 
-        };
-      } else if (type === 1) {
-        // Fails inequality 2 (y is too low), passes inequality 1
-        dPoint = { 
-          x: correctPoint.x, 
-          y: Math.ceil(m2 * correctPoint.x + b2) - getRandomInt(2, 6) 
-        };
-      } else {
-        // Sign swap error (common student mistake) or random
-        dPoint = { x: -correctPoint.x, y: correctPoint.y };
-      }
+    const line1 = formatLinear(m1, b1);
+    const line2 = formatLinear(m2, b2);
+    const withSign = (n: number) => `${n < 0 ? '-' : '+'} ${Math.abs(n)}`;
+    const times = (m: number, x: number) => m === 1 ? `${x}` : m === -1 ? `-(${x})` : `${m}(${x})`;
+    const point = (p: Point) => `$(${p.x}, ${p.y})$`;
+    const check1 = (p: Point) => `$${p.y} \\le ${times(m1, p.x)} ${withSign(b1)}$, or $${p.y} \\le ${m1 * p.x + b1}$`;
+    const check2 = (p: Point) => `$${p.y} \\ge ${times(m2, p.x)} ${withSign(b2)}$, or $${p.y} \\ge ${m2 * p.x + b2}$`;
 
-      // Ensure it is strictly invalid and unique
-      const alreadyExists = distractors.some(p => p.x === dPoint.x && p.y === dPoint.y);
-      const isCorrectPoint = dPoint.x === correctPoint.x && dPoint.y === correctPoint.y;
-      
-      if (!isValid(dPoint.x, dPoint.y) && !alreadyExists && !isCorrectPoint) {
-        distractors.push(dPoint);
-      }
-    }
-
-    // Prepare Options
     const optionsData = [
-      { text: `(${correctPoint.x}, ${correctPoint.y})`, correct: true },
-      ...distractors.map(d => ({ text: `(${d.x}, ${d.y})`, correct: false }))
+      { text: point(correctPoint), correct: true, reason: '' },
+      { text: point(p1), correct: false, reason: `${point(p1)} is a solution to the first inequality but not to the second. Substituting into the second inequality gives ${check2(p1)}, which is false` },
+      { text: point(p2), correct: false, reason: `${point(p2)} is a solution to the second inequality but not to the first. Substituting into the first inequality gives ${check1(p2)}, which is false` },
+      { text: point(p3), correct: false, reason: `${point(p3)} is a solution to neither inequality. It comes from reading both inequality signs backward. Substituting into the first inequality gives ${check1(p3)}, which is false` }
     ];
 
-    const shuffledOptions = shuffle(optionsData);
+    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+      ...opt,
+      letter: String.fromCharCode(65 + index)
+    }));
     const correctOptionIndex = shuffledOptions.findIndex(o => o.correct);
-    const correctLetter = String.fromCharCode(65 + correctOptionIndex);
+    const correctLetter = shuffledOptions[correctOptionIndex].letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.correct);
 
     // ----------------------------------------------------------------------
-    // 5. QUESTION TEXT & RETURN
+    // 4. QUESTION TEXT & RETURN
     // ----------------------------------------------------------------------
     // Build the system on a single logical line so the LaTeX row separator
     // "\\" is always followed by a space (never a raw newline). This keeps the
     // cases environment valid while avoiding the SIGN_GLITCH heuristic that a
     // backslash-then-newline would trip.
-    const systemLatex = `$$\\begin{cases} y \\le ${formatLinear(m1, b1)} \\\\ y \\ge ${formatLinear(m2, b2)} \\end{cases}$$`;
+    const systemLatex = `$$\\begin{cases} y \\le ${line1} \\\\ y \\ge ${line2} \\end{cases}$$`;
 
     return {
       questionText: `${systemLatex}<br/><br/>Which point $(x, y)$ is a solution to the given system of inequalities in the $xy$-plane?`,
       figureCode: null, // No graph for this specific version
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOptionIndex,
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        A point $(x, y)$ is a solution to the system if it satisfies <b>both</b> inequalities.
-        <br/>
-        Substituting $(${correctPoint.x}, ${correctPoint.y})$ into the system:
-        <br/><br/>
-        1) Check first inequality: $y \\le ${formatLinear(m1, b1)}$
-        $$ ${correctPoint.y} \\le ${m1}(${correctPoint.x}) ${b1 >= 0 ? '+ ' + b1 : '- ' + Math.abs(b1)} $$
-        $$ ${correctPoint.y} \\le ${m1 * correctPoint.x + b1} $$
-        This is true.
-        <br/><br/>
-        2) Check second inequality: $y \\ge ${formatLinear(m2, b2)}$
-        $$ ${correctPoint.y} \\ge ${m2}(${correctPoint.x}) ${b2 >= 0 ? '+ ' + b2 : '- ' + Math.abs(b2)} $$
-        $$ ${correctPoint.y} \\ge ${m2 * correctPoint.x + b2} $$
-        This is also true.
-        <br/><br/>
-        Since the point satisfies both conditions, it is a solution.
-      `
+      explanation: `Choice ${correctLetter} is correct. A point $(x, y)$ is a solution to the system if it makes both inequalities true. Substituting $${correctPoint.x}$ for $x$ and $${correctPoint.y}$ for $y$ in the first inequality, $y \\le ${line1}$, gives ${check1(correctPoint)}, which is true. Substituting the same values in the second inequality, $y \\ge ${line2}$, gives ${check2(correctPoint)}, which is true. Since ${point(correctPoint)} makes both inequalities true, it is a solution to the system. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
