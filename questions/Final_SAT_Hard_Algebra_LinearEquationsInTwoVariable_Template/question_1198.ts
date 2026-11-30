@@ -1,16 +1,21 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1198
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [y-intercept: -6, point: (2,2), find w at x=20]
  * - Difficulty factors: [Find slope from two points, then evaluate at new x]
  * - Distractor patterns: [Fill in blank]
  * - Constraints: [Slope calculation, point-slope form]
- * - Question type: [Text → Fill in blank]
+ * - Question type: [Text to fill in blank]
  * - Figure generation: [None]
+ *
+ * REVIEW FIX: the explanation did not open with "The correct answer is",
+ * printed "4x -6" and "4(20) -6", could print "1x" when the slope was 1, and
+ * divided by 1 when the point had x = 1. The slope is now at least 2 and the
+ * point has an x-coordinate of 2 or more.
  */
 
 export const generator_1198 = {
@@ -21,55 +26,31 @@ export const generator_1198 = {
     skill: "Linear Equations In Two Variable",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    let yIntercept!: number;
-    let xPoint!: number;
-    let yPoint!: number;
-    let targetX!: number;
-    let finalSlope!: number;
-    let w!: number;
-    
-    // Use while loop to ensure we get valid integer slope
-    let valid = false;
-    let attempts = 0;
-    const maxAttempts = 100;
-    
-    while (!valid && attempts < maxAttempts) {
-      yIntercept = getRandomInt(-10, -2);
-      xPoint = getRandomInt(1, 5);
-      yPoint = getRandomInt(1, 10);
-      targetX = getRandomInt(15, 25);
-      
-      // Calculate slope: (yPoint - yIntercept) / (xPoint - 0)
-      const slope = (yPoint - yIntercept) / xPoint;
-      
-      // Ensure slope is integer
-      if (Number.isInteger(slope)) {
-        finalSlope = Math.round(slope);
-        w = finalSlope * targetX + yIntercept;
-        valid = true;
-      }
-      attempts++;
+    // Redraw until the slope is a whole number of at least 2.
+    let drop = 6; // the y-intercept is -drop
+    let xPoint = 2;
+    let yPoint = 2;
+    for (let t = 0; t < 500; t++) {
+      const dr = getRandomInt(2, 10);
+      const xp = getRandomInt(2, 5);
+      const yp = getRandomInt(1, 10);
+      const m = (yp + dr) / xp;
+      if (!Number.isInteger(m) || m < 2) continue;
+      drop = dr; xPoint = xp; yPoint = yp;
+      break;
     }
-    
-    // Fallback if no valid combination found
-    if (!valid) {
-      yIntercept = -6;
-      xPoint = 2;
-      yPoint = 2;
-      targetX = 20;
-      finalSlope = 4;
-      w = 74;
-    }
-    
+    const slope = (yPoint + drop) / xPoint;
+    const targetX = getRandomInt(15, 25);
+    const w = slope * targetX - drop;
+
     return {
-      questionText: `In the xy-plane, line $k$ intersects the $y$-axis at the point $(0, ${yIntercept})$ and passes through the point $(${xPoint}, ${yPoint})$. If the point $(${targetX}, w)$ lies on line $k$, what is the value of $w$?`,
+      questionText: `In the $xy$-plane, line $k$ intersects the $y$-axis at the point $(0, -${drop})$ and passes through the point $(${xPoint}, ${yPoint})$. If the point $(${targetX}, w)$ lies on line $k$, what is the value of $w$?`,
       figureCode: null,
       options: [],
       correctAnswer: w.toString(),
-      explanation: `The slope is $\\frac{${yPoint}-(${yIntercept})}{${xPoint}-0} = \\frac{${yPoint - yIntercept}}{${xPoint}} = ${finalSlope}$. The equation is $y = ${finalSlope}x ${yIntercept >= 0 ? '+' : ''}${yIntercept}$. When $x=${targetX}$, $w = ${finalSlope}(${targetX}) ${yIntercept >= 0 ? '+' : ''}${yIntercept} = ${w}$.`
+      explanation: `The correct answer is ${w}. From the point $(0, -${drop})$ to the point $(${xPoint}, ${yPoint})$, the value of $y$ increases by $${yPoint} - (-${drop}) = ${yPoint + drop}$ and the value of $x$ increases by $${xPoint}$, so the slope of line $k$ is $\\frac{${yPoint + drop}}{${xPoint}} = ${slope}$. Since line $k$ intersects the $y$-axis at $(0, -${drop})$, its equation is $y = ${slope}x - ${drop}$. Substituting $${targetX}$ for $x$ and $w$ for $y$ gives $w = ${slope}(${targetX}) - ${drop} = ${slope * targetX} - ${drop} = ${w}$.`
     };
   }
 };
