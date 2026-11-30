@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,34 +23,38 @@ export const generator_1224 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // budget 100-139, large price 12-18, small price strictly less than large.
+    // Before: every draw asked about the same term (the large pizzas), so the correct
+    // choice never changed. The draw now picks the pizza size and whether the question
+    // asks about the whole term or only its coefficient.
     const budget = getRandomInt(100, 139);
     const largePrice = getRandomInt(12, 18);
     const smallPrice = getRandomInt(10, largePrice - 1); // strictly less than large price
 
-    // STEP 2: Create options. Reasons are built with LIVE values (backtick templates).
-    const optionsData = [
-      {
-        text: `The amount, in dollars, the team captain will spend on each large cheese pizza`,
-        isCorrect: false,
-        reason: `describes only the coefficient $${largePrice}$, not the whole term $${largePrice}y$`
-      },
-      {
-        text: `The amount, in dollars, the team captain will spend on each small cheese pizza`,
-        isCorrect: false,
-        reason: `describes the coefficient $${smallPrice}$ of the $x$ term, not $${largePrice}y$`
-      },
-      {
-        text: `The total amount, in dollars, the team captain will spend on large cheese pizzas`,
-        isCorrect: true
-      },
-      {
-        text: `The total amount, in dollars, the team captain will spend on small cheese pizzas`,
-        isCorrect: false,
-        reason: `describes the $${smallPrice}x$ term (total for small pizzas), not the $${largePrice}y$ term`
-      }
+    const size = getRandomElement(['small', 'large']);
+    const asksTerm = getRandomElement([true, false]);
+    const asked = `$${size === 'small' ? smallPrice : largePrice}${asksTerm ? (size === 'small' ? 'x' : 'y') : ''}$`;
+
+    const sizes = [
+      { name: 'small', price: smallPrice, variable: 'x' },
+      { name: 'large', price: largePrice, variable: 'y' }
     ];
+
+    const optionsData = sizes.flatMap(s => {
+      const eachCorrect = s.name === size && !asksTerm;
+      const totalCorrect = s.name === size && asksTerm;
+      return [
+        {
+          text: `The amount, in dollars, the team captain will spend on each ${s.name} cheese pizza`,
+          isCorrect: eachCorrect,
+          reason: eachCorrect ? '' : `it describes $${s.price}$, the price, in dollars, of each ${s.name} cheese pizza, rather than ${asked}`
+        },
+        {
+          text: `The total amount, in dollars, the team captain will spend on ${s.name} cheese pizzas`,
+          isCorrect: totalCorrect,
+          reason: totalCorrect ? '' : `it describes $${s.price}${s.variable}$, the price of each ${s.name} cheese pizza multiplied by the number of ${s.name} cheese pizzas, rather than ${asked}`
+        }
+      ];
+    });
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -58,15 +62,19 @@ export const generator_1224 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+    const own = sizes.find(s => s.name === size)!;
+
+    const solution = asksTerm
+      ? `The variable $${own.variable}$ is the number of ${size} cheese pizzas, and its coefficient, $${own.price}$, is the price, in dollars, of each ${size} cheese pizza. Multiplying the price of each pizza by the number of pizzas gives the total spent on them, so ${asked} is the total amount, in dollars, the team captain will spend on ${size} cheese pizzas.`
+      : `The variable $${own.variable}$ is the number of ${size} cheese pizzas, so the term $${own.price}${own.variable}$ is the total amount, in dollars, spent on ${size} cheese pizzas. That total is the price of each pizza multiplied by the number of pizzas, so ${asked} is the amount, in dollars, the team captain will spend on each ${size} cheese pizza.`;
 
     return {
-      questionText: `A team captain will spend at most \\$${budget} to purchase $x$ small cheese pizzas and $y$ large cheese pizzas for a team dinner. The inequality $${smallPrice}x + ${largePrice}y \\leq ${budget}$ represents this situation. Which of the following is the best interpretation of $${largePrice}y$ in this context?`,
+      questionText: `A team captain will spend at most \\$${budget} to purchase $x$ small cheese pizzas and $y$ large cheese pizzas for a team dinner. The inequality $${smallPrice}x + ${largePrice}y \\leq ${budget}$ represents this situation. Which of the following is the best interpretation of ${asked} in this context?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. In the budget constraint $${smallPrice}x + ${largePrice}y \\leq ${budget}$, the term $${largePrice}y$ is the price per large pizza ($\\$${largePrice}$) multiplied by the number of large pizzas ($y$), so it represents the total amount spent on large pizzas. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
