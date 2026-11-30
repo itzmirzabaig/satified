@@ -20,6 +20,11 @@ import type { QuestionData } from '../../study/types';
  *  3. Integer-only arithmetic; answer reduced to lowest terms. Because b < 0,
  *     newC = c - b*k = c + |b|*k > 0 for every draw, so the intercept is a
  *     positive value and the sign never lands on the denominator.
+ *  4. REVIEW FIX: answers like 120/11 (6 characters, repeating decimal) could
+ *     not be typed in the 5 character answer box; now redrawn until the
+ *     fraction or its exact decimal fits. The equation printed "8x -15y"
+ *     (now "8x - 15y") and the explanation did not open with
+ *     "The correct answer is".
  */
 
 export const generator_1195 = {
@@ -34,42 +39,59 @@ export const generator_1195 = {
   generate: (): QuestionData => {
     const gcd = (x: number, y: number): number => y === 0 ? x : gcd(y, x % y);
 
-    // STEP 1: Generate random values
-    const a = getRandomInt(3, 12);
-    const b = -getRandomInt(5, 15); // Negative as in original: b in [-15, -5]
-    const c = getRandomInt(10, 30);
-    const translation = getRandomInt(2, 6);
+    // Exact decimal string of num/den if it terminates within 4 places, else null.
+    const exactDecimal = (num: number, den: number): string | null => {
+      for (let p = 0; p <= 4; p++) {
+        const scaled = (num * 10 ** p) / den;
+        if (Number.isInteger(scaled)) return (scaled / 10 ** p).toString();
+      }
+      return null;
+    };
 
-    // STEP 2: Original ax + by = c, translated DOWN k units.
-    // Down k replaces y with y + k: ax + b(y+k) = c  =>  ax + by = c - b*k.
-    const newC = c - b * translation; // = c + |b|*translation > 0 always
+    let a = 8, bAbs = 15, c = 12, translation = 5, newC = 87, num = 87, den = 8;
+    let answerStr = '87/8';
+    let decimalStr: string | null = null;
+    for (let t = 0; t < 500; t++) {
+      // STEP 1: Generate random values
+      const A = getRandomInt(3, 12);
+      const B = getRandomInt(5, 15); // the equation uses -B, as in the original
+      const C = getRandomInt(10, 30);
+      const k = getRandomInt(2, 6);
 
-    // STEP 3: New x-intercept (set y = 0): x = newC / a, reduced to lowest terms.
-    const divisor = gcd(Math.abs(newC), a) || 1;
-    const num = newC / divisor; // > 0
-    const den = a / divisor;    // > 0
+      // STEP 2: Original Ax - By = C, translated DOWN k units.
+      // Down k replaces y with y + k: Ax - B(y+k) = C  =>  Ax - By = C + B*k.
+      const nc = C + B * k;
+
+      // STEP 3: New x-intercept (set y = 0): x = nc / A, reduced.
+      const g = gcd(nc, A) || 1;
+      const n = nc / g;
+      const d = A / g;
+      const ans = d === 1 ? `${n}` : `${n}/${d}`;
+      const dec = d === 1 ? null : exactDecimal(n, d);
+      // The answer box takes 5 characters: the fraction or its exact decimal must fit.
+      if (ans.length > 5 && !(dec !== null && dec.length <= 5)) continue;
+
+      a = A; bAbs = B; c = C; translation = k; newC = nc; num = n; den = d;
+      answerStr = ans; decimalStr = dec;
+      break;
+    }
 
     const isInteger = den === 1;
-    // Fill-in answer for the grader: plain integer or "a/b" (no LaTeX).
-    const answerStr = isInteger ? `${num}` : `${num}/${den}`;
-    // LaTeX-rendered form for use inside the explanation's $...$ math only.
     const answerTex = isInteger ? `${num}` : `\\frac{${num}}{${den}}`;
+    const shift = bAbs * translation;
+    const divisor = a / den;
 
-    // Signed constant added when distributing b*k, formatted for the chain.
-    const shift = -b * translation;             // > 0
-    const shiftTerm = ` + ${shift}`;            // b<0 so this is always "+ positive"
-
-    // Show the raw intercept fraction, then the reduced form only when it
-    // actually differs (avoids a redundant "= \frac{41}{9} = \frac{41}{9}").
+    // Show the raw intercept fraction, then the reduced form only when it differs.
     const rawFrac = `\\frac{${newC}}{${a}}`;
     const finalChain = divisor === 1 ? rawFrac : `${rawFrac} = ${answerTex}`;
+    const decimalNote = decimalStr !== null && decimalStr.length <= 5 ? ` (or ${decimalStr})` : '';
 
     return {
-      questionText: `The graph of $${a}x ${b}y = ${c}$ is translated down ${translation} units in the $xy$-plane. What is the $x$-coordinate of the $x$-intercept of the resulting graph? (Enter your answer as a fraction or decimal.)`,
+      questionText: `The graph of $${a}x - ${bAbs}y = ${c}$ is translated down ${translation} units in the $xy$-plane. What is the $x$-coordinate of the $x$-intercept of the resulting graph? (Enter your answer as a fraction or decimal.)`,
       figureCode: null,
       options: [],
       correctAnswer: answerStr,
-      explanation: `Translating the graph down ${translation} units replaces $y$ with $y+${translation}$, giving $${a}x ${b}(y+${translation}) = ${c}$. Distributing and simplifying gives $${a}x ${b}y = ${c}${shiftTerm} = ${newC}$. The $x$-intercept is where $y = 0$, so $${a}x = ${newC}$, which gives $x = ${finalChain}$.`
+      explanation: `The correct answer is $${answerTex}$${decimalNote}. Translating the graph down ${translation} units replaces $y$ with $y + ${translation}$, giving $${a}x - ${bAbs}(y + ${translation}) = ${c}$. Distributing gives $${a}x - ${bAbs}y - ${shift} = ${c}$, and adding $${shift}$ to both sides gives $${a}x - ${bAbs}y = ${newC}$. The $x$-intercept is where $y = 0$, so $${a}x = ${newC}$, which gives $x = ${finalChain}$.`
     };
   }
 };
