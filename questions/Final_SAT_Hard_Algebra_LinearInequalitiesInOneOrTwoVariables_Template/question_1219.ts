@@ -36,12 +36,14 @@ export const generator_1219 = {
     const maxX = coefficient * yValue - subtractValue;
     
     // STEP 3: Return question data
+    // Before: the inequality sign was written with two backslashes, so it printed as a
+    // line break followed by the letters "leq".
     return {
       questionText: `A number $x$ is at most ${subtractValue} less than ${coefficient} times the value of $y$. If the value of $y$ is $${yValue}$, what is the greatest possible value of $x$?`,
       figureCode: null,
       options: [],
       correctAnswer: maxX.toString(),
-      explanation: `The correct answer is $${maxX}$. It's given that a number $x$ is at most ${subtractValue} less than ${coefficient} times the value of $y$. Therefore, $x$ is less than or equal to ${subtractValue} less than ${coefficient} times the value of $y$. The expression $${coefficient}y$ represents ${coefficient} times the value of $y$. The expression $${coefficient}y - ${subtractValue}$ represents ${subtractValue} less than ${coefficient} times the value of $y$. Therefore, $x$ is less than or equal to $${coefficient}y - ${subtractValue}$. This can be shown by the inequality $x \\\\leq ${coefficient}y - ${subtractValue}$. Substituting $${yValue}$ for $y$ in this inequality yields $x \\\\leq ${coefficient}(${yValue}) - ${subtractValue}$ or, $x \\\\leq ${maxX}$. Therefore, if the value of $y$ is $${yValue}$, the greatest possible value of $x$ is $${maxX}$.`
+      explanation: `The correct answer is $${maxX}$. It's given that a number $x$ is at most ${subtractValue} less than ${coefficient} times the value of $y$. The expression $${coefficient}y$ represents ${coefficient} times the value of $y$, and the expression $${coefficient}y - ${subtractValue}$ represents ${subtractValue} less than ${coefficient} times the value of $y$. Since $x$ is at most this amount, $x \\le ${coefficient}y - ${subtractValue}$. Substituting $${yValue}$ for $y$ in this inequality yields $x \\le ${coefficient}(${yValue}) - ${subtractValue}$, or $x \\le ${maxX}$. Therefore, if the value of $y$ is $${yValue}$, the greatest possible value of $x$ is $${maxX}$.`
     };
   }
 };
