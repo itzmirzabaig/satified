@@ -28,59 +28,41 @@ export const generator_1225 = {
   },
 
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES
-    // ----------------------------------------------------------------------
-    const commissionRate = getRandomInt(8, 15); // integer percent, e.g. 11%
+    // Before: one choice and the explanation showed "1x" whenever the lower multiple was
+    // 2, and the reasons for the wrong choices did not name the choice.
+    const rate = getRandomInt(8, 15);           // commission, as an integer percent
     const minMultiplier = getRandomInt(2, 3);   // lower bound factor for base salary
     const maxMultiplier = getRandomInt(4, 5);   // upper bound factor for base salary
 
-    // ----------------------------------------------------------------------
-    // 2. MATHEMATICAL LOGIC
-    // ----------------------------------------------------------------------
-    // minMult * x <= x + (Rate/100) s <= maxMult * x
-    // (minMult-1) x <= (Rate/100) s <= (maxMult-1) x
-    // [100(minMult-1)/Rate] x <= s <= [100(maxMult-1)/Rate] x
-
+    // minMultiplier * x <= x + (rate/100)s <= maxMultiplier * x
+    // [100(minMultiplier - 1)/rate] x <= s <= [100(maxMultiplier - 1)/rate] x
     const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
 
-    // Formats 100*numeratorFactor / denominator as a reduced LaTeX fraction (or integer).
-    const formatCoef = (numeratorFactor: number, denominator: number): string => {
-      const num = 100 * numeratorFactor;
-      const common = gcd(num, denominator);
-      const simplifiedNum = num / common;
-      const simplifiedDen = denominator / common;
-      if (simplifiedDen === 1) return `${simplifiedNum}`;
-      return `\\frac{${simplifiedNum}}{${simplifiedDen}}`;
+    // num/den times x, reduced, without a coefficient of 1.
+    const xTerm = (num: number, den = 1): string => {
+      const g = gcd(num, den);
+      const n = num / g;
+      const d = den / g;
+      if (d === 1) return n === 1 ? 'x' : `${n}x`;
+      return `\\frac{${n}}{${d}}x`;
     };
 
-    // Correct coefficients: 100(m-1)/rate
-    const coefLow = formatCoef(minMultiplier - 1, commissionRate);
-    const coefHigh = formatCoef(maxMultiplier - 1, commissionRate);
+    const low = minMultiplier - 1;
+    const high = maxMultiplier - 1;
+    const range = (a: string, b: string) => `$${a} \\le s \\le ${b}$`;
 
-    // Distractor 1: forgot to subtract the base salary -> 100*m/rate
-    const d1Low = formatCoef(minMultiplier, commissionRate);
-    const d1High = formatCoef(maxMultiplier, commissionRate);
+    const correctText = range(xTerm(100 * low, rate), xTerm(100 * high, rate));
+    const noSubtract = range(xTerm(100 * minMultiplier, rate), xTerm(100 * maxMultiplier, rate));
+    const noRate = range(xTerm(low), xTerm(high));
+    const neither = range(xTerm(minMultiplier), xTerm(maxMultiplier));
 
-    // Distractor 2: forgot the 100/rate factor entirely -> (m-1)
-    const d2Low = `${minMultiplier - 1}`;
-    const d2High = `${maxMultiplier - 1}`;
-
-    // Distractor 3: compared sales directly to the multiplier -> m
-    const d3Low = `${minMultiplier}`;
-    const d3High = `${maxMultiplier}`;
-
-    // ----------------------------------------------------------------------
-    // 3. OPTIONS
-    // ----------------------------------------------------------------------
-    // In the declared ranges the four (low,high) pairs are always distinct
-    // strings (numerator m-1 vs m never coincide, and 100k/rate != k since
-    // rate <= 15 != 100), so no dedup retry is required.
+    // The four ranges are always different: the multiples 1 to 5 never match after
+    // scaling by 100/rate, because the rate is at most 15.
     const optionsData = [
-      { text: `$${coefLow}x \\le s \\le ${coefHigh}x$`, isCorrect: true,  kind: "correct" },
-      { text: `$${d1Low}x \\le s \\le ${d1High}x$`,     isCorrect: false, kind: "d1" },
-      { text: `$${d2Low}x \\le s \\le ${d2High}x$`,     isCorrect: false, kind: "d2" },
-      { text: `$${d3Low}x \\le s \\le ${d3High}x$`,     isCorrect: false, kind: "d3" }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: noSubtract, isCorrect: false, reason: `${noSubtract} is the result of multiplying $${xTerm(minMultiplier)}$ and $${xTerm(maxMultiplier)}$ by $\\frac{100}{${rate}}$ without first subtracting the base salary $x$` },
+      { text: noRate, isCorrect: false, reason: `${noRate} gives the possible commission earnings rather than the possible total sales, since it was not divided by the commission rate of ${rate}%` },
+      { text: neither, isCorrect: false, reason: `${neither} gives the possible total earnings rather than the possible total sales, ignoring both the base salary and the commission rate of ${rate}%` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -89,30 +71,14 @@ export const generator_1225 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
-
-    // Decimal string for the earnings formula (e.g. 11% -> 0.11, 8% -> 0.08)
-    const rateDecimal = commissionRate < 10 ? `0.0${commissionRate}` : `0.${commissionRate}`;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `A salesperson's total earnings consist of a base salary of $x$ dollars per year, plus commission earnings of ${commissionRate}% of the total sales the salesperson makes during the year. This year, the salesperson has a goal for the total earnings to be at least $${minMultiplier}$ times and at most $${maxMultiplier}$ times the base salary. Which of the following inequalities represents all possible values of total sales $s$, in dollars, the salesperson can make this year in order to meet that goal?`,
+      questionText: `A salesperson's total earnings consist of a base salary of $x$ dollars per year, plus commission earnings of ${rate}% of the total sales the salesperson makes during the year. This year, the salesperson has a goal for the total earnings to be at least $${minMultiplier}$ times and at most $${maxMultiplier}$ times the base salary. Which of the following inequalities represents all possible values of total sales $s$, in dollars, the salesperson can make this year in order to meet that goal?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        Let $E$ be the total earnings and $s$ be the total sales. The earnings are the base salary plus commission, so $E = x + ${rateDecimal}s$.
-        <br/>
-        The goal is total earnings at least $${minMultiplier}x$ and at most $${maxMultiplier}x$:
-        $$${minMultiplier}x \\le x + ${rateDecimal}s \\le ${maxMultiplier}x$$         Subtract the base salary $x$ from each part:
-        $$${minMultiplier - 1}x \\le \\frac{${commissionRate}}{100}s \\le ${maxMultiplier - 1}x$$         Multiply each part by $\\frac{100}{${commissionRate}}$ to isolate $s$ and simplify:
-        $$${coefLow}x \\le s \\le ${coefHigh}x$$         <br/>
-        Choice ${letterOf("d1")} is incorrect: it uses $${minMultiplier}$ and $${maxMultiplier}$ in the numerators, forgetting to subtract the base salary $x$ before dividing by the rate.
-        Choice ${letterOf("d2")} is incorrect: it keeps $${minMultiplier - 1}$ and $${maxMultiplier - 1}$ without dividing by the commission rate $\\frac{${commissionRate}}{100}$.
-        Choice ${letterOf("d3")} is incorrect: it compares the sales directly to $${minMultiplier}x$ and $${maxMultiplier}x$, ignoring both the base salary and the commission rate.
-      `
+      explanation: `Choice ${correctOption.letter} is correct. The total earnings, in dollars, are the base salary plus the commission, or $x + \\frac{${rate}}{100}s$. The goal is for the total earnings to be at least $${minMultiplier}x$ and at most $${maxMultiplier}x$, so $${minMultiplier}x \\le x + \\frac{${rate}}{100}s \\le ${maxMultiplier}x$. Subtracting $x$ from each part gives $${xTerm(low)} \\le \\frac{${rate}}{100}s \\le ${xTerm(high)}$. Multiplying each part by $\\frac{100}{${rate}}$ gives ${correctText}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
