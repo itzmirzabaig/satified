@@ -23,41 +23,36 @@ export const generator_1223 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: sides 6 and 12
-    // Generate: two sides where one is roughly double the other
-    
+    // Before: a reason used a dash, and the reasons named neither the values nor a
+    // length that shows why the choice fails.
     const sideA = getRandomInt(5, 9);
     const sideB = sideA * 2 + getRandomInt(-1, 2); // roughly 2x first side
-    
-    // STEP 2: Calculate valid range for third side
-    // |sideA - sideB| < x < sideA + sideB
-    const lowerBound = Math.abs(sideA - sideB) + 1; // +1 because must be strictly greater
-    const upperBound = sideA + sideB - 1; // -1 because must be strictly less
-    
-    // STEP 3: Create options
+
+    // difference < x < sum
+    const difference = sideB - sideA;
+    const sum = sideA + sideB;
+
     const optionsData = [
-      { text: `$x < ${sideA + sideB}$`, isCorrect: false, reason: "is incomplete - the third side must also be greater than the difference of the other two sides" },
-      { text: `$x > ${sideA + sideB}$`, isCorrect: false, reason: "reverses the inequality; the sum of two sides must be greater than the third" },
-      { text: `$${lowerBound - 1} < x < ${sideA + sideB}$`, isCorrect: true },
-      { text: `$x < ${lowerBound - 1}$ or $x > ${sideA + sideB}$`, isCorrect: false, reason: "describes impossible values for the third side (the complement of the correct range)" }
+      { text: `$x < ${sum}$`, isCorrect: false, reason: `$x < ${sum}$ leaves out the condition that $x$ must be greater than $${difference}$. For example, a third side of length $1$ is not possible, since $${sideA} + 1$ is not greater than $${sideB}$` },
+      { text: `$x > ${sum}$`, isCorrect: false, reason: `$x > ${sum}$ reverses the first inequality. The third side must be less than the sum of the other two sides, $${sum}$` },
+      { text: `$${difference} < x < ${sum}$`, isCorrect: true, reason: '' },
+      { text: `$x < ${difference}$ or $x > ${sum}$`, isCorrect: false, reason: `$x < ${difference}$ or $x > ${sum}$ reverses both inequalities, so it gives lengths that are not possible for the third side` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
+
     return {
       questionText: `The triangle inequality theorem states that the sum of any two sides of a triangle must be greater than the length of the third side. If a triangle has side lengths of $${sideA}$ and $${sideB}$, which inequality represents the possible lengths, $x$, of the third side of the triangle?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: shuffledOptions.find(o => o.isCorrect).text,
-      explanation: `Choice ${correctLetter} is correct. By the triangle inequality theorem: (1) $${sideA} + ${sideB} > x$, so $x < ${sideA + sideB}$; (2) $${sideA} + x > ${sideB}$, so $x > ${sideB - sideA}$; (3) $${sideB} + x > ${sideA}$ (always true since side lengths are positive). Combining: $${sideB - sideA} < x < ${sideA + sideB}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. By the triangle inequality theorem, the sum of the two given sides must be greater than the third side, so $${sideA} + ${sideB} > x$, or $x < ${sum}$. The sum of $${sideA}$ and $x$ must be greater than $${sideB}$, so $${sideA} + x > ${sideB}$, or $x > ${difference}$. The sum of $${sideB}$ and $x$ must be greater than $${sideA}$, which is always true, since $${sideB}$ is greater than $${sideA}$. Combining $x > ${difference}$ and $x < ${sum}$ gives $${difference} < x < ${sum}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
