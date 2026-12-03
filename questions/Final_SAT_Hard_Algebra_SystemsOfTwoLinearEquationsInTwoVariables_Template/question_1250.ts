@@ -68,22 +68,26 @@ export const generator_1250 = {
       // Keep the answer a clean, non-trivial fraction (avoid g/k = 1 collisions
       // and avoid whole-number ratios so the "enter a fraction" framing fits).
       if (gFinal === kFinal) continue; // ratio would be 1
-      const answer = `${gFinal}/${kFinal}`;
+      // Review fix: a whole number ratio (A = 4, B = 2) used to be stored and
+      // shown as "2/1". Whole numbers are now plain integers, the stem no longer
+      // always asks for "a fraction or decimal", the explanation opens with the
+      // answer, and it finds the multiple from the constants instead of using
+      // g and k before they are known; "x- and y-coefficients" is reworded.
+      const answer = kFinal === 1 ? `${gFinal}` : `${gFinal}/${kFinal}`;
+      const answerTeX = kFinal === 1 ? `${gFinal}` : `\\frac{${gFinal}}{${kFinal}}`;
 
       const eq1 = `${A}x + ${B}y = ${C}`;
       const eq2 = `gx + ky = ${rhs2}`;
 
-      // Show the reduction step only when A/B is not already in lowest terms.
-      const ratioTeX = (div === 1)
-        ? `\\frac{${A}}{${B}}`
-        : `\\frac{${A}}{${B}} = \\frac{${gFinal}}{${kFinal}}`;
+      // Show the reduction step only when g/k is not already in lowest terms.
+      const ratioTeX = `\\frac{${g}}{${k}}` + (div * t === 1 ? '' : ` = ${answerTeX}`);
 
       result = {
-        questionText: `In the given system of equations, $g$ and $k$ are constants. If the system has infinitely many solutions, what is the value of $\\frac{g}{k}$? Enter your answer as a fraction or decimal. $$${eq1}$$ $$${eq2}$$`,
+        questionText: `In the given system of equations, $g$ and $k$ are constants. If the system has infinitely many solutions, what is the value of $\\frac{g}{k}$? $$${eq1}$$ $$${eq2}$$`,
         figureCode: null,
         options: [],
         correctAnswer: answer,
-        explanation: `A system of two linear equations has infinitely many solutions only when the two equations represent the same line, so every coefficient of the second equation is the same multiple of the corresponding coefficient of the first. Comparing the $x$- and $y$-coefficients gives $\\frac{g}{${A}} = \\frac{k}{${B}}$, which rearranges to $\\frac{g}{k} = ${ratioTeX}$. Here the second equation is exactly ${t} times the first, since $g = ${t} \\times ${A} = ${g}$, $k = ${t} \\times ${B} = ${k}$, and $${rhs2} = ${t} \\times ${C}$. Therefore $\\frac{g}{k} = \\frac{${gFinal}}{${kFinal}}$.`
+        explanation: `The correct answer is ${answer}. A system of two linear equations has infinitely many solutions only when the two equations represent the same line, so each coefficient and the constant of the second equation must be the same multiple of the corresponding number in the first equation. The constants are $${C}$ and $${rhs2}$, and $${rhs2} = ${t}(${C})$, so the second equation must be $${t}$ times the first. Multiplying both sides of $${eq1}$ by $${t}$ gives $${g}x + ${k}y = ${rhs2}$, so $g = ${g}$ and $k = ${k}$. Therefore, $\\frac{g}{k} = ${ratioTeX}$.`
       };
     }
 
