@@ -20,128 +20,48 @@ export const generator_1232 = {
   },
   
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES
-    // ----------------------------------------------------------------------
-    // Budget: $2000 - $3000
-    const budget = getRandomInt(200, 300) * 10; 
-    
-    // Minimum quantity needed
-    const minCandles = getRandomInt(15, 25) * 10; 
-
-    // Prices held in integer CENTS so all optimization arithmetic is exact.
-    // (Float dollars like 4.8 carry rounding error that made Math.floor drop
-    //  the true integer optimum by one, e.g. 176.99999997 -> 176.)
-    // Small: $4.50 - $6.50
-    const smallCents = getRandomInt(45, 65) * 10;
-    const smallPrice = smallCents / 100;
-    // Large: $6 - $8 more than small
-    const diffDollars = getRandomInt(6, 8);
-    const largeCents = smallCents + diffDollars * 100;
-    const largePrice = largeCents / 100;
-    const budgetCents = budget * 100;
-    
-    // ----------------------------------------------------------------------
-    // 2. OPTIMIZATION LOGIC
-    // ----------------------------------------------------------------------
     // Let s = small, L = large. All three constraints must hold:
-    //   (0) s >= 0            (cannot buy a negative number of small candles)
-    //   (1) s + L >= minCandles
-    //   (2) smallPrice*s + largePrice*L <= budget
+    //   s >= 0,  s + L >= minCandles,  smallPrice*s + largePrice*L <= budget
+    // When the budget cannot cover minCandles large candles, the most large candles come
+    // from buying exactly minCandles in all, which gives
+    //   L <= (budget - smallPrice*minCandles) / (largePrice - smallPrice).
     //
-    // To maximize L we minimize s. The smallest feasible s is
-    //   s = max(0, minCandles - L),
-    // so there are two regimes:
-    //
-    //   Case A: L >= minCandles. The quantity minimum is already met with
-    //   s = 0, and the budget alone caps L:  largePrice*L <= budget
-    //     => L <= floor(budget / largePrice).
-    //   This L is valid only if that cap is itself >= minCandles.
-    //
-    //   Case B: L < minCandles. The quantity minimum forces s = minCandles - L
-    //   (>= 0), so substituting into (2):
-    //     smallPrice*(minCandles - L) + largePrice*L <= budget
-    //     L*(largePrice - smallPrice) <= budget - smallPrice*minCandles
-    //     => L <= (budget - smallPrice*minCandles) / (largePrice - smallPrice).
-    //
-    // The true maximum is the larger feasible L over the two cases.
-    const denominator = diffDollars; // largePrice - smallPrice, exact integer
+    // Before: some draws had a budget large enough that the minimum number of candles did
+    // not matter, so the answer was just the budget divided by the large price. Rounded
+    // quotients were shown as exact, the wording was hyphenated ("250-candle"), and
+    // commas inside math added a space. Draws now always need both conditions.
+    let budget = 0, minCandles = 0, smallCents = 0, diffDollars = 0, largeCents = 0;
+    do {
+      budget = getRandomInt(200, 300) * 10;
+      minCandles = getRandomInt(15, 25) * 10;
+      smallCents = getRandomInt(45, 65) * 10;   // prices in integer cents, so exact
+      diffDollars = getRandomInt(6, 8);
+      largeCents = smallCents + diffDollars * 100;
+    } while (minCandles * largeCents <= budget * 100);
 
-    // Case A cap (buy 0 small candles; budget-limited). Integer-cents division.
-    const budgetOnlyCap = Math.floor(budgetCents / largeCents);
-    const caseA = budgetOnlyCap >= minCandles ? budgetOnlyCap : -1;
+    // smallCents and minCandles are both multiples of 10, so this is a whole number of dollars.
+    const smallTotal = (smallCents * minCandles) / 100;
+    const remaining = budget - smallTotal;
+    const maxLarge = Math.floor(remaining / diffDollars);
+    const smallCount = minCandles - maxLarge;
+    const cost = (smallCents * smallCount + largeCents * maxLarge) / 100;
 
-    // Case B cap (quantity minimum forces some small candles). All in cents.
-    const caseBNumerCents = budgetCents - smallCents * minCandles;
-    const caseBDenomCents = largeCents - smallCents; // = diffDollars * 100, exact
-    const caseBExact = caseBDenomCents > 0 ? caseBNumerCents / caseBDenomCents : 0;
-    // In this regime L must stay below minCandles (L = minCandles is Case A).
-    const caseB = caseBNumerCents >= 0
-      ? Math.min(Math.floor(caseBNumerCents / caseBDenomCents), minCandles - 1)
-      : -1;
+    const small = (smallCents / 100).toFixed(2);
+    const large = (largeCents / 100).toFixed(2);
+    const text = (n: number) => n.toLocaleString('en-US');
+    const math = (n: number) => text(n).replace(/,/g, '{,}');
+    const costText = cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    const maxLarge = Math.max(caseA, caseB);
-
-    // Safety: the ranges above always admit a feasible plan, but guard anyway.
-    if (maxLarge < 0) {
-      return generator_1232.generate();
-    }
-
-    // Which regime produced the answer (drives the explanation wording).
-    const usedCaseA = maxLarge >= minCandles;
-
-    // ----------------------------------------------------------------------
-    // 3. RETURN DATA
-    // ----------------------------------------------------------------------
-    // Values used in the explanation text.
-    const budgetOnlyExact = budgetCents / largeCents;
-    const smallForAnswer = Math.max(0, minCandles - maxLarge); // s at the optimum
-    const costAtAnswer = (smallCents * smallForAnswer + largeCents * maxLarge) / 100;
-
-    const explanation = usedCaseA
-      ? `
-        The correct answer is ${maxLarge}.
-        <br/><br/>
-        Let $s$ be the number of small candles and $\\ell$ be the number of large candles. Every plan must satisfy three conditions: $s \\ge 0$, the quantity minimum $s + \\ell \\ge ${minCandles}$, and the budget $${smallPrice.toFixed(2)}s + ${largePrice.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')}$.
-        <br/><br/>
-        To buy as many large candles as possible, buy no small candles, so let $s = 0$. The quantity condition then reads $\\ell \\ge ${minCandles}$, and the budget condition becomes:
-        $$ ${largePrice.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')} $$
-        <br/>
-        Divide by ${largePrice.toFixed(2)}:
-        $$ \\ell \\le ${budgetOnlyExact.toFixed(2)} $$
-        <br/>
-        The greatest whole number satisfying this is ${maxLarge}. Since $${maxLarge} \\ge ${minCandles}$, the quantity minimum is already met with $s = 0$. The cost is then \\$${largePrice.toFixed(2)} times ${maxLarge}, or \\$${costAtAnswer.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}, which stays within the \\$${budget.toLocaleString('en-US')} budget.
-        <br/><br/>
-        The maximum number of large candles is ${maxLarge}.
-      `
-      : `
-        The correct answer is ${maxLarge}.
-        <br/><br/>
-        Let $s$ be the number of small candles and $\\ell$ be the number of large candles. Every plan must satisfy three conditions: $s \\ge 0$, the quantity minimum $s + \\ell \\ge ${minCandles}$, and the budget $${smallPrice.toFixed(2)}s + ${largePrice.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')}$.
-        <br/><br/>
-        Buying only large candles cannot reach the ${minCandles}-candle minimum within budget, so the quantity condition is met exactly: $s + \\ell = ${minCandles}$, giving $s = ${minCandles} - \\ell$. Substitute this into the budget condition:
-        $$ ${smallPrice.toFixed(2)}(${minCandles} - \\ell) + ${largePrice.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')} $$
-        $$ ${(smallPrice * minCandles).toFixed(2)} - ${smallPrice.toFixed(2)}\\ell + ${largePrice.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')} $$
-        Combine the $\\ell$ terms ($${largePrice.toFixed(2)} - ${smallPrice.toFixed(2)} = ${denominator.toFixed(2)}$):
-        $$ ${(smallPrice * minCandles).toFixed(2)} + ${denominator.toFixed(2)}\\ell \\le ${budget.toLocaleString('en-US')} $$
-        <br/>
-        Subtract ${(smallPrice * minCandles).toFixed(2)} from both sides:
-        $$ ${denominator.toFixed(2)}\\ell \\le ${(budget - (smallPrice * minCandles)).toFixed(2)} $$
-        <br/>
-        Divide by ${denominator.toFixed(2)}:
-        $$ \\ell \\le ${caseBExact.toFixed(2)} $$
-        <br/>
-        The greatest whole number satisfying this is ${maxLarge}. This uses $s = ${minCandles} - ${maxLarge} = ${smallForAnswer}$ small candles, for a total cost of \\$${costAtAnswer.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}, within the \\$${budget.toLocaleString('en-US')} budget.
-        <br/><br/>
-        The maximum number of large candles is ${maxLarge}.
-      `;
+    const lastStep = remaining % diffDollars === 0
+      ? `Dividing both sides by ${diffDollars} gives $\\ell \\le ${maxLarge}$.`
+      : `Dividing both sides by ${diffDollars} gives $\\ell \\le \\frac{${math(remaining)}}{${diffDollars}}$, where $\\frac{${math(remaining)}}{${diffDollars}} ${(remaining * 100) % diffDollars === 0 ? '=' : '\\approx'} ${(remaining / diffDollars).toFixed(2)}$. The number of candles must be a whole number, so $\\ell$ is at most ${maxLarge}.`;
 
     return {
-      questionText: `A small business owner budgets \\$${budget.toLocaleString('en-US')} to purchase candles. The owner must purchase a minimum of ${minCandles} candles to maintain the discounted pricing. If the owner pays \\$${smallPrice.toFixed(2)} per candle to purchase small candles and \\$${largePrice.toFixed(2)} per candle to purchase large candles, what is the maximum number of large candles the owner can purchase to stay within the budget and maintain the discounted pricing?`,
+      questionText: `A small business owner budgets \\$${text(budget)} to purchase candles. The owner must purchase a minimum of ${minCandles} candles to maintain the discounted pricing. If the owner pays \\$${small} per candle to purchase small candles and \\$${large} per candle to purchase large candles, what is the maximum number of large candles the owner can purchase to stay within the budget and maintain the discounted pricing?`,
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: maxLarge.toString(),
-      explanation
+      explanation: `The correct answer is ${maxLarge}. Let $s$ be the number of small candles and let $\\ell$ be the number of large candles. The minimum purchase gives $s + \\ell \\ge ${minCandles}$, and the budget gives $${small}s + ${large}\\ell \\le ${math(budget)}$. Buying ${minCandles} large candles would cost more than \\$${text(budget)}, so some small candles are needed to reach the minimum. Each small candle uses money that could go toward large candles, so the most large candles are possible when exactly ${minCandles} candles are purchased. In that case, $s = ${minCandles} - \\ell$. Substituting this into the budget inequality gives $${small}(${minCandles} - \\ell) + ${large}\\ell \\le ${math(budget)}$, or $${math(smallTotal)} + ${diffDollars}\\ell \\le ${math(budget)}$. Subtracting ${text(smallTotal)} from both sides gives $${diffDollars}\\ell \\le ${math(remaining)}$. ${lastStep} Purchasing ${maxLarge} large candles and ${smallCount} small candles costs \\$${costText}, which is within the budget, so the maximum number of large candles is ${maxLarge}.`
     };
   }
 };
