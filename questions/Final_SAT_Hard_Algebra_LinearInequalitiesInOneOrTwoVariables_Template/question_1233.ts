@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -20,82 +20,46 @@ export const generator_1233 = {
   },
   
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES
-    // ----------------------------------------------------------------------
+    // Before: the wrong choices had no reasons and two of them mixed several errors, every
+    // draw used the same three positions, and the solution was a bold numbered outline.
+    // The positions are now drawn at random and each wrong choice is one real slip.
     const coefficient = getRandomInt(10, 15);
-    const subtractValue = getRandomInt(20, 30);
-    
-    // Integers: x, x+2, x+4, x+6
-    // 1st: x
-    // 3rd: x+4
-    // 4th: x+6
-    
-    // Condition:
-    // "Product of [coef] and 4th" <= "Sum of 1st and 3rd" - [subtractVal]
-    // Coef * (x + 6) <= (x + (x + 4)) - subtractVal
+    const less = getRandomInt(20, 30);
+    const parity = getRandomElement(['odd', 'even']);
+    const names = ['first', 'second', 'third', 'fourth'];
 
-    // ----------------------------------------------------------------------
-    // 2. CREATE OPTIONS
-    // ----------------------------------------------------------------------
-    // Correct Form
-    const optCorrect = `${coefficient}(x + 6) \\le (x + (x + 4)) - ${subtractValue}`;
-    
-    // Distractor 1: Reversed inequality, reversed subtraction logic
-    // ">= subtractVal - Sum"
-    const optB = `${coefficient}(x + 6) \\ge ${subtractValue} - (x + (x + 4))`;
-    
-    // Distractor 2: Wrong terms (uses 3rd instead of 4th on LHS, etc)
-    const optC = `${coefficient}(x + 4) \\le (x + (x + 3)) - ${subtractValue}`;
-    
-    // Distractor 3: Everything wrong
-    const optD = `${coefficient}(x + 4) \\ge ${subtractValue} - (x + (x + 3))`;
+    // Position of the integer in the product, and the two positions in the sum.
+    const p = getRandomInt(1, 3);
+    const [q, r] = shuffle([0, 1, 2, 3].filter(i => i !== p)).slice(0, 2).sort((a, b) => a - b);
+
+    const term = (add: number) => (add === 0 ? 'x' : `(x + ${add})`);
+    const sumOf = (gap: number) => `(${term(gap * q)} + ${term(gap * r)})`;
+    const product = `${coefficient}(x + ${2 * p})`;
+    const sum = sumOf(2);
+
+    const correctText = `$${product} \\le ${sum} - ${less}$`;
 
     const optionsData = [
-      { text: `$${optCorrect}$`, isCorrect: true },
-      { text: `$${optB}$`, isCorrect: false },
-      { text: `$${optC}$`, isCorrect: false },
-      { text: `$${optD}$`, isCorrect: false }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: `$${product} \\le ${less} - ${sum}$`, isCorrect: false, reason: `it subtracts the sum from ${less}, but ${less} less than the sum means that ${less} is subtracted from the sum` },
+      { text: `$${coefficient}(x + ${p}) \\le ${sumOf(1)} - ${less}$`, isCorrect: false, reason: `it adds 1 to get from each integer to the next, but consecutive ${parity} integers are 2 apart` },
+      { text: `$${coefficient}x + ${2 * p} \\le ${sum} - ${less}$`, isCorrect: false, reason: `it multiplies only $x$ by ${coefficient} instead of multiplying the entire ${names[p]} integer, $x + ${2 * p}$, by ${coefficient}` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption.letter;
 
-    // ----------------------------------------------------------------------
-    // 3. RETURN DATA
-    // ----------------------------------------------------------------------
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
     return {
-      questionText: `In a set of four consecutive odd integers, where the integers are ordered from least to greatest, the first integer is represented by $x$. The product of $${coefficient}$ and the fourth odd integer is at most $${subtractValue}$ less than the sum of the first and third odd integers. Which inequality represents this situation?`,
+      questionText: `In a set of four consecutive ${parity} integers, where the integers are ordered from least to greatest, the first integer is represented by $x$. The product of $${coefficient}$ and the ${names[p]} ${parity} integer is at most $${less}$ less than the sum of the ${names[q]} and ${names[r]} ${parity} integers. Which inequality represents this situation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        1. <b>Identify the integers:</b>
-        Since they are consecutive odd integers starting at $x$:
-        1st: $x$
-        2nd: $x + 2$
-        3rd: $x + 4$
-        4th: $x + 6$
-        <br/>
-        2. <b>Translate the components:</b>
-        "The product of $${coefficient}$ and the fourth odd integer":
-        $$ ${coefficient}(x + 6) $$
-        "The sum of the first and third odd integers":
-        $$ x + (x + 4) $$
-        "$${subtractValue}$ less than the sum...":
-        $$ (x + (x + 4)) - ${subtractValue} $$
-        <br/>
-        3. <b>Build the inequality:</b>
-        "Is at most" means less than or equal to ($\\le$).
-        $$ ${coefficient}(x + 6) \\le (x + (x + 4)) - ${subtractValue} $$
-      `
+      explanation: `Choice ${correctOption.letter} is correct. Consecutive ${parity} integers are 2 apart, so the four integers, in order, are $x$, $x + 2$, $x + 4$, and $x + 6$. The product of ${coefficient} and the ${names[p]} integer is $${product}$. The sum of the ${names[q]} and ${names[r]} integers is $${term(2 * q)} + ${term(2 * r)}$, and ${less} less than this sum is $${sum} - ${less}$. The product is at most this value, which means it is less than or equal to this value, so ${correctText}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
