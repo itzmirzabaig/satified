@@ -47,6 +47,7 @@ export const generator_1234 = {
       // Integer solution point (xs, ys)
       const xs = getRandomInt(-4, 4);
       const ys = m * xs + b;
+      if (ys === 0) continue; // y = 0 makes x - y read as 0 - 0 or 3 - 0
 
       // Line 2 (standard form): p*x + q*y = r, made to pass through (xs, ys)
       const p = getRandomNonZeroInt(-5, 5);
@@ -90,12 +91,27 @@ export const generator_1234 = {
       // y back-substitution: m(xs) + b
       const yBack = `${m === 1 ? '' : m === -1 ? '-' : m}(${xs})${b === 0 ? '' : tailConst(b)}`;
 
+      // Before: the explanation did not start with the answer, jumped straight from
+      // the substituted equation to x, and printed forms such as 2 - (10).
+      const k = p + q * m;      // coefficient of x after distributing
+      const qb = q * b;         // constant after distributing
+      const collected = `${leadTerm(k, 'x')}${qb === 0 ? '' : tailConst(qb)} = ${r}`;
+      const isolateStep = qb === 0
+        ? ''
+        : ` ${qb > 0 ? `Subtracting $${qb}$ from` : `Adding $${-qb}$ to`} both sides gives $${leadTerm(k, 'x')} = ${r - qb}$.`;
+      const divideStep = k === 1
+        ? ''
+        : k === -1
+          ? ` Multiplying both sides by $-1$ gives $x = ${xs}$.`
+          : ` Dividing both sides by $${k}$ gives $x = ${xs}$.`;
+      const par = (n: number): string => (n < 0 ? `(${n})` : `${n}`);
+
       result = {
         questionText: `The solution to the given system of equations is $(x, y)$. What is the value of $x - y$? $$${eq1}$$ $$${eq2}$$`,
         figureCode: null,
         options: [],
         correctAnswer: answer.toString(),
-        explanation: `Substitute the first equation into the second. Replacing $y$ with $${line1Rhs}$ in $${eq2}$ gives $${substitutedLhs} = ${r}$. Solving this equation for $x$ gives $x = ${xs}$. Substituting back, $y = ${yBack} = ${ys}$. Therefore $x - y = ${xs} - (${ys}) = ${answer}$.`
+        explanation: `The correct answer is ${answer}. The first equation gives $y$ in terms of $x$, so substitute $${line1Rhs}$ for $y$ in $${eq2}$, which gives $${substitutedLhs} = ${r}$. Distributing and combining like terms gives $${collected}$.${isolateStep}${divideStep} Substituting $${xs}$ for $x$ in the first equation gives $y = ${yBack} = ${ys}$. Therefore, $x - y = ${xs} - ${par(ys)} = ${answer}$.`
       };
     }
 
