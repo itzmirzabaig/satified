@@ -29,40 +29,41 @@ export const generator_1237 = {
   },
 
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. BASE LINE  A x + B y = C1   (small readable integers)
-    // ----------------------------------------------------------------------
+    // Before: the explanation said the second equation had "the same left side"
+    // as the first but printed the unscaled one, numbers sat outside math, the
+    // wrong choices had no reasons, and the multipliers were always 2 and 3.
+    // Choices are inline math now instead of display math.
+
+    // BASE LINE  A x + B y = C1   (small readable integers)
     const A = getRandomInt(2, 5);
-    const B = getRandomNonZeroInt(2, 5) * (Math.random() > 0.5 ? 1 : -1);
+    const B = getRandomInt(2, 5) * (Math.random() > 0.5 ? 1 : -1);
     const C1 = getRandomInt(5, 15);
 
-    // ----------------------------------------------------------------------
-    // 2. OPTIONS
-    // ----------------------------------------------------------------------
-    // (A) NO SOLUTION — same line scaled by 2 on the left, different RHS.
-    //     2A x + 2B y = C2  with C2 != 2*C1  => parallel & distinct.
-    const kNo = 2;
-    const C2 = kNo * C1 + getRandomInt(3, 9); // guaranteed != kNo*C1
-    const optNoSol = `\\begin{cases} ${formatEq(A, B, C1)} \\\\ ${formatEq(A * kNo, B * kNo, C2)} \\end{cases}`;
+    // NO SOLUTION: both sides of the first equation scaled by kNo on the left,
+    // a different constant on the right, so the lines are parallel and distinct.
+    const kNo = getRandomInt(2, 4);
+    const C2 = kNo * C1 + getRandomInt(1, 9) * (Math.random() > 0.5 ? 1 : -1);
+    // INFINITELY MANY: the second equation is an exact multiple of the first.
+    let kInf = getRandomInt(2, 4);
+    while (kInf === kNo) kInf = getRandomInt(2, 4);
 
-    // (B) INFINITE SOLUTIONS — second equation is an exact multiple of the first.
-    const kInf = 3;
-    const optInfSol = `\\begin{cases} ${formatEq(A, B, C1)} \\\\ ${formatEq(A * kInf, B * kInf, kInf * C1)} \\end{cases}`;
+    const sys = (e1: string, e2: string) => `$\\begin{cases} ${e1} \\\\ ${e2} \\end{cases}$`;
+    const base = formatEq(A, B, C1);
 
-    // (C) ONE SOLUTION — different x-coefficient => different slope.
-    const optOneSolA = `\\begin{cases} ${formatEq(A + 1, B, C1)} \\\\ ${formatEq(A, B, C1)} \\end{cases}`;
-
-    // (D) ONE SOLUTION — different y-coefficient and RHS => different slope, distinct.
-    const optOneSolB = `\\begin{cases} ${formatEq(A, B, C1)} \\\\ ${formatEq(A, B + 1, C1 + 2)} \\end{cases}`;
-
-    // ----------------------------------------------------------------------
-    // 3. RETURN DATA
-    // ----------------------------------------------------------------------
     const optionsData = [
-      { text: `$$${optNoSol}$$`, isCorrect: true },
-      { text: `$$${optInfSol}$$`, isCorrect: false },
-      { text: `$$${optOneSolA}$$`, isCorrect: false },
-      { text: `$$${optOneSolB}$$`, isCorrect: false }
+      { text: sys(base, formatEq(A * kNo, B * kNo, C2)), isCorrect: true, reason: '' },
+      {
+        text: sys(base, formatEq(A * kInf, B * kInf, kInf * C1)), isCorrect: false,
+        reason: `multiplying the first equation in that system by $${kInf}$ gives the second equation, $${formatEq(A * kInf, B * kInf, kInf * C1)}$, so both equations describe the same line and the system has infinitely many solutions, not zero`
+      },
+      {
+        text: sys(formatEq(A + 1, B, C1), base), isCorrect: false,
+        reason: `the coefficients of $y$ in that system are equal, but the coefficients of $x$, $${A + 1}$ and $${A}$, are not, so the lines have different slopes and intersect at exactly one point`
+      },
+      {
+        text: sys(base, formatEq(A, B + 1, C1 + 2)), isCorrect: false,
+        reason: `the coefficients of $x$ in that system are equal, but the coefficients of $y$, $${B}$ and $${B + 1}$, are not, so the lines have different slopes and intersect at exactly one point`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -70,24 +71,16 @@ export const generator_1237 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correct = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correct.letter;
-
-    // Left-hand side string (identical on both lines of the correct system).
-    const lhs = formatLhs(A, B);
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+    const scaledLhs = formatLhs(A * kNo, B * kNo);
 
     return {
       questionText: `Which of the following systems of linear equations has no solution?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correct.text,
-      explanation:
-        `Choice ${correctLetter} is correct. ` +
-        `A system of two linear equations has no solution when the lines are parallel (equal slopes) but distinct (different intercepts). ` +
-        `In the correct system, multiplying the first equation by ${kNo} gives $${formatEq(A * kNo, B * kNo, kNo * C1)}$. ` +
-        `The second equation is $${formatEq(A * kNo, B * kNo, C2)}$, which has the same left side $${lhs}$ but a different right side (${kNo * C1} vs. ${C2}). ` +
-        `Because the left sides are identical while the right sides differ, the two lines are parallel and never intersect, so there is no solution. ` +
-        `The other choices each have a solution: one system is a pair of identical equations (infinitely many solutions), and the remaining two have different slopes (exactly one solution each).`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. A system of two linear equations has no solution when the lines are parallel and distinct, that is, when the left side of one equation is a multiple of the left side of the other but the right sides are not the same multiple. In choice ${correctOption.letter}, multiplying both sides of the first equation, $${base}$, by $${kNo}$ gives $${formatEq(A * kNo, B * kNo, kNo * C1)}$. The second equation is $${formatEq(A * kNo, B * kNo, C2)}$. Both equations now have the left side $${scaledLhs}$, but that expression cannot equal both $${kNo * C1}$ and $${C2}$, so no pair $(x, y)$ satisfies both equations, and the system has no solution. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
