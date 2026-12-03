@@ -47,10 +47,14 @@ export const generator_1249 = {
       dSub = c1 - c2;        // subtracted instead of combining
       tries++;
     } while (
-      // All four displayed values must be pairwise distinct.
-      (correct === dAdd || correct === dDouble || correct === dSub ||
+      // Review fix: a1 === a2 was possible (5, 6 or 7), and with equal
+      // y-coefficients that makes the lines parallel, so "the solution" did not
+      // exist. The x-coefficients must now differ.
+      (a1 === a2 ||
+       // All four displayed values must be pairwise distinct.
+       correct === dAdd || correct === dDouble || correct === dSub ||
        dAdd === dDouble || dAdd === dSub || dDouble === dSub) &&
-      tries < 50
+      tries < 200
     );
 
     const b2 = b1; // same y-coefficient (documented intent)
@@ -73,11 +77,12 @@ export const generator_1249 = {
   </tbody>
 </table>`;
 
+    // Review fix: reasons now name the value and the expression it really equals.
     const optionsData = [
-      { text: dAdd.toString(), isCorrect: false, reason: "adds the two equations without doubling the second equation" },
-      { text: dDouble.toString(), isCorrect: false, reason: "doubles the first equation instead of the second equation" },
-      { text: dSub.toString(), isCorrect: false, reason: "subtracts the equations instead of forming the required combination" },
-      { text: correct.toString(), isCorrect: true }
+      { text: dAdd.toString(), isCorrect: false, reason: `$${dAdd}$ is the sum $${c1} + ${c2}$, which comes from adding the two equations without doubling the second one; that gives the value of $${a1 + a2}x + ${2 * b1}y$` },
+      { text: dDouble.toString(), isCorrect: false, reason: `$${dDouble}$ is $2(${c1}) + ${c2}$, which comes from doubling the first equation instead of the second; that gives the value of $${2 * a1 + a2}x + ${3 * b1}y$` },
+      { text: dSub.toString(), isCorrect: false, reason: `$${dSub}$ is the difference $${c1} - ${c2}$, which comes from subtracting the second equation from the first; that gives the value of $${a1 - a2 === 1 ? '' : a1 - a2 === -1 ? '-' : a1 - a2}x$` },
+      { text: correct.toString(), isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -94,7 +99,7 @@ export const generator_1249 = {
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correct.toString(),
-      explanation: `Choice ${correctLetter} is correct. Adding the first equation to twice the second equation gives $(${a1}x + ${b1}y) + 2(${a2}x + ${b2}y) = ${c1} + 2(${c2})$, which simplifies to $${targetCoeff}x + ${targetY}y = ${correct}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The coefficients of the target expression are $${targetCoeff} = ${a1} + 2(${a2})$ and $${targetY} = ${b1} + 2(${b2})$, so the target is the first equation plus twice the second. Adding the first equation to twice the second equation gives $(${a1}x + ${b1}y) + 2(${a2}x + ${b2}y) = ${c1} + 2(${c2})$, which simplifies to $${targetCoeff}x + ${targetY}y = ${c1} + ${2 * c2} = ${correct}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
