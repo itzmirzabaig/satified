@@ -77,10 +77,10 @@ export const generator_1239 = {
       if (new Set(vals).size !== 4) continue;            // reject collisions
 
       const optionsData = [
-        { text: String(correct), isCorrect: true },
-        { text: String(dPieceMass), isCorrect: false },
-        { text: String(dOtherSilicon), isCorrect: false },
-        { text: String(dTotalSilicon), isCorrect: false }
+        { text: String(correct), isCorrect: true, reason: '' },
+        { text: String(dPieceMass), isCorrect: false, reason: `${dPieceMass} is the mass, in grams, of the whole second piece, not the mass of the silicon in it` },
+        { text: String(dOtherSilicon), isCorrect: false, reason: `${dOtherSilicon} is the mass, in grams, of the silicon in the first piece, ${p1}% of ${xMass}` },
+        { text: String(dTotalSilicon), isCorrect: false, reason: `${dTotalSilicon} is the mass, in grams, of the silicon in the whole sample, ${pTotal}% of ${totalMass}` }
       ];
 
       const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -90,6 +90,14 @@ export const generator_1239 = {
 
       const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
       const correctLetter = correctOption.letter;
+      const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
+      // Before: the explanation said "solving the system gives" with no steps,
+      // used the hyphenated "percentage-times-mass" with an unclear "multiplying
+      // by 100" note, and the wrong choices were not given as Choice X reasons.
+      // Percents are multiples of 10, so every decimal below has one digit.
+      const dec = (p: number) => String(p / 100);
+      const firstAtTotal = (p1 * totalMass) / 100;     // integer: totalMass is a multiple of 10
 
       result = {
         questionText:
@@ -101,11 +109,13 @@ export const generator_1239 = {
         options: shuffledOptions.map(o => ({ text: o.text })),
         correctAnswer: String(correct),
         explanation:
-          `Choice ${correctLetter} is correct. Let $x$ and $y$ be the masses (in grams) of the first and second pieces. ` +
-          `The total mass gives $x + y = ${totalMass}$, and the silicon balance gives $${p1}x + ${p2}y = ${pTotal} \\times ${totalMass} = ${pTotalTimes}$ ` +
-          `(after multiplying each percentage-times-mass by 100). Solving the system gives $y = ${yMass}$ grams for the second piece. ` +
-          `Its silicon mass is ${p2}% of ${yMass}, which is $\\frac{${p2}}{100} \\times ${yMass} = ${correct}$ grams. ` +
-          `The choice ${dPieceMass} is the second piece's total mass, ${dOtherSilicon} is the silicon in the first piece, and ${dTotalSilicon} is the silicon in the entire sample.`
+          `Choice ${correctLetter} is correct. Let $x$ and $y$ be the masses, in grams, of the first and second pieces. ` +
+          `Since the sample has a total mass of ${totalMass} grams, $x + y = ${totalMass}$. ` +
+          `The sample is ${pTotal}% silicon, so it has $${dec(pTotal)}(${totalMass}) = ${siliconTotal}$ grams of silicon, which gives $${dec(p1)}x + ${dec(p2)}y = ${siliconTotal}$. ` +
+          `Substituting $${totalMass} - y$ for $x$ gives $${dec(p1)}(${totalMass} - y) + ${dec(p2)}y = ${siliconTotal}$, or $${firstAtTotal} + ${dec(p2 - p1)}y = ${siliconTotal}$. ` +
+          `Subtracting $${firstAtTotal}$ from both sides gives $${dec(p2 - p1)}y = ${siliconTotal - firstAtTotal}$, so $y = ${yMass}$. ` +
+          `The second piece is ${p2}% silicon, so the mass of the silicon in it is $${dec(p2)}(${yMass}) = ${correct}$ grams. ` +
+          incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
       };
     }
 
