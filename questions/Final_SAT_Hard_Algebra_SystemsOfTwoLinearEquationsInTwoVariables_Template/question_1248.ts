@@ -36,25 +36,38 @@ export const generator_1248 = {
     // Correct answer: same slope (x + m*y = ...) but a DIFFERENT constant, so the
     // lines are parallel and the system has no solution. Use a negative constant
     // (always distinct from the positive q of the equivalent line).
-    const kB = getRandomInt(2, 12);
-    const optCorrect = `x + ${m}y = ${-kB}`;
+    // Review fix: the correct constant used to be negative in every draw (the
+    // only negative choice, which gave the answer away). It is now any nonzero
+    // value from -12 to 12 other than q.
+    let kB = getRandomInt(-12, 12);
+    while (kB === 0 || kB === q) kB = getRandomInt(-12, 12);
+    const optCorrect = `x + ${m}y = ${kB}`;
 
     // Distractor 1: the equivalent equation (divide given eq by a) -> same line,
     // infinitely many solutions, NOT no solution.
     const optEquiv = `x + ${m}y = ${q}`;
 
-    // Distractor 2: different slope (m instead of -1/m) -> exactly one solution.
+    // Distractor 2: slope m, the negative reciprocal of -1/m (perpendicular line).
     const optSlope1 = `${b}x - ${a}y = 0`;
 
-    // Distractor 3: different slope (-m/k) -> exactly one solution.
-    const k = getRandomInt(1, 3);
-    const optSlope2 = `${b}x + ${k * a}y = ${c}`;
+    // Distractor 3: coefficients of x and y swapped, slope -m (the reciprocal).
+    // Review fix: this used a random multiplier k, giving slopes like -m/2 that
+    // match no student slip; both slope distractors had the same vague reason.
+    const optSlope2 = `${b}x + ${a}y = ${c}`;
 
+    const slopeTex = `-\\frac{1}{${m}}`;
+    const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
+    const frac = (p: number, d: number): string => {
+      const g = gcd(p, d);
+      const P = Math.abs(p) / g, D = d / g;
+      const sign = p < 0 ? '-' : '';
+      return D === 1 ? `${sign}${P}` : `${sign}\\frac{${P}}{${D}}`;
+    };
     const optionsData = [
-      { text: optEquiv, isCorrect: false, reason: "is equivalent to the given equation, so the system has infinitely many solutions" },
-      { text: optCorrect, isCorrect: true },
-      { text: optSlope1, isCorrect: false, reason: "has a different slope, so the system has exactly one solution" },
-      { text: optSlope2, isCorrect: false, reason: "has a different slope, so the system has exactly one solution" }
+      { text: optEquiv, isCorrect: false, reason: `dividing both sides of the given equation by $${a}$ gives exactly $${optEquiv}$, so it is the same line and the system has infinitely many solutions` },
+      { text: optCorrect, isCorrect: true, reason: '' },
+      { text: optSlope1, isCorrect: false, reason: `its slope is $\\frac{${b}}{${a}} = ${m}$, the negative reciprocal of $${slopeTex}$, so this line is perpendicular to the given line, not parallel, and the system has exactly one solution` },
+      { text: optSlope2, isCorrect: false, reason: `it swaps the coefficients of $x$ and $y$, so its slope is $-\\frac{${b}}{${a}} = -${m}$ instead of $${slopeTex}$, and the system has exactly one solution` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -71,7 +84,9 @@ export const generator_1248 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: optCorrect,
-      explanation: `Choice ${correctLetter} is correct. The given equation has slope $-\\frac{${a}}{${b}}$, which reduces to $-\\frac{1}{${m}}$. A system has no solution when the two lines are parallel: they must have the same slope but different y-intercepts. Choice ${correctLetter}, $${optCorrect}$, has slope $-\\frac{1}{${m}}$ and a different constant, so the lines never meet. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      // Review fix: "y-intercepts" was plain text, and the reasons did not name
+      // the slope or the slip behind each wrong choice.
+      explanation: `Choice ${correctLetter} is correct. A system of two linear equations has no solution when the lines are parallel and distinct, which means they have the same slope and different $y$-intercepts. Dividing both sides of the given equation by $${a}$ gives $x + ${m}y = ${q}$, so the given line has slope $${slopeTex}$ and $y$-intercept $${frac(q, m)}$. The equation $${optCorrect}$ has the same left side, so its slope is also $${slopeTex}$, but its constant is $${kB}$ instead of $${q}$, so its $y$-intercept is $${frac(kB, m)}$, which is different. The lines are parallel and distinct, so the system has no solution. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
