@@ -49,8 +49,12 @@ export const generator_1242 = {
       const val1 = getRandomInt(100, 200);
       const val2 = 2 * (target / 3) - val1;
       
-      const eq1 = `(x - ${c1}) + (-${b})(y + ${c2}) = ${val1}`;
-      const eq2 = `(x - ${c1}) + ${b}(y + ${c2}) = ${val2}`;
+      // Before: the first equation printed "+ (-2)(y + 9)" instead of
+      // "- 2(y + 9)", numbers of 1,000 or more had no comma in math, and the
+      // explanation did not start with the answer.
+      const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+      const eq1 = `(x - ${c1}) - ${b}(y + ${c2}) = ${m(val1)}`;
+      const eq2 = `(x - ${c1}) + ${b}(y + ${c2}) = ${m(val2)}`;
 
       const multiplier = 3 * a;
       const sum = val1 + val2;
@@ -61,7 +65,7 @@ export const generator_1242 = {
         figureCode: null,
         options: [],
         correctAnswer: answer.toString(),
-        explanation: `Adding the two equations eliminates the $y$ terms: $2(x - ${c1}) = ${val1} + ${val2} = ${sum}$, so $(x - ${c1}) = \\frac{${sum}}{2} = ${sum / 2}$. Therefore, $${multiplier}(x - ${c1}) = ${multiplier} \\times ${sum / 2} = ${answer}$.`
+        explanation: `The correct answer is ${answer.toLocaleString('en-US')}. Adding the two equations eliminates $y$, since $-${b}(y + ${c2}) + ${b}(y + ${c2}) = 0$. This gives $2(x - ${c1}) = ${m(val1)} + ${m(val2)}$, or $2(x - ${c1}) = ${m(sum)}$. Dividing both sides by $2$ gives $x - ${c1} = ${m(sum / 2)}$. Therefore, $${multiplier}(x - ${c1}) = ${multiplier}(${m(sum / 2)}) = ${m(answer)}$.`
       };
     }
     
