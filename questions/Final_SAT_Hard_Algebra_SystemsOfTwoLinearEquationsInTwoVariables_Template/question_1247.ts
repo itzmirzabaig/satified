@@ -47,48 +47,26 @@ export const generator_1247 = {
     const b1 = getRandomInt(3, 8);
     const b2 = b1 + 3;
 
-    const c1 = getRandomInt(1, 10);
+    // Review fix: two of the three wrong choices used to be the answer (or its
+    // negative) plus a random slip, explained only as "an arithmetic error".
+    // All three are now real slips, each with its own reason:
+    //   -target    subtracting in the wrong order (c2 - c1)
+    //   c1 + c2    adding the right sides instead of subtracting them
+    //   3*target   treating c1 - c2 as x + y and multiplying it by 3
+    // c1 is redrawn until all four values are distinct (c1 + c2 = 2c1 - target
+    // must avoid target, -target and 3*target, i.e. c1 != target, 2*target).
+    let c1 = getRandomInt(1, 10);
+    while (c1 === target || c1 === 2 * target) c1 = getRandomInt(1, 10);
     const c2 = c1 - target; // makes c1 - c2 = target = 3x + 3y
 
     const correctAnswer = target;
-
-    // --- Distractors: distinct from the answer and from each other -----------
-    // Start with the meaningful sign/order error, then fill with small
-    // arithmetic slips. Set + bounded retry guarantees no collisions.
-    const values = new Set<number>([correctAnswer]);
-    const distractors: number[] = [];
-
-    const pushIfNew = (v: number): boolean => {
-      if (values.has(v)) return false;
-      values.add(v);
-      distractors.push(v);
-      return true;
-    };
-
-    // 1) Wrong-order subtraction: c2 - c1 = -target.
-    pushIfNew(-correctAnswer);
-
-    // 2) Fill remaining slots with arithmetic slips on the constants.
-    let tries = 0;
-    while (distractors.length < 3 && tries++ < 50) {
-      const slip = getRandomNonZeroInt(-4, 4);
-      // Alternate the base between the correct value and the wrong-order value
-      // so the slips read as plausible near-misses of either method.
-      const base = distractors.length % 2 === 0 ? correctAnswer : -correctAnswer;
-      pushIfNew(base + slip);
-    }
-    // Deterministic fallback (retry can only fail on an extreme unlucky streak).
-    let fill = 2;
-    while (distractors.length < 3) {
-      pushIfNew(correctAnswer + fill);
-      fill++;
-    }
+    const p = (v: number): string => (v < 0 ? `(${v})` : `${v}`);
 
     const optionsData = [
-      { text: correctAnswer.toString(), isCorrect: true },
-      { text: distractors[0].toString(), isCorrect: false },
-      { text: distractors[1].toString(), isCorrect: false },
-      { text: distractors[2].toString(), isCorrect: false }
+      { text: correctAnswer.toString(), isCorrect: true, reason: '' },
+      { text: (-correctAnswer).toString(), isCorrect: false, reason: `$${-correctAnswer}$ is the result of subtracting the first equation from the second, $${c2} - ${p(c1)} = ${-correctAnswer}$, which gives the value of $-3x - 3y$, not $3x + 3y$` },
+      { text: (c1 + c2).toString(), isCorrect: false, reason: `$${c1 + c2}$ is the result of adding the right sides, $${c1} + ${p(c2)} = ${c1 + c2}$, while subtracting the left sides; both sides must be subtracted` },
+      { text: (3 * correctAnswer).toString(), isCorrect: false, reason: `$${3 * correctAnswer}$ is the result of treating $${correctAnswer}$ as the value of $x + y$ and multiplying it by $3$; the subtraction already gives $3x + 3y$ directly` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -148,18 +126,9 @@ export const generator_1247 = {
     const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="transparent"/>${grid}${axes}${line1}${line2}${dot}</svg></div>`;
 
     // --- Explanation: reasons keyed to each shuffled option ------------------
-    const reasonFor = (opt: { text: string; isCorrect: boolean }): string => {
-      if (opt.isCorrect) return '';
-      const v = Number(opt.text);
-      if (v === -correctAnswer) {
-        return `it comes from subtracting the equations in the wrong order, giving $${c2} - ${c1} = ${-correctAnswer}$`;
-      }
-      return `it results from an arithmetic error when combining the constants`;
-    };
-
     const distractorNotes = shuffledOptions
       .filter(o => !o.isCorrect)
-      .map(o => `Choice ${o.letter} ($${o.text}$) is incorrect because ${reasonFor(o)}.`)
+      .map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`)
       .join(' ');
 
     return {
@@ -167,7 +136,9 @@ export const generator_1247 = {
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctAnswer.toString(),
-      explanation: `Choice ${correctLetter} is correct. Instead of solving for x and y separately, subtract the second equation from the first: $(${a1}x - ${b1}y) - (${a2}x - ${b2}y) = ${c1} - (${c2})$. The left side simplifies to $3x + 3y$ and the right side to $${correctAnswer}$, so $3x + 3y = ${correctAnswer}$. ${distractorNotes}`
+      // Review fix: "x and y" were plain text and the right side always printed
+      // parentheses, as in 7 - (3).
+      explanation: `Choice ${correctLetter} is correct. Instead of solving for $x$ and $y$ separately, subtract the second equation from the first: $(${a1}x - ${b1}y) - (${a2}x - ${b2}y) = ${c1} - ${p(c2)}$. On the left side, $${a1}x - ${a2}x = 3x$ and $-${b1}y + ${b2}y = 3y$, so the left side simplifies to $3x + 3y$. The right side is $${c1} - ${p(c2)} = ${correctAnswer}$. Therefore, $3x + 3y = ${correctAnswer}$. ${distractorNotes}`
     };
   }
 };
