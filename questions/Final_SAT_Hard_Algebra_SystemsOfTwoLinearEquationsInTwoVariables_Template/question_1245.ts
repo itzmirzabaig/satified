@@ -51,7 +51,8 @@ export const generator_1245 = {
 
     // Equations (LaTeX inside $...$). All coefficients/intercepts are positive,
     // so there are no sign glitches to guard.
-    const eq1 = `y = ${slopeTeX}x + ${b1}`;
+    // Review fix: a slope of 1 (e.g. 2/2) used to print as "1x".
+    const eq1 = `y = ${slopeTeX === '1' ? '' : slopeTeX}x + ${b1}`;
     const eq2 = `y = cx + ${b2}`;
 
     // ── Figure: two parallel lines with the live slope and both intercepts ────
@@ -76,10 +77,14 @@ export const generator_1245 = {
       grid += `<line x1="${mx(x).toFixed(1)}" y1="${P}" x2="${mx(x).toFixed(1)}" y2="${H - P}" stroke="currentColor" stroke-width="0.5" stroke-opacity="0.15"/>`;
       grid += `<text x="${mx(x).toFixed(1)}" y="${(my(0) + 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${x}</text>`;
     }
-    // Horizontal gridlines + y labels every 2 units to avoid crowding.
+    // Horizontal gridlines + y labels. Review fix: the odd endpoint labels
+    // (yMin, yMax) used to be drawn on top of their even neighbours (21 over 20)
+    // and steep slopes packed 25+ labels on the axis; the step now scales with
+    // the range and only multiples of the step are labelled.
+    const yStep = yMax - yMin <= 24 ? 2 : yMax - yMin <= 60 ? 5 : 10;
     for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y++) {
       if (y === 0) continue;
-      if (y % 2 !== 0 && y !== yMin && y !== yMax) continue;
+      if (y % yStep !== 0) continue;
       grid += `<line x1="${P}" y1="${my(y).toFixed(1)}" x2="${W - P}" y2="${my(y).toFixed(1)}" stroke="currentColor" stroke-width="0.5" stroke-opacity="0.15"/>`;
       grid += `<text x="${(mx(0) - 8).toFixed(1)}" y="${(my(y) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor">${y}</text>`;
     }
@@ -107,11 +112,14 @@ export const generator_1245 = {
       `</svg></div>`;
 
     return {
-      questionText: `The graph shows the two lines of the system of equations below, where $c$ is a constant. If the system has no solution, what is the value of $c$? Enter your answer as a fraction or decimal. $$${eq1}$$ $$${eq2}$$`,
+      // Review fix: stem said "the system of equations below" and always asked
+      // for "a fraction or decimal" even when the answer is a whole number; the
+      // explanation did not open with the answer.
+      questionText: `The graph shows the two lines of the given system of equations, where $c$ is a constant. If the system has no solution, what is the value of $c$? $$${eq1}$$ $$${eq2}$$`,
       figureCode,
       options: [],
       correctAnswer: answer,
-      explanation: `For a system of two linear equations to have no solution, the lines must be parallel but distinct: equal slopes with different $y$-intercepts. The first line has slope $m = ${slopeTeX}$, and the two lines cross the $y$-axis at the different heights ${b1} and ${b2}, so setting $c = ${slopeTeX}$ makes the lines parallel and the system has no solution.`
+      explanation: `The correct answer is ${answer}. A system of two linear equations has no solution when the lines are parallel and distinct, which means they have equal slopes and different $y$-intercepts. Both equations are written in the form $y = mx + b$, where $m$ is the slope and $b$ is the $y$-intercept. The first line has slope $${slopeTeX}$ and $y$-intercept $${b1}$. The second line has slope $c$ and $y$-intercept $${b2}$. Since $${b1} \\ne ${b2}$, the lines are distinct, so the system has no solution exactly when the slopes are equal, which gives $c = ${slopeTeX}$.`
     };
   }
 };
