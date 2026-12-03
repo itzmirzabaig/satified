@@ -20,63 +20,32 @@ export const generator_1231 = {
   },
   
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES
-    // ----------------------------------------------------------------------
+    // Prices are held in cents so every product is exact.
     const monthlyPass = getRandomInt(80, 110);
-    
-    // Generate ticket prices (e.g., 1.50, 2.50, 3.50)
-    const basePrice = getRandomElement([1.50, 1.75, 2.00, 2.25]);
-    const priceStep = getRandomElement([0.50, 0.75, 1.00]);
-    
-    const p1 = basePrice;
-    const p2 = basePrice + priceStep;
-    const p3 = basePrice + (priceStep * 2);
-    
-    // Max price is the one that makes the pass "worth it" with the fewest trips
-    const maxTicketPrice = p3;
+    const baseCents = getRandomElement([150, 175, 200, 225]);
+    const stepCents = getRandomElement([50, 75, 100]);
+    const prices = [baseCents, baseCents + stepCents, baseCents + 2 * stepCents];
+    const maxCents = prices[2];
+    const money = (cents: number) => (cents / 100).toFixed(2);
 
-    // ----------------------------------------------------------------------
-    // 2. MATHEMATICAL LOGIC
-    // ----------------------------------------------------------------------
-    // We want the Monthly Pass to cost STRICTLY LESS than individual tickets.
-    // MonthlyPass < MaxTicketPrice * n
-    // n > MonthlyPass / MaxTicketPrice
-    
-    const exactThreshold = monthlyPass / maxTicketPrice;
-    
-    // The minimum integer n must be strictly greater than the threshold.
-    // If threshold is 20.0, n must be 21.
-    // If threshold is 20.1, n must be 21.
-    const minTrips = Math.floor(exactThreshold) + 1;
+    // The pass must cost strictly less than n tickets at the highest price, so n is the
+    // least integer greater than monthlyPass / highest price.
+    const minTrips = Math.floor((monthlyPass * 100) / maxCents) + 1;
 
-    // ----------------------------------------------------------------------
-    // 3. RETURN DATA
-    // ----------------------------------------------------------------------
+    // Before: the quotient was rounded to two places and shown as exact, and when it was
+    // a whole number the solution said to round it up. The solution was a bold numbered
+    // outline that also used italics.
+    const exact = (monthlyPass * 100) % maxCents === 0;
+    const lastStep = exact
+      ? `Dividing both sides by ${money(maxCents)} gives $n > ${minTrips - 1}$. With ${minTrips - 1} trips, the tickets would cost exactly \\$${monthlyPass}, the same as the pass, so the pass costs less only when there are at least ${minTrips} trips.`
+      : `With ${minTrips - 1} trips, the tickets would cost at most $${minTrips - 1}(${money(maxCents)}) = ${money((minTrips - 1) * maxCents)}$ dollars, which is less than \\$${monthlyPass}. With ${minTrips} trips, the tickets could cost $${minTrips}(${money(maxCents)}) = ${money(minTrips * maxCents)}$ dollars, which is greater than \\$${monthlyPass}. The number of trips must be a whole number, so the least possible value of $n$ is ${minTrips}.`;
+
     return {
-      questionText: `A local transit company sells a monthly pass for \\$${monthlyPass} that allows an unlimited number of trips of any length. Tickets for individual trips cost \\$${p1.toFixed(2)}, \\$${p2.toFixed(2)}, or \\$${p3.toFixed(2)}, depending on the length of the trip. What is the minimum number of trips per month for which a monthly pass could cost less than purchasing individual tickets for trips?`,
+      questionText: `A local transit company sells a monthly pass for \\$${monthlyPass} that allows an unlimited number of trips of any length. Tickets for individual trips cost \\$${money(prices[0])}, \\$${money(prices[1])}, or \\$${money(prices[2])}, depending on the length of the trip. What is the minimum number of trips per month for which a monthly pass could cost less than purchasing individual tickets for trips?`,
       figureCode: null,
       options: [], // Fill-in-the-blank question
       correctAnswer: minTrips.toString(),
-      explanation: `
-        The correct answer is ${minTrips}.
-        <br/><br/>
-        To find the minimum number of trips where the pass <i>could</i> be cheaper, we assume the most expensive scenario for individual tickets. If the traveler takes the most expensive trips, they will reach the cost of the pass with the fewest number of rides.
-        <br/><br/>
-        1. <b>Identify the maximum ticket price:</b> \\$${maxTicketPrice.toFixed(2)}.
-        <br/>
-        2. <b>Set up the inequality:</b>
-        We want the cost of the pass to be less than the cost of $n$ individual tickets:
-        $$ ${monthlyPass} < ${maxTicketPrice.toFixed(2)}n $$
-        <br/>
-        3. <b>Solve for $n$:</b>
-        Divide by ${maxTicketPrice.toFixed(2)}:
-        $$ n > \\frac{${monthlyPass}}{${maxTicketPrice.toFixed(2)}} $$
-        $$ n > ${exactThreshold.toFixed(2)} $$
-        <br/>
-        Since the number of trips must be a whole number, we round up to the next integer.
-        $$ n = ${minTrips} $$
-      `
+      explanation: `The correct answer is ${minTrips}. The cost of individual tickets passes \\$${monthlyPass} in the fewest trips when every trip uses the most expensive ticket, which costs \\$${money(maxCents)}. Let $n$ be the number of trips per month. At this price, the tickets cost $${money(maxCents)}n$ dollars, so the monthly pass costs less when $${monthlyPass} < ${money(maxCents)}n$. ${lastStep}`
     };
   }
 };
