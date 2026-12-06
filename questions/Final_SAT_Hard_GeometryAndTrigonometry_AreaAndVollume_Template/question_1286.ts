@@ -58,7 +58,9 @@ export const generator_1286 = {
     const addTerm = (n: number) => (n < 0 ? `- ${Math.abs(n)}` : `+ ${n}`);
     // Render a signed factor like "(y2 - y3)" numerically, e.g. "(3 - (-1))".
     const num = (n: number) => (n < 0 ? `(${n})` : `${n}`);
-    const sumInside = `${term1} ${addTerm(term2)} ${addTerm(term3)}`;
+    // term1 is never 0 (x1 < 0 and y2 > y3); skip a zero term2/term3 so the sum
+    // never shows "+ 0".
+    const sumInside = [`${term1}`, ...[term2, term3].filter(t => t !== 0).map(addTerm)].join(' ');
 
     // ── Figure: draw the triangle on labelled axes (all values live). ──
     const xs = [x1, x2, x3], ys = [y1, y2, y3];
@@ -70,21 +72,27 @@ export const generator_1286 = {
     const sy = (y: number) => (Hpx - P) - ((y - dataMinY) / (dataMaxY - dataMinY)) * (Hpx - 2 * P);
     const r2 = (n: number) => Math.round(n * 100) / 100;
 
+    // Before: figure labels showed negatives with a hyphen ("-2") and the axes had
+    // no x and y letters. Negatives now use a true minus sign.
+    const sgn = (n: number) => (n < 0 ? `−${Math.abs(n)}` : `${n}`);
+
     // Axis ticks at every integer within the data window.
     let ticks = '';
     for (let x = Math.ceil(dataMinX); x <= Math.floor(dataMaxX); x++) {
       if (x === 0) continue;
-      ticks += `<text x="${r2(sx(x))}" y="${r2(sy(0) + 13)}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.7">${x}</text>`;
+      ticks += `<text x="${r2(sx(x))}" y="${r2(sy(0) + 13)}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.7">${sgn(x)}</text>`;
     }
     for (let y = Math.ceil(dataMinY); y <= Math.floor(dataMaxY); y++) {
       if (y === 0) continue;
-      ticks += `<text x="${r2(sx(0) - 7)}" y="${r2(sy(y) + 3)}" text-anchor="end" font-size="9" fill="currentColor" opacity="0.7">${y}</text>`;
+      ticks += `<text x="${r2(sx(0) - 7)}" y="${r2(sy(y) + 3)}" text-anchor="end" font-size="9" fill="currentColor" opacity="0.7">${sgn(y)}</text>`;
     }
+    ticks += `<text x="${W - P + 8}" y="${r2(sy(0) + 4)}" font-size="13" font-style="italic" fill="currentColor">x</text>` +
+      `<text x="${r2(sx(0))}" y="${P - 8}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">y</text>`;
 
     const poly = `${r2(sx(x1))},${r2(sy(y1))} ${r2(sx(x2))},${r2(sy(y2))} ${r2(sx(x3))},${r2(sy(y3))}`;
     const vertex = (x: number, y: number) => `<circle cx="${r2(sx(x))}" cy="${r2(sy(y))}" r="3.5" fill="#3b82f6"/>`;
     const label = (x: number, y: number, dx: number, dy: number) =>
-      `<text x="${r2(sx(x) + dx)}" y="${r2(sy(y) + dy)}" text-anchor="middle" font-size="12" fill="currentColor">(${x}, ${y})</text>`;
+      `<text x="${r2(sx(x) + dx)}" y="${r2(sy(y) + dy)}" text-anchor="middle" font-size="12" fill="currentColor">(${sgn(x)}, ${sgn(y)})</text>`;
 
     const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${Hpx}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
       `<line x1="${P}" y1="${r2(sy(0))}" x2="${W - P}" y2="${r2(sy(0))}" stroke="currentColor" stroke-width="1.2" opacity="0.5"/>` +
@@ -100,7 +108,9 @@ export const generator_1286 = {
       figureCode,
       options: [],
       correctAnswer: areaStr,
-      explanation: `The area of a triangle with vertices $(x_1, y_1)$, $(x_2, y_2)$, and $(x_3, y_3)$ is $\\frac{1}{2}\\left|x_1(y_2 - y_3) + x_2(y_3 - y_1) + x_3(y_1 - y_2)\\right|$. Substituting the coordinates gives $\\frac{1}{2}\\left|${x1}\\,(${num(y2)} - ${num(y3)}) + ${x2}\\,(${num(y3)} - ${num(y1)}) + ${x3}\\,(${num(y1)} - ${num(y2)})\\right| = \\frac{1}{2}\\left|${sumInside}\\right| = \\frac{1}{2}(${twiceArea}) = ${areaStr}$ square units.`
+      // Before: the explanation did not start with the answer and was one long
+      // math line; it now walks through each product in words.
+      explanation: `The correct answer is ${areaStr}. The area of a triangle with vertices $(x_1, y_1)$, $(x_2, y_2)$, and $(x_3, y_3)$ is $\\frac{1}{2}\\left|x_1(y_2 - y_3) + x_2(y_3 - y_1) + x_3(y_1 - y_2)\\right|$. For this triangle, the first product is $${x1}(${num(y2)} - ${num(y3)}) = ${term1}$, the second product is $${x2}(${num(y3)} - ${num(y1)}) = ${term2}$, and the third product is $${x3}(${num(y1)} - ${num(y2)}) = ${term3}$. Their sum is $${sumInside} = ${term1 + term2 + term3}$, whose absolute value is $${twiceArea}$. Half of $${twiceArea}$ is $${areaStr}$, so the area of the triangle is ${areaStr} square units.`
     };
   }
 };
