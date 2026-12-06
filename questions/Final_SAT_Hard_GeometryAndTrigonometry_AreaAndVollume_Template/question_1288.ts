@@ -57,13 +57,17 @@ export const generator_1288 = {
     const distractorDouble = linearRatio * 2;  // 2x the linear ratio
     const distractorCoeff = largeCoeff;        // Coefficient of the larger radius
 
-    const correctText = areaRatio.toString();
+    // Before: values of 1,000 or more had no thousands comma (1521) and the wrong
+    // choice reasons did not name their values.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fmtM = (n: number) => fmt(n).replace(/,/g, '{,}');
+    const correctText = fmt(areaRatio);
 
     const optionsData = [
-      { text: distractorLinear.toString(), isCorrect: false, kind: 'linear' },
-      { text: distractorDouble.toString(), isCorrect: false, kind: 'double' },
-      { text: distractorCoeff.toString(), isCorrect: false, kind: 'coeff' },
-      { text: correctText, isCorrect: true, kind: 'correct' }
+      { text: fmt(distractorLinear), isCorrect: false, reason: `${fmt(distractorLinear)} is the ratio of the radii, $\\frac{r_B}{r_A}$, not the ratio of the areas` },
+      { text: fmt(distractorDouble), isCorrect: false, reason: `${fmt(distractorDouble)} is $2(${linearRatio})$, which doubles the ratio of the radii instead of squaring it` },
+      { text: fmt(distractorCoeff), isCorrect: false, reason: `${fmt(distractorCoeff)} is the coefficient of $n$ in the radius of circle $B$, which ignores the radius of circle $A$ and does not square anything` },
+      { text: correctText, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -72,14 +76,14 @@ export const generator_1288 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `Circle $A$ has a radius of $r_A = ${smallCoeff}n$ and circle $B$ has a radius of $r_B = ${largeCoeff}n$, where $n$ is a positive constant. The area of circle $B$ is how many times the area of circle $A$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The ratio of the radii is $\\frac{r_B}{r_A} = \\frac{${largeCoeff}n}{${smallCoeff}n} = ${linearRatio}$. Since area is proportional to the square of the radius, the area ratio is $\\left(\\frac{r_B}{r_A}\\right)^2 = ${linearRatio}^2 = ${areaRatio}$. Choice ${letterOf('linear')} is incorrect because it gives the ratio of the radii instead of the ratio of the areas. Choice ${letterOf('double')} is incorrect because it doubles the ratio of the radii instead of squaring it. Choice ${letterOf('coeff')} is incorrect because it gives the coefficient of the larger radius instead of the area ratio.`
+      explanation: `Choice ${correctOption.letter} is correct. The ratio of the radii is $\\frac{r_B}{r_A} = \\frac{${largeCoeff}n}{${smallCoeff}n} = ${linearRatio}$. Since area is proportional to the square of the radius, the area ratio is $\\left(\\frac{r_B}{r_A}\\right)^2 = ${linearRatio}^2 = ${fmtM(areaRatio)}$. So the area of circle $B$ is ${correctText} times the area of circle $A$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
