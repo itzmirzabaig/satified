@@ -35,19 +35,23 @@ export const generator_1267 = {
     const scaledSurfaceArea = baseSurfaceArea * kSquared;
     
     // STEP 3: Calculate volumes
-    // Volume ratio is k³
-    const baseVolume = getRandomInt(10, 200); // Volume of smaller prism
+    // Before: X's volume went up to 200, so Y's volume reached 102,400 and the
+    // answer could be 6 digits (too long to type), numbers of 1,000 or more had no
+    // comma, and the explanation did not start with the answer. Now X's volume
+    // stays small enough that the sum always fits in 5 characters.
+    const baseVolume = getRandomInt(6, 60); // Volume of smaller prism
     const scaledVolume = baseVolume * k * k * k; // Volume of larger prism
-    
+
     // STEP 4: Calculate answer
     const sumVolumes = baseVolume + scaledVolume;
-    
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
     return {
-      questionText: `Right rectangular prism X is similar to right rectangular prism Y. The surface area of right rectangular prism X is $${baseSurfaceArea}$ square centimeters (cm²), and the surface area of right rectangular prism Y is $${scaledSurfaceArea}$ cm². The volume of right rectangular prism Y is $${scaledVolume}$ cubic centimeters (cm³). What is the sum of the volumes, in cm³, of right rectangular prism X and right rectangular prism Y?`,
+      questionText: `Right rectangular prism X is similar to right rectangular prism Y. The surface area of right rectangular prism X is $${fm(baseSurfaceArea)}$ square centimeters (cm²), and the surface area of right rectangular prism Y is $${fm(scaledSurfaceArea)}$ cm². The volume of right rectangular prism Y is $${fm(scaledVolume)}$ cubic centimeters (cm³). What is the sum of the volumes, in cm³, of right rectangular prism X and right rectangular prism Y?`,
       figureCode: null,
       options: [],
       correctAnswer: sumVolumes.toString(),
-      explanation: `Since the prisms are similar, the ratio of surface areas equals the square of the linear scale factor. The ratio is $\\frac{${scaledSurfaceArea}}{${baseSurfaceArea}} = ${kSquared} = ${k}^2$, so the linear scale factor is $${k}$. The volume ratio is $${k}^3 = ${k*k*k}$. Since the volume of Y is $${scaledVolume}$, the volume of X is $\\frac{${scaledVolume}}{${k*k*k}} = ${baseVolume}$. The sum is $${baseVolume} + ${scaledVolume} = ${sumVolumes}$.`
+      explanation: `The correct answer is ${sumVolumes.toLocaleString('en-US')}. Since the prisms are similar, the ratio of their surface areas equals the square of the scale factor of their lengths. The ratio is $\\frac{${fm(scaledSurfaceArea)}}{${fm(baseSurfaceArea)}} = ${kSquared} = ${k}^2$, so each length of prism Y is ${k} times the corresponding length of prism X. The ratio of their volumes is the cube of that scale factor: $${k}^3 = ${fm(k * k * k)}$. Since the volume of prism Y is $${fm(scaledVolume)}$ cm³, the volume of prism X is $\\frac{${fm(scaledVolume)}}{${fm(k * k * k)}} = ${fm(baseVolume)}$ cm³. The sum of the volumes is $${fm(baseVolume)} + ${fm(scaledVolume)} = ${fm(sumVolumes)}$ cm³.`
     };
   }
 };
