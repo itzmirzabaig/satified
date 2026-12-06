@@ -1,18 +1,22 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
-
-
 
 /**
  * Question 1261
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [slope: 2, intercepts: 1 and -8, answer: 2]
  * - Difficulty factors: [No solution from graph, identifying parameter]
- * - Distractor patterns: [Sign errors, wrong slope identification]
  * - Constraints: [a must equal slope]
  * - Question type: [Figure→Multiple Choice Text]
  * - Figure generation: [Two parallel lines]
+ *
+ * REVIEW FIX:
+ * - Wrong choices were mostly fixed numbers (-1, 0, 1) that match no slip, and the
+ *   explanation gave no reason for any of them. They are now -m (sign slip), -1/m
+ *   (perpendicular slope) and b1 (the y-intercept read as the slope), each with a reason.
+ * - Negative choices showed a hyphen ("-3") as plain text; choices are now typeset.
+ * - Figure: the "0" tick label sat on the origin, tick labels were tiny, and the axes
+ *   had no x and y letters. Rebuilt with readable labels and currentColor lines.
  */
 
 export const generator_1261 = {
@@ -23,120 +27,81 @@ export const generator_1261 = {
     skill: "Systems Of Two Linear Equations In Two Variables",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
     const slope = getRandomInt(2, 5);
-    // Two DISTINCT, nonzero y-intercepts so the lines are parallel but not
-    // coincident (parallel + distinct => the system has no solution).
-    const b1 = getRandomInt(1, 4);
-    let b2 = b1 - getRandomInt(2, 5); // strictly below b1, so b1 !== b2
-    if (b2 === 0) b2 -= 1; // avoid a bare "+ 0" intercept; keeps b2 < 0 < b1
+    // Distinct y-intercepts: b1 > 0 > b2, so the lines are parallel but not the same line.
+    // b1 must differ from the slope, since b1 is one of the wrong choices.
+    let b1 = getRandomInt(1, 4);
+    while (b1 === slope) b1 = getRandomInt(1, 4);
+    const b2 = -getRandomInt(1, 6);
 
-    // Viewing window. Use a symmetric x-range and derive the y-range from the
-    // actual line values so BOTH lines are fully on-screen for every draw.
-    const xMin = -4;
-    const xMax = 4;
-    const lineVals = [
-      slope * xMin + b1, slope * xMax + b1,
-      slope * xMin + b2, slope * xMax + b2
-    ];
-    const yLo = Math.min(0, ...lineVals);
-    const yHi = Math.max(0, ...lineVals);
-    // Round outward to a multiple of 5 and add a little headroom.
-    const yMin = Math.floor((yLo - 2) / 5) * 5;
-    const yMax = Math.ceil((yHi + 2) / 5) * 5;
-    const yStep = (yMax - yMin) <= 30 ? 5 : 10;
+    // ── Figure (hand-made SVG) ───────────────────────────────────────────────
+    const W = 460, H = 340, P = 36;
+    const xMin = -4, xMax = 4;
+    const lineVals = [slope * xMin + b1, slope * xMax + b1, slope * xMin + b2, slope * xMax + b2];
+    const yStep = (Math.max(...lineVals) - Math.min(...lineVals)) > 40 ? 10 : 5;
+    const yMin = Math.floor((Math.min(0, ...lineVals) - 1) / yStep) * yStep;
+    const yMax = Math.ceil((Math.max(0, ...lineVals) + 1) / yStep) * yStep;
+    const mx = (x: number) => P + (x - xMin) / (xMax - xMin) * (W - 2 * P);
+    const my = (y: number) => H - P - (y - yMin) / (yMax - yMin) * (H - 2 * P);
+    const f = (n: number) => n.toFixed(1);
 
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 400 300" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="300" fill="transparent"/>${(() => {
-      const xmin=xMin, xmax=xMax;
-      const ymin=yMin, ymax=yMax;
-      const W=400, H=300, P=40;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      let s='';
-      // Grid lines + tick labels
-      for(let x=Math.ceil(xmin); x<=Math.floor(xmax); x++) {
-        if(x!==0) s+='<line x1="'+mx(x)+'" y1="'+P+'" x2="'+mx(x)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>';
-        s+='<text x="'+mx(x)+'" y="'+(my(0)+14)+'" text-anchor="middle" font-size="9" fill="currentColor">'+x+'</text>';
+    let grid = '';
+    for (let x = xMin; x <= xMax; x++) {
+      if (x === 0) continue;
+      grid += `<line x1="${f(mx(x))}" y1="${P}" x2="${f(mx(x))}" y2="${H - P}" stroke="currentColor" stroke-width="0.4" opacity="0.25"/>`;
+      if (x > xMin && x < xMax) {
+        grid += `<text x="${f(mx(x))}" y="${f(my(0) + 15)}" text-anchor="middle" font-size="11" fill="currentColor">${x}</text>`;
       }
-      for(let y=Math.ceil(ymin/yStep)*yStep; y<=ymax; y+=yStep) {
-        if(y!==0) s+='<line x1="'+P+'" y1="'+my(y)+'" x2="'+(W-P)+'" y2="'+my(y)+'" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>';
-        s+='<text x="'+(mx(0)-8)+'" y="'+(my(y)+3)+'" text-anchor="end" font-size="9" fill="currentColor">'+y+'</text>';
-      }
-      // Axes drawn last so they sit above the grid
-      if(ymin<=0&&ymax>=0) s+='<line x1="'+P+'" y1="'+my(0)+'" x2="'+(W-P)+'" y2="'+my(0)+'" stroke="currentColor" stroke-width="1.5"/>';
-      if(xmin<=0&&xmax>=0) s+='<line x1="'+mx(0)+'" y1="'+P+'" x2="'+mx(0)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
-      return s;
-    })()}${
-    (() => {
-      // First line: y = slope*x + b1, clipped to the window.
-      const xmin = xMin, xmax = xMax, ymin = yMin, ymax = yMax;
-      const W = 400, H = 300, P = 40;
-      const mx = (x) => P + (x-xmin)/(xmax-xmin)*(W-2*P);
-      const my = (y) => H-P - (y-ymin)/(ymax-ymin)*(H-2*P);
-      const pts = [];
-      for(let i=0;i<=200;i++){
-        const x = xmin + (xmax-xmin)*i/200;
-        const y = slope*x + b1;
-        if(y>=ymin && y<=ymax) pts.push(mx(x)+','+my(y));
-      }
-      return '<polyline points="'+pts.join(' ')+'" fill="none" stroke="#3b82f6" stroke-width="2.5"/>';
-    })()}${
-    (() => {
-      // Second line: y = slope*x + b2 (same slope, different intercept).
-      const xmin = xMin, xmax = xMax, ymin = yMin, ymax = yMax;
-      const W = 400, H = 300, P = 40;
-      const mx = (x) => P + (x-xmin)/(xmax-xmin)*(W-2*P);
-      const my = (y) => H-P - (y-ymin)/(ymax-ymin)*(H-2*P);
-      const pts = [];
-      for(let i=0;i<=200;i++){
-        const x = xmin + (xmax-xmin)*i/200;
-        const y = slope*x + b2;
-        if(y>=ymin && y<=ymax) pts.push(mx(x)+','+my(y));
-      }
-      return '<polyline points="'+pts.join(' ')+'" fill="none" stroke="#ef4444" stroke-width="2.5"/>';
-    })()}</svg></div>`;
-
-    // The graph shows two parallel lines. One equation is given concretely;
-    // the other has the unknown slope a. For no solution the slopes must match,
-    // so a = slope.
-    const correctAnswer = slope;
-
-    // Distractor pool of classic errors, filtered so none collides with the
-    // correct answer as a number.
-    const distractorPool = [-slope, -1, 0, 1, slope - 1, slope + 1, 2 * slope];
-    const distractorSet: number[] = [];
-    for (const d of distractorPool) {
-      if (d === correctAnswer) continue;
-      if (distractorSet.includes(d)) continue;
-      distractorSet.push(d);
-      if (distractorSet.length === 3) break;
     }
+    for (let y = yMin; y <= yMax; y += yStep) {
+      if (y === 0) continue;
+      grid += `<line x1="${P}" y1="${f(my(y))}" x2="${W - P}" y2="${f(my(y))}" stroke="currentColor" stroke-width="0.4" opacity="0.25"/>`;
+      if (y > yMin && y < yMax) {
+        grid += `<text x="${f(mx(0) - 6)}" y="${f(my(y) + 4)}" text-anchor="end" font-size="11" fill="currentColor">${y}</text>`;
+      }
+    }
+    const axes =
+      `<line x1="${P}" y1="${f(my(0))}" x2="${W - P}" y2="${f(my(0))}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<line x1="${f(mx(0))}" y1="${P}" x2="${f(mx(0))}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<text x="${W - P + 8}" y="${f(my(0) + 4)}" font-size="13" font-style="italic" fill="currentColor">x</text>` +
+      `<text x="${f(mx(0))}" y="${P - 8}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">y</text>`;
+    const seg = (b: number) =>
+      `<line x1="${f(mx(xMin))}" y1="${f(my(slope * xMin + b))}" x2="${f(mx(xMax))}" y2="${f(my(slope * xMax + b))}" stroke="currentColor" stroke-width="2.5"/>`;
+    const figureCode =
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
+      `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      grid + axes + seg(b1) + seg(b2) +
+      `</svg></div>`;
 
+    // ── Choices ───────────────────────────────────────────────────────────────
     const optionsData = [
-      { text: distractorSet[0].toString(), isCorrect: false },
-      { text: distractorSet[1].toString(), isCorrect: false },
-      { text: distractorSet[2].toString(), isCorrect: false },
-      { text: correctAnswer.toString(), isCorrect: true }
+      { text: `${slope}`, isCorrect: true, reason: '' },
+      { text: `-${slope}`, isCorrect: false, reason: `$-${slope}$ has the opposite sign of the slope of the first line, so a line with slope $-${slope}$ would cross the first line at one point` },
+      { text: `-\\frac{1}{${slope}}`, isCorrect: false, reason: `$-\\frac{1}{${slope}}$ is the slope of a line perpendicular to the first line, and perpendicular lines intersect at one point` },
+      { text: `${b1}`, isCorrect: false, reason: `$${b1}$ is the $y$-intercept of the first line, not its slope` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     const eq1 = `y = ${slope}x + ${b1}`;
-    const eq2 = `y = ax ${b2 < 0 ? '- ' + Math.abs(b2) : '+ ' + b2}`;
+    const eq2 = `y = ax - ${-b2}`;
+
+    const explanation = `Choice ${correctOption.letter} is correct. A system of two linear equations has no solution exactly when the two lines are parallel and distinct, that is, when they have the same slope and different $y$-intercepts. The first equation, $${eq1}$, is in slope-intercept form, so its line has slope $${slope}$ and $y$-intercept $${b1}$. The second equation, $${eq2}$, has slope $a$ and $y$-intercept $${b2}$. For the lines to be parallel, their slopes must be equal, so $a = ${slope}$. The $y$-intercepts $${b1}$ and $${b2}$ are different, so the lines are distinct, and the graph shows these two parallel lines that never meet. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `The graph of a system of two linear equations is shown, where $a$ is a constant. $$${eq1}$$ $$${eq2}$$ If the system of equations has no solution, what is the value of $a$?`,
-      figureCode: mafsCode,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer.toString(),
-      explanation: `Choice ${correctLetter} is correct. A system of two linear equations has no solution when the lines are parallel but distinct, which requires equal slopes and different $y$-intercepts. The first line $y = ${slope}x + ${b1}$ has slope $${slope}$, and the graph shows the second line parallel to it. Setting the slopes equal gives $a = ${slope}$. The $y$-intercepts $${b1}$ and $${b2}$ differ, so the lines never intersect and the system indeed has no solution.`
+      figureCode,
+      // Choices are wrapped in $...$ so negative values show a true minus sign
+      options: shuffledOptions.map(o => ({ text: `$${o.text}$` })),
+      correctAnswer: `$${correctOption.text}$`,
+      explanation
     };
   }
 };
