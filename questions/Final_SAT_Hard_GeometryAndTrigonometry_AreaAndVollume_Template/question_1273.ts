@@ -55,11 +55,14 @@ export const generator_1273 = {
 
     const correctText = scaledArea.toString();
 
+    // Before: the wrong-choice reasons never named the value they explained and
+    // the explanation used a times sign. Now each option carries a reason that
+    // starts with its value.
     const optionsData = [
-      { text: distractorA.toString(), isCorrect: false, kind: 'add' },
-      { text: distractorB.toString(), isCorrect: false, kind: 'linear' },
-      { text: correctText, isCorrect: true, kind: 'correct' },
-      { text: distractorD.toString(), isCorrect: false, kind: 'squareArea' }
+      { text: distractorA.toString(), isCorrect: false, reason: `${distractorA} is the result of adding the scale factor ${scaleFactor} to the area ${baseArea} instead of multiplying the area by $${scaleFactor}^2$` },
+      { text: distractorB.toString(), isCorrect: false, reason: `${distractorB} is the result of multiplying the area by the scale factor ${scaleFactor} instead of by its square, $${areaFactor}$` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: distractorD.toString(), isCorrect: false, reason: `${distractorD} is the result of squaring the area, $${baseArea}^2$, instead of squaring the scale factor` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -68,14 +71,14 @@ export const generator_1273 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `Parallelogram $ABCD$ is similar to parallelogram $PQRS$. The length of each side of parallelogram $PQRS$ is $${scaleFactor}$ times the length of its corresponding side of parallelogram $ABCD$. The area of parallelogram $ABCD$ is $${baseArea}$ square centimeters. What is the area, in square centimeters, of parallelogram $PQRS$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. For similar figures, the ratio of areas equals the square of the ratio of corresponding side lengths. The linear scale factor is $${scaleFactor}$, so the area scale factor is $${scaleFactor}^2 = ${areaFactor}$. The area of $PQRS$ is $${baseArea} \\times ${areaFactor} = ${scaledArea}$ square centimeters. Choice ${letterOf('add')} is incorrect because it adds the scale factor to the area instead of multiplying by the squared scale factor. Choice ${letterOf('linear')} is incorrect because it uses the linear scale factor instead of the area scale factor. Choice ${letterOf('squareArea')} is incorrect because it squares the area instead of applying the scale factor.`
+      explanation: `Choice ${correctOption.letter} is correct. For similar figures, the ratio of the areas is the square of the ratio of the corresponding side lengths. Each side of $PQRS$ is ${scaleFactor} times the corresponding side of $ABCD$, so the area of $PQRS$ is $${scaleFactor}^2 = ${areaFactor}$ times the area of $ABCD$: $${baseArea}(${areaFactor}) = ${scaledArea}$ square centimeters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
