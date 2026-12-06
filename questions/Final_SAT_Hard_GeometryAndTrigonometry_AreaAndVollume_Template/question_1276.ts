@@ -28,7 +28,8 @@ export const generator_1276 = {
     // question states. With r^2 = 1/d^2, the coefficient of π in the volume is
     //   V = (1/3) * (1/d^2) * h = h / (3 d^2).
     const height = getRandomInt(4, 16);
-    const rDenominator = getRandomInt(2, 5); // d: radius is 1/d
+    // d = 3 is skipped: there the "divided by 3" slip 1/(3d) equals 1/d^2.
+    const rDenominator = [2, 4, 5, 6][getRandomInt(0, 3)]; // d: radius is 1/d
     const dSquared = rDenominator * rDenominator;
 
     // Volume coefficient of π as an exact fraction, then simplify.
@@ -45,22 +46,24 @@ export const generator_1276 = {
         ? (simplifiedNum === 1 ? "" : simplifiedNum.toString())
         : `\\frac{${simplifiedNum}}{${simplifiedDen}}`;
 
-    // Distractors (all exact form, guaranteed distinct from the answer and
-    // from each other for every d in {2,3,4,5}):
-    //   correct = 1/d
-    //   B = 1/sqrt(d)  -> solved r^2 = 1/d (missed the square on d)
-    //   C = sqrt(d)    -> inverted the ratio, solved r^2 = d
-    //   D = 1/d^2      -> stopped at r^2 without taking the square root
+    // Before: the wrong choices were 1/sqrt(d) and sqrt(d), which only match a
+    // real slip when d = 3 (and showed 1/sqrt(4) unsimplified), and the reasons
+    // never named their values. Now each wrong choice is a real slip, distinct
+    // by value for every d in {2, 4, 5, 6}:
+    //   correct = 1/d          (r^2 = 3V/h = 1/d^2)
+    //   B = sqrt(3)/(3d)       -> forgot the 1/3: r^2 = V/h = 1/(3d^2)
+    //   C = 1/(3d)             -> divided by 3 instead of multiplying: r^2 = V/(3h) = 1/(9d^2)
+    //   D = 1/d^2              -> stopped at r^2 without taking the square root
     const correctText = `\\frac{1}{${rDenominator}}`;
-    const distractorB = `\\frac{1}{\\sqrt{${rDenominator}}}`;
-    const distractorC = `\\sqrt{${rDenominator}}`;
+    const distractorB = `\\frac{\\sqrt{3}}{${3 * rDenominator}}`;
+    const distractorC = `\\frac{1}{${3 * rDenominator}}`;
     const distractorD = `\\frac{1}{${dSquared}}`;
 
     const optionsData = [
-      { text: correctText, isCorrect: true, kind: 'correct' },
-      { text: distractorB, isCorrect: false, kind: 'wrongRoot' },
-      { text: distractorC, isCorrect: false, kind: 'inverted' },
-      { text: distractorD, isCorrect: false, kind: 'rSquared' }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: distractorB, isCorrect: false, reason: `$${distractorB}$ is the result of leaving out the $\\frac{1}{3}$ in the volume formula, which gives $r^2 = \\frac{1}{${3 * dSquared}}$` },
+      { text: distractorC, isCorrect: false, reason: `$${distractorC}$ is the result of dividing by 3 instead of multiplying by 3 when clearing the $\\frac{1}{3}$, which gives $r^2 = \\frac{1}{${9 * dSquared}}$` },
+      { text: distractorD, isCorrect: false, reason: `$${distractorD}$ is the value of $r^2$, not $r$; the square root was never taken` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -69,14 +72,14 @@ export const generator_1276 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `A right circular cone has a volume of $${volumeString}\\pi$ cubic feet and a height of $${height}$ feet. What is the radius, in feet, of the base of the cone?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The volume of a cone is $V = \\frac{1}{3}\\pi r^2 h$. Dividing the given volume by $\\pi$ and substituting $h = ${height}$ gives $${volumeString || "1"} = \\frac{1}{3}(${height})r^2$. Solving for $r^2$ gives $r^2 = \\frac{1}{${dSquared}}$, so $r = \\frac{1}{${rDenominator}}$. Choice ${letterOf('wrongRoot')} is incorrect because it solves $r^2 = \\frac{1}{${rDenominator}}$, missing the square on the denominator. Choice ${letterOf('inverted')} is incorrect because it inverts the ratio and solves $r^2 = ${rDenominator}$. Choice ${letterOf('rSquared')} is incorrect because it stops at $r^2 = \\frac{1}{${dSquared}}$ without taking the square root.`
+      explanation: `Choice ${correctOption.letter} is correct. The volume of a cone is $V = \\frac{1}{3}\\pi r^2 h$. Dividing the given volume by $\\pi$ and substituting $h = ${height}$ gives $${volumeString || "1"} = \\frac{1}{3}(${height})r^2$. Multiplying both sides by $\\frac{3}{${height}}$ gives $r^2 = \\frac{1}{${dSquared}}$, so $r = \\frac{1}{${rDenominator}}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
