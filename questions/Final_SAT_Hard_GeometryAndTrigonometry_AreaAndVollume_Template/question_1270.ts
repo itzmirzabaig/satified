@@ -36,39 +36,39 @@ export const generator_1270 = {
     const surfaceArea = 6 * side * side; // 6s²
     const volume = side * side * side; // s³
 
-    // STEP 3: Create pedagogically meaningful distractors.
-    const distractorEdge = 6 * side; // multiplied 6 by s (linear misread)
-    const distractorSurface = surfaceArea; // reported surface area instead of volume
-    const distractorPower = side * side * side * side; // s⁴ (over-raised the power)
-
-    const correctText = volume.toString();
+    // STEP 3: Create distractors.
+    // Before: one wrong choice was 6s ("multiplies the side length by six"), which
+    // is not a step anyone takes toward the volume, reasons did not start with the
+    // value, and s^4 of 1,000 or more (2401, 4096) was shown without a comma. Now
+    // that choice is s^2, the area of one face (stopping one step early), and
+    // numbers of 1,000 or more use commas. All four values are distinct for
+    // s in 3..8 with s = 6 excluded.
+    const faceArea = side * side;                       // s^2: stopped at the area of one face
+    const distractorSurface = surfaceArea;              // reported the surface area instead of the volume
+    const distractorPower = faceArea * faceArea;        // (s^2)^2 = s^4: squared the face area
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fm = (n: number) => fmt(n).replace(/,/g, '{,}');
 
     const optionsData = [
-      { text: distractorEdge.toString(), isCorrect: false },
-      { text: correctText, isCorrect: true },
-      { text: distractorSurface.toString(), isCorrect: false },
-      { text: distractorPower.toString(), isCorrect: false }
+      { text: fmt(volume), isCorrect: true, reason: '' },
+      { text: fmt(faceArea), isCorrect: false, reason: `${fmt(faceArea)} is $s^2$, the area of one face of the cube, not its volume` },
+      { text: fmt(distractorSurface), isCorrect: false, reason: `${fmt(distractorSurface)} is the surface area of the cube, not its volume` },
+      { text: fmt(distractorPower), isCorrect: false, reason: `${fmt(distractorPower)} is $(s^2)^2 = ${fm(faceArea)}^2$, the result of squaring the area of one face instead of multiplying it by the side length` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    // Map each distractor to its post-shuffle letter by value (all four distinct).
-    const letterOf = (val: number) =>
-      shuffledOptions.find(o => o.text === val.toString())!.letter;
-    const letterEdge = letterOf(distractorEdge);
-    const letterSurface = letterOf(distractorSurface);
-    const letterPower = letterOf(distractorPower);
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `A cube has a surface area of $${surfaceArea}$ square meters. What is the volume, in cubic meters, of the cube?`,
+      questionText: `A cube has a surface area of $${fm(surfaceArea)}$ square meters. What is the volume, in cubic meters, of the cube?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The surface area of a cube is $S = 6s^2$. Setting $S = ${surfaceArea}$ gives $s^2 = ${side * side}$, so $s = ${side}$. The volume is $V = s^3 = ${volume}$ cubic meters. Choice ${letterEdge} is incorrect because it multiplies the side length by six ($s \\cdot 6$) instead of cubing it. Choice ${letterSurface} is incorrect because it reports the surface area ($S = 6s^2$) instead of the volume. Choice ${letterPower} is incorrect because it raises the side length to the fourth power ($s^4$) instead of the third.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. A cube has 6 congruent square faces, so its surface area is $6s^2$, where $s$ is the length of an edge. Setting $6s^2 = ${fm(surfaceArea)}$ gives $s^2 = ${fm(faceArea)}$, so $s = ${side}$. The volume of the cube is $s^3 = ${side}^3 = ${fm(volume)}$ cubic meters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
