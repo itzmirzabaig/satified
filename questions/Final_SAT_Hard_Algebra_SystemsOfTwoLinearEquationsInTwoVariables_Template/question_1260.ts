@@ -47,31 +47,9 @@ export const generator_1260 = {
       figureCode: null, // No graph needed for this word problem
       options: [], // Fill-in-the-blank
       correctAnswer: answer.toString(),
-      explanation: `
-        The correct answer is ${answer}.
-        <br/><br/>
-        1. <b>Define Variables:</b>
-        Let $a$ be the number of adult tickets.
-        Let $c$ be the number of child tickets.
-        <br/>
-        2. <b>Set up the System:</b>
-        Quantity equation: $a + c = ${totalTickets}$
-        Revenue equation: $${adultPrice}a + ${childPrice}c = ${totalRevenue}$
-        <br/>
-        3. <b>Solve for $a$:</b>
-        From the first equation, $c = ${totalTickets} - a$.
-        Substitute into the second equation:
-        $$ ${adultPrice}a + ${childPrice}(${totalTickets} - a) = ${totalRevenue} $$
-        $$ ${adultPrice}a + ${childPrice * totalTickets} - ${childPrice}a = ${totalRevenue} $$
-        Combine $a$ terms ($${adultPrice} - ${childPrice} = ${adultPrice - childPrice}$):
-        $$ ${adultPrice - childPrice}a = ${totalRevenue} - ${childPrice * totalTickets} $$
-        $$ ${adultPrice - childPrice}a = ${totalRevenue - (childPrice * totalTickets)} $$
-        $$ a = ${adultTickets} $$
-        <br/>
-        4. <b>Calculate Total Spent on Adult Tickets:</b>
-        The question asks for the total amount spent on adult tickets, which is $${adultPrice} \\times a$.
-        $$ ${adultPrice} \\times ${adultTickets} = ${answer} $$
-      `
+      // Review fix: the explanation was a bold numbered outline built with HTML tags and
+      // display equations; it is now plain sentences with every step.
+      explanation: `The correct answer is ${answer}. Let $a$ be the number of adult tickets sold and $c$ be the number of child tickets sold. Since ${totalTickets} tickets were sold, $a + c = ${totalTickets}$. Since adult tickets cost \\$${adultPrice}, child tickets cost \\$${childPrice}, and the total revenue was \\$${totalRevenue}, $${adultPrice}a + ${childPrice}c = ${totalRevenue}$. The first equation gives $c = ${totalTickets} - a$. Substituting $${totalTickets} - a$ for $c$ in the second equation gives $${adultPrice}a + ${childPrice}(${totalTickets} - a) = ${totalRevenue}$, or $${adultPrice}a + ${childPrice * totalTickets} - ${childPrice}a = ${totalRevenue}$. Combining like terms gives $${adultPrice - childPrice}a + ${childPrice * totalTickets} = ${totalRevenue}$, so $${adultPrice - childPrice}a = ${totalRevenue - childPrice * totalTickets}$ and $a = ${adultTickets}$. So ${adultTickets} adult tickets were sold, and the amount spent on adult tickets was ${adultTickets} times \\$${adultPrice}, or \\$${answer}.`
     };
   }
 };
