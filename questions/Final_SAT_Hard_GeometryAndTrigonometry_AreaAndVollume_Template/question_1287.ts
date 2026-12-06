@@ -23,72 +23,60 @@ export const generator_1287 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters that give clean answer
-    // Original: height = 90, s = 8, ratio = 92/47
-    // K = 2s² + 360s (with h=90)
-    // New SA = 2s² + 720s
-    // Equation: 2s² + 720s = (92/47)(2s² + 360s)
-    
-    // Let's generate similar structure with different numbers
-    const baseHeight = getRandomInt(60, 120); // Similar magnitude
-    const sideLength = getRandomInt(4, 12);
-    
-    // Calculate the ratio that makes equation true
-    const K_orig = 2*sideLength*sideLength + 4*sideLength*baseHeight;
-    const newSA_orig = 2*sideLength*sideLength + 8*sideLength*baseHeight;
-    
-    // Create answer choices around the correct answer
-    const correctAnswer = sideLength;
-    
-    // Generate unique distractors
-    let distractor1 = sideLength - 4;
-    let distractor2 = sideLength + 1;
-    let distractor3 = sideLength * 2;
-    
-    // Ensure all distractors are positive and unique
-    const usedValues = new Set([correctAnswer]);
-    const distractors: number[] = [];
-    
-    [distractor1, distractor2, distractor3].forEach(d => {
-      if (d > 0 && !usedValues.has(d)) {
-        distractors.push(d);
-        usedValues.add(d);
-      }
-    });
-    
-    // Fill in with additional values if needed
-    while (distractors.length < 3) {
-      const newDistractor = getRandomInt(2, 20);
-      if (!usedValues.has(newDistractor)) {
-        distractors.push(newDistractor);
-        usedValues.add(newDistractor);
-      }
-    }
-    
+    // Before: the ratio was shown unreduced (like 6282/3222, which is just
+    // (2s^2 + 8sh)/(2s^2 + 4sh) with the numbers plugged in), "K cm²" sat outside
+    // math, the wrong choices were s - 4, s + 1, 2s with no reasons, and the
+    // explanation skipped the algebra ("solving yields"). Now the ratio is reduced
+    // like the original (92/47), every wrong choice is a real slip, and the
+    // explanation solves the equation step by step.
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const fmtM = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    // Even side length so that the "two lateral faces" slip (s/2) is a whole number.
+    const s = getRandomElement([4, 6, 8, 10, 12]);
+    const h = getRandomInt(60, 120);
+
+    // Dividing both surface areas by 2s: K/(2s) = s + 2h and new/(2s) = s + 4h.
+    const top = s + 4 * h;
+    const bottom = s + 2 * h;
+    const g = gcd(top, bottom);
+    const p = top / g;
+    const q = bottom / g;
+    // Solve q(s + 4h) = p(s + 2h): (p - q)s = 4hq - 2hp.
+    const lhs = 4 * h * q - 2 * h * p;
+    const coef = p - q;
+
     const optionsData = [
-      { text: distractors[0].toString(), isCorrect: false },
-      { text: correctAnswer.toString(), isCorrect: true },
-      { text: distractors[1].toString(), isCorrect: false },
-      { text: distractors[2].toString(), isCorrect: false }
+      { value: s, isCorrect: true, reason: '' },
+      // Lateral area taken as 2sh (two side faces) instead of 4sh: solves to s/2.
+      { value: s / 2, isCorrect: false, reason: `${s / 2} comes from using only two rectangular side faces, $2s^2 + 2s(${h})$, for the surface area of each prism instead of four side faces` },
+      // Only one square base counted per prism: solves to 2s.
+      { value: 2 * s, isCorrect: false, reason: `${2 * s} comes from counting only one square base in each surface area, $s^2 + 4s(${h})$, instead of two square bases` },
+      // Reports the area of the base instead of its side length.
+      { value: s * s, isCorrect: false, reason: `${s * s} is the area, in square centimeters, of each square base, $${s}^2$, not its side length` }
     ];
-    
+
+    if (new Set(optionsData.map(o => o.value)).size !== 4) {
+      return generator_1287.generate();
+    }
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: opt.value.toString(),
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // Simplify ratio for display
-    const ratioDisplay = `\\frac{${newSA_orig}}{${K_orig}}`;
-    
+
+    const ratio = `\\frac{${p}}{${q}}`;
+
     return {
-      questionText: `Two identical rectangular prisms each have a height of $${baseHeight}$ centimeters (cm). The base of each prism is a square, and the surface area of each prism is K cm². If the prisms are glued together along a square base, the resulting prism has a surface area of $${ratioDisplay}K$ cm². What is the side length, in cm, of each square base?`,
+      questionText: `Two identical rectangular prisms each have a height of $${h}$ centimeters (cm). The base of each prism is a square, and the surface area of each prism is $K$ square centimeters. If the prisms are glued together along a square base, the resulting prism has a surface area of $${ratio}K$ square centimeters. What is the side length, in cm, of each square base?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer.toString(),
-      explanation: `Choice ${correctOption.letter} is correct. For one prism: $K = 2s^2 + 4s(${baseHeight}) = 2s^2 + ${4*baseHeight}s$. For the combined prism (height ${2*baseHeight}): $SA = 2s^2 + 4s(${2*baseHeight}) = 2s^2 + ${8*baseHeight}s$. Setting $SA = ${ratioDisplay}K$ and solving yields $s = ${correctAnswer}$. Choice ${incorrectOptions[0].letter} is incorrect. Choice ${incorrectOptions[1].letter} is incorrect. Choice ${incorrectOptions[2].letter} is incorrect.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Let $s$ be the side length of each square base. Each prism has two square bases and four rectangular side faces, so $K = 2s^2 + 4s(${h}) = 2s^2 + ${fmtM(4 * h)}s$. Gluing the prisms along a square base makes one prism with height $${2 * h}$ cm, so its surface area is $2s^2 + 4s(${2 * h}) = 2s^2 + ${fmtM(8 * h)}s$. Setting this equal to $${ratio}K$ gives $2s^2 + ${fmtM(8 * h)}s = ${ratio}(2s^2 + ${fmtM(4 * h)}s)$. Dividing both sides by $2s$ gives $s + ${4 * h} = ${ratio}(s + ${2 * h})$, and multiplying both sides by $${q}$ gives $${q}(s + ${4 * h}) = ${p}(s + ${2 * h})$, or $${q}s + ${fmtM(4 * h * q)} = ${p}s + ${fmtM(2 * h * p)}$. Subtracting gives $${fmtM(lhs)} = ${coef}s$, so $s = ${s}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
