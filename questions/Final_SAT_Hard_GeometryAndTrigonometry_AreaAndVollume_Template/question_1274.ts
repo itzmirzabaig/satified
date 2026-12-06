@@ -53,11 +53,17 @@ export const generator_1274 = {
 
     const correctText = scaledArea.toLocaleString('en-US');
 
+    // Before: the wrong-choice reasons never named the value they explained,
+    // the explanation used a times sign, and an area of 1,000 or more was
+    // printed inside math with a bare comma. Now each option carries a reason
+    // that starts with its value, and math commas are written {,}.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const mfmt = (n: number) => fmt(n).replace(/,/g, '{,}');
     const optionsData = [
-      { text: distractorA.toLocaleString('en-US'), isCorrect: false, kind: 'divide' },
-      { text: distractorB.toLocaleString('en-US'), isCorrect: false, kind: 'sfSquared' },
-      { text: distractorC.toLocaleString('en-US'), isCorrect: false, kind: 'linear' },
-      { text: correctText, isCorrect: true, kind: 'correct' }
+      { text: fmt(distractorA), isCorrect: false, reason: `${fmt(distractorA)} is the result of dividing the area ${baseArea} by the scale factor ${scaleFactor} instead of multiplying it by $${scaleFactor}^2$` },
+      { text: fmt(distractorB), isCorrect: false, reason: `${fmt(distractorB)} is the area scale factor $${scaleFactor}^2$ itself, without multiplying it by the area of $ABCD$` },
+      { text: fmt(distractorC), isCorrect: false, reason: `${fmt(distractorC)} is the result of multiplying the area by the scale factor ${scaleFactor} instead of by its square, ${areaFactor}` },
+      { text: correctText, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -66,14 +72,14 @@ export const generator_1274 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `Rectangles $ABCD$ and $EFGH$ are similar. The length of each side of $EFGH$ is $${scaleFactor}$ times the length of the corresponding side of $ABCD$. The area of $ABCD$ is $${baseArea}$ square units. What is the area, in square units, of $EFGH$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The area ratio is the square of the linear scale factor: $${scaleFactor}^2 = ${areaFactor}$. The area of $EFGH$ is $${baseArea} \\times ${areaFactor} = ${correctText}$ square units. Choice ${letterOf('divide')} is incorrect because it divides by the scale factor instead of multiplying by the squared scale factor. Choice ${letterOf('sfSquared')} is incorrect because it gives only the squared scale factor without multiplying by the base area. Choice ${letterOf('linear')} is incorrect because it uses the linear scale factor instead of the area scale factor.`
+      explanation: `Choice ${correctOption.letter} is correct. For similar figures, the ratio of the areas is the square of the ratio of the corresponding side lengths. Each side of $EFGH$ is ${scaleFactor} times the corresponding side of $ABCD$, so the area of $EFGH$ is $${scaleFactor}^2 = ${areaFactor}$ times the area of $ABCD$: $${baseArea}(${areaFactor}) = ${mfmt(scaledArea)}$ square units. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
