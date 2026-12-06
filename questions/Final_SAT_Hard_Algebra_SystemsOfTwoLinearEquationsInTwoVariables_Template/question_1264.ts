@@ -32,26 +32,29 @@ export const generator_1264 = {
     while (attempts < maxAttempts && !result) {
       attempts++;
       
+      // Before: the equations printed the value of w in place of the letter w
+      // (e.g. "-x - 10y = -397"), which gave the answer away, and the explanation
+      // used w before ever solving for it. Now the system keeps the constant w
+      // and the explanation eliminates w to find q, then solves for w.
       const w_answer = getRandomInt(5, 15);
       const y_val = getRandomInt(10, 25);
-      
-      const c1 = -getRandomInt(200, 400);
-      const q_val = (c1 + w_answer * y_val) / -1;
+      const q_val = getRandomInt(20, 150);
+
+      const c1 = -q_val - w_answer * y_val;
       const c2 = 2 * q_val - w_answer * y_val;
-      
-      if (c2 !== Math.floor(c2)) {
-        continue;
-      }
-      
-      const eq1 = `-x - ${w_answer}y = ${c1}`;
-      const eq2 = `2x - ${w_answer}y = ${c2}`;
-      
+      if (c2 === 0) continue;
+
+      const eq1 = `-x - wy = ${c1}`;
+      const eq2 = `2x - wy = ${c2}`;
+      const diff = c2 - c1;
+      const rhs = c1 + q_val;
+
       result = {
-        questionText: `In the given system of equations, $w$ is a constant. In the xy-plane, the graphs of these equations intersect at the point $(q, ${y_val})$, where $q$ is a constant. What is the value of $w$? $$${eq1}$$ $$${eq2}$$`,
+        questionText: `In the given system of equations, $w$ is a constant. In the $xy$-plane, the graphs of these equations intersect at the point $(q, ${y_val})$, where $q$ is a constant. What is the value of $w$? $$${eq1}$$ $$${eq2}$$`,
         figureCode: null,
         options: [],
         correctAnswer: w_answer.toString(),
-        explanation: `Substituting the point $(q, ${y_val})$ into both equations gives $-q - ${w_answer}(${y_val}) = ${c1}$ and $2q - ${w_answer}(${y_val}) = ${c2}$. From the first equation, $q = ${q_val}$. Substituting into the second: $2(${q_val}) - ${w_answer}(${y_val}) = ${c2}$, which confirms $w = ${w_answer}$.`
+        explanation: `The correct answer is ${w_answer}. Since the graphs intersect at $(q, ${y_val})$, substituting $x = q$ and $y = ${y_val}$ into both equations gives $-q - ${y_val}w = ${c1}$ and $2q - ${y_val}w = ${c2}$. Subtracting the first equation from the second eliminates $w$: $3q = ${c2} - (${c1}) = ${diff}$, so $q = ${q_val}$. Substituting $q = ${q_val}$ into the first equation gives $-${q_val} - ${y_val}w = ${c1}$, so $-${y_val}w = ${rhs}$ and $w = \\frac{${rhs}}{-${y_val}} = ${w_answer}$.`
       };
     }
     
