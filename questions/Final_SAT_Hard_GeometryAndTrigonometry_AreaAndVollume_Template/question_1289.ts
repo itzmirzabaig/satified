@@ -60,11 +60,13 @@ export const generator_1289 = {
 
     const correctText = surfaceArea.toString();
 
+    // Before: the wrong choice reasons did not name their values, and the
+    // explanation used l, w, and h without saying what they stand for.
     const optionsData = [
-      { text: distractorOneFace.toString(), isCorrect: false, kind: 'oneFace' },
-      { text: distractorNoDouble.toString(), isCorrect: false, kind: 'noDouble' },
-      { text: distractorVolume.toString(), isCorrect: false, kind: 'volume' },
-      { text: correctText, isCorrect: true, kind: 'correct' }
+      { text: distractorOneFace.toString(), isCorrect: false, reason: `${distractorOneFace} is the area of only one face, $(${l})(${w})$` },
+      { text: distractorNoDouble.toString(), isCorrect: false, reason: `${distractorNoDouble} is the sum of three different face areas without doubling it, but a prism has 6 faces, not 3` },
+      { text: distractorVolume.toString(), isCorrect: false, reason: `${distractorVolume} is the volume of the prism, $(${l})(${w})(${h})$, in cubic inches, not its surface area` },
+      { text: correctText, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -73,14 +75,14 @@ export const generator_1289 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `The dimensions of a right rectangular prism are $${l}$ inches by $${w}$ inches by $${h}$ inches. What is the surface area, in square inches, of the prism?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The surface area is $2(lw + lh + wh) = 2((${l})(${w}) + (${l})(${h}) + (${w})(${h})) = 2(${face1} + ${face2} + ${face3}) = 2(${sumFaces}) = ${surfaceArea}$ square inches. Choice ${letterOf('oneFace')} is incorrect because it finds the area of only one face. Choice ${letterOf('noDouble')} is incorrect because it adds the three distinct face areas without doubling them (a prism has 6 faces, not 3). Choice ${letterOf('volume')} is incorrect because it computes the volume instead of the surface area.`
+      explanation: `Choice ${correctOption.letter} is correct. A right rectangular prism with length $l$, width $w$, and height $h$ has 6 rectangular faces that come in 3 matching pairs, so its surface area is $2(lw + lh + wh)$. Here $l = ${l}$, $w = ${w}$, and $h = ${h}$, so the surface area is $2((${l})(${w}) + (${l})(${h}) + (${w})(${h})) = 2(${face1} + ${face2} + ${face3}) = 2(${sumFaces}) = ${surfaceArea}$ square inches. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
