@@ -119,11 +119,14 @@ export const generator_1262 = {
     }
     const { mult, A, B, C, correct, distractors } = data;
 
+    // Review fix: reasons now name the point they describe, and the choices are wrapped
+    // in $...$ below (a choice whose fractions all reduced to integers, such as
+    // \left(-2r + 5, r\right), has no \frac, so it was shown as raw TeX text).
     const optionsData = [
-      { text: distractors[0], isCorrect: false, reason: "keeps the wrong sign on the $r$-term when isolating $x$, so it fails the equation for $r \\neq 0$" },
-      { text: correct, isCorrect: true },
-      { text: distractors[1], isCorrect: false, reason: "uses the scaled constant $" + (mult * C) + "$ instead of $" + C + "$, placing the point on a parallel line" },
-      { text: distractors[2], isCorrect: false, reason: "uses the wrong sign on the constant, so it satisfies $" + A + "x + " + B + "y = " + (-C) + "$ instead" }
+      { text: distractors[0], isCorrect: false, reason: `$${distractors[0]}$ results from adding $${B}r$ to the right side instead of subtracting it when isolating $${A}x$, so it fails the equation for $r \\neq 0$` },
+      { text: correct, isCorrect: true, reason: '' },
+      { text: distractors[1], isCorrect: false, reason: `$${distractors[1]}$ uses the constant $${mult * C}$ from Equation 1 with the coefficients of Equation 2, which places the point on a parallel line` },
+      { text: distractors[2], isCorrect: false, reason: `$${distractors[2]}$ has the wrong sign on the constant term, so it satisfies $${A}x + ${B}y = ${-C}$ instead of $${A}x + ${B}y = ${C}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -160,9 +163,9 @@ export const generator_1262 = {
     return {
       questionText: `For each real number $r$, which of the following points lies on the graph of each equation in the $xy$-plane for the given system?`,
       figureCode: tableCode,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correct,
-      explanation: `Choice ${correctLetter} is correct. The two equations are equivalent (Equation 1 is Equation 2 multiplied by $${mult}$), so they represent the same line $${A}x + ${B}y = ${C}$. Letting the free parameter be the $y$-coordinate, set $y = r$ and solve for $x$: $${A}x + ${B}r = ${C}$, so $x = \\frac{${C} - ${B}r}{${A}} = ${xDisplay}$. Thus every solution has the form $${correct}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      options: shuffledOptions.map(o => ({ text: `$${o.text}$` })),
+      correctAnswer: `$${correct}$`,
+      explanation: `Choice ${correctLetter} is correct. Multiplying each side of Equation 2 by $${mult}$ gives Equation 1, so the two equations are equivalent and both describe the line $${A}x + ${B}y = ${C}$. Let $y = r$. Substituting gives $${A}x + ${B}r = ${C}$, so $${A}x = ${C} - ${B}r$ and $x = \\frac{${C} - ${B}r}{${A}} = ${xDisplay}$. Therefore, for each real number $r$, the point $${correct}$ lies on the graph of each equation. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
