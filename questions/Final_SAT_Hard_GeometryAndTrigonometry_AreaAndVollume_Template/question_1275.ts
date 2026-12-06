@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,30 +23,29 @@ export const generator_1275 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate base volume
-    const baseVolume = getRandomInt(15, 50);
-    
-    // STEP 2: Calculate new volume
-    // New radius = 2r, so r² becomes 4r² (4× volume)
-    // New height = h/2 (1/2 volume)
-    // Net: 4 × 1/2 = 2× original volume
+    // STEP 1: Generate base volume.
+    // Before: the "half" choice was Math.round(V/2), so for an odd V its value
+    // did not match its reason; the "triple" choice was an arbitrary multiple;
+    // reasons never named their values; the explanation used times signs.
+    // Now V is even so V/2 is exact, and every wrong choice is a real slip.
+    const baseVolume = 2 * getRandomInt(8, 25);
+
+    // STEP 2: New radius 2r makes r^2 four times as large; new height h/2
+    // halves it. Net factor 4(1/2) = 2.
     const newVolume = baseVolume * 2;
-    
-    // STEP 3: Create distractors
-    const distractorHalf = Math.round(baseVolume / 2); // Forgot radius squared (only halves)
-    const distractorSame = baseVolume; // Same volume
-    const distractorTriple = baseVolume * 3; // Random multiple
+
+    // STEP 3: Distractors that are real slips
+    const distractorHalf = baseVolume / 2;   // ignored the radius change, only halved the height
+    const distractorSame = baseVolume;       // doubled the radius factor without squaring it: 2(1/2) = 1
+    const distractorFour = baseVolume * 4;   // squared the radius factor but forgot to halve the height
 
     const correctText = newVolume.toString();
 
-    // Tag each distractor with its conceptual "kind" so the explanation can
-    // reference the reason that matches each distractor's identity — not its
-    // arbitrary post-shuffle position.
     const optionsData = [
-      { text: distractorHalf.toString(), isCorrect: false, kind: 'half' },
-      { text: distractorSame.toString(), isCorrect: false, kind: 'same' },
-      { text: correctText, isCorrect: true, kind: 'correct' },
-      { text: distractorTriple.toString(), isCorrect: false, kind: 'triple' }
+      { text: distractorHalf.toString(), isCorrect: false, reason: `${distractorHalf} is the result of halving the volume for the height and ignoring the change in the radius` },
+      { text: distractorSame.toString(), isCorrect: false, reason: `${distractorSame} is the result of treating the doubled radius as doubling the volume instead of multiplying it by $2^2 = 4$, so the factors 2 and $\\frac{1}{2}$ seem to cancel` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: distractorFour.toString(), isCorrect: false, reason: `${distractorFour} is the result of multiplying the volume by 4 for the doubled radius but not halving it for the halved height` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -55,16 +54,14 @@ export const generator_1275 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const halfOption = shuffledOptions.find(o => o.kind === 'half')!;
-    const sameOption = shuffledOptions.find(o => o.kind === 'same')!;
-    const tripleOption = shuffledOptions.find(o => o.kind === 'triple')!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `The volume of right circular cylinder A is $${baseVolume}$ cubic centimeters. What is the volume, in cubic centimeters, of a right circular cylinder with twice the radius and half the height of cylinder A?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The volume formula is $V = \\pi r^2 h$. If radius doubles, $r^2$ becomes $(2r)^2 = 4r^2$ (4 times larger). If height halves, it becomes $\\frac{h}{2}$ (half as large). The new volume is $4 \\times \\frac{1}{2} = 2$ times the original: $2 \\times ${baseVolume} = ${newVolume}$. Choice ${halfOption.letter} is incorrect because it only halves the volume without accounting for the radius change. Choice ${sameOption.letter} is incorrect because it keeps the volume the same. Choice ${tripleOption.letter} is incorrect because it triples the volume instead of doubling.`
+      explanation: `Choice ${correctOption.letter} is correct. The volume of a right circular cylinder is $V = \\pi r^2 h$. Doubling the radius makes $r^2$ become $(2r)^2 = 4r^2$, so it multiplies the volume by 4. Halving the height multiplies the volume by $\\frac{1}{2}$. Together, the volume is multiplied by $4\\left(\\frac{1}{2}\\right) = 2$, so the new volume is $2(${baseVolume}) = ${newVolume}$ cubic centimeters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
