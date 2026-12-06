@@ -59,12 +59,14 @@ export const generator_1258 = {
       figureCode: null,
       options: [],
       correctAnswer: ySol.toString(),
+      // Review fix: the explanation did not start with the answer and used colons
+      // to introduce equations; it is now plain sentences that open with the answer.
       explanation:
-        `Subtract the second equation from the first to eliminate $y$: ` +
-        `$(${a1} - ${a2})x = ${c1} - ${c2}$, which is $${coeffDiff}x = ${constDiff}$, ` +
-        `so $x = ${xSol}$. Substitute $x = ${xSol}$ into the second equation: ` +
-        `$${a2}(${xSol}) + y = ${c2}$, giving $${a2 * xSol} + y = ${c2}$, ` +
-        `so $y = ${ySol}$.`
+        `The correct answer is ${ySol}. Subtracting the second equation from the first eliminates $y$ ` +
+        `and gives $(${a1} - ${a2})x = ${c1} - ${c2}$, which is $${coeffDiff}x = ${constDiff}$, ` +
+        `so $x = ${xSol}$. Substituting $${xSol}$ for $x$ in the second equation gives ` +
+        `$${a2}(${xSol}) + y = ${c2}$, or $${a2 * xSol} + y = ${c2}$, ` +
+        `so $y = ${c2} - ${a2 * xSol} = ${ySol}$.`
     };
   }
 };
