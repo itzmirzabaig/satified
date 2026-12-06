@@ -23,65 +23,56 @@ export const generator_1269 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate legs with radical form
-    // Pattern: a√b and c√b gives clean multiplication
-    const base = getRandomInt(2, 3); // √2 or √3
-    const coeff1 = getRandomInt(2, 4);
-    const coeff2 = getRandomInt(3, 6);
-    
+    // Before: the wrong-choice reasons were assigned by position after the
+    // shuffle (so they described the wrong choices), one choice was a nonsense
+    // value (twice the product of all three sides) with the reason "calculation
+    // error", the two legs could be equal so the hypotenuse printed as sqrt(36),
+    // the area could be a decimal, and the explanation used "Area =" and x signs
+    // in plain text. Now each option carries its own reason, the third wrong
+    // choice is the product of all three sides (multiplying the hypotenuse in),
+    // legs differ, and the area is always a whole number.
+    //
+    // Legs a√b and c√b; hypotenuse √((a² + c²)b) left unsimplified, as on the SAT,
+    // so the student must recognize it as the longest side.
+    let base = 2, coeff1 = 2, coeff2 = 3, hypSq = 0;
+    for (let tries = 0; tries < 200; tries++) {
+      base = getRandomElement([2, 3]);
+      coeff1 = getRandomInt(2, 4);
+      coeff2 = getRandomInt(3, 6);
+      if (coeff1 === coeff2) continue;
+      if ((coeff1 * coeff2 * base) % 2 !== 0) continue;   // whole-number area
+      hypSq = (coeff1 * coeff1 + coeff2 * coeff2) * base;
+      if (Number.isInteger(Math.sqrt(hypSq))) continue;  // keep the hypotenuse a radical
+      break;
+    }
+
     const leg1 = `${coeff1}\\sqrt{${base}}`;
     const leg2 = `${coeff2}\\sqrt{${base}}`;
-    
-    // Hypotenuse squared = (coeff1² + coeff2²) × base
-    const hypCoeffSq = coeff1*coeff1 + coeff2*coeff2;
-    // Simplify hypotenuse radical
-    const simplify = (n: number, b: number): [number, number] => {
-      let coeff = 1;
-      let remaining = n;
-      for (let i = 2; i * i <= remaining; i++) {
-        while (remaining % (i * i) === 0) {
-          coeff *= i;
-          remaining /= i * i;
-        }
-      }
-      return [coeff, remaining * b];
-    };
-    const [hCoeff, hRemain] = simplify(1, hypCoeffSq * base);
-    const hypotenuse = hRemain === 1 ? (hCoeff * Math.sqrt(hypCoeffSq * base)).toFixed(0) : 
-                       hCoeff === 1 ? `\\sqrt{${hRemain}}` : `${hCoeff}\\sqrt{${hRemain}}`;
-    
-    // STEP 2: Calculate area = (1/2) × leg1 × leg2 = (1/2) × coeff1 × coeff2 × base
-    const area = 0.5 * coeff1 * coeff2 * base;
-    const areaDoubled = coeff1 * coeff2 * base; // Forgot 1/2 factor
-    
-    // STEP 3: Create distractors
-    const distractorA = `${coeff1 + coeff2}\\sqrt{${base}} + ${hCoeff === 1 && hRemain !== 1 ? `\\sqrt{${hRemain}}` : hypotenuse}`; // Perimeter-like
-    const distractorC = `${areaDoubled * 2}\\sqrt{${hRemain}}`; // Nonsense
-    const distractorD = areaDoubled.toString(); // Forgot 1/2
-    
-    const correctText = area.toString();
-    
+    const hypotenuse = `\\sqrt{${hypSq}}`;
+
+    const legProduct = coeff1 * coeff2 * base;   // (a√b)(c√b)
+    const area = legProduct / 2;
+
     const optionsData = [
-      { text: distractorA, isCorrect: false },
-      { text: correctText, isCorrect: true },
-      { text: distractorC, isCorrect: false },
-      { text: distractorD, isCorrect: false }
+      { text: `${area}`, isCorrect: true, reason: '' },
+      { text: `${legProduct}`, isCorrect: false, reason: `${legProduct} is the product of the legs; the factor of $\\frac{1}{2}$ in the area formula was left out` },
+      { text: `${coeff1 + coeff2}\\sqrt{${base}} + \\sqrt{${hypSq}}`, isCorrect: false, reason: `$${coeff1 + coeff2}\\sqrt{${base}} + \\sqrt{${hypSq}}$ is the perimeter of the triangle, the sum of its three side lengths, not its area` },
+      { text: `${legProduct}\\sqrt{${hypSq}}`, isCorrect: false, reason: `$${legProduct}\\sqrt{${hypSq}}$ is the product of all three side lengths; the area uses only the two legs, and half of their product` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
+
     return {
       questionText: `A right triangle has sides of length $${leg1}$, $${leg2}$, and $${hypotenuse}$ units. What is the area of the triangle, in square units?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. First verify it's a right triangle: $(${leg1})^2 + (${leg2})^2 = ${coeff1*coeff1*base} + ${coeff2*coeff2*base} = ${(coeff1*coeff1 + coeff2*coeff2)*base} = (${hypotenuse})^2$. The legs are $${leg1}$ and $${leg2}$. Area = $\\frac{1}{2} \\times ${leg1} \\times ${leg2} = \\frac{1}{2} \\times ${coeff1 * coeff2 * base} = ${area}$. Choice ${incorrectOptions[0].letter} is incorrect because it calculates perimeter instead of area. Choice ${incorrectOptions[1].letter} is incorrect due to calculation error. Choice ${incorrectOptions[2].letter} is incorrect because it forgets the 1/2 factor in the area formula.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The hypotenuse is the longest side. Since $(${leg1})^2 = ${coeff1 * coeff1 * base}$, $(${leg2})^2 = ${coeff2 * coeff2 * base}$, and $(${hypotenuse})^2 = ${hypSq}$, the longest side is $${hypotenuse}$, and indeed $${coeff1 * coeff1 * base} + ${coeff2 * coeff2 * base} = ${hypSq}$. So the legs are $${leg1}$ and $${leg2}$. The area of a right triangle is half the product of its legs: $\\frac{1}{2}(${leg1})(${leg2}) = \\frac{1}{2}(${coeff1 * coeff2})(${base}) = \\frac{1}{2}(${legProduct}) = ${area}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
