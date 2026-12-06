@@ -46,48 +46,36 @@ export const generator_1268 = {
     const volume = (baseArea * height) / 3; // (1/3)πr²h, coefficient only (exact integer)
 
     // STEP 3: Create distractors
-    // B = height only, C = radius only (both legs < hypotenuse, so neither can
-    // equal the slant height; the two legs of a Pythagorean triple are never
-    // equal, so B ≠ C). A is a nearby plausible value, guarded so it collides
-    // with none of {radius, height, slantHeight}.
-    const distractorB = height; // Height only
-    const distractorC = radius; // Radius only
-    const taken = new Set([radius, height, slantHeight]);
-    let distractorA = slantHeight + getRandomInt(1, 5);
-    let tries = 0;
-    while (taken.has(distractorA) && tries++ < 50) {
-      distractorA = slantHeight + getRandomInt(1, 9);
-    }
-
+    // Before: one wrong choice was the slant height plus a random 1 to 9, with the
+    // reason "it is not obtained from the volume and base area", and numbers of
+    // 1,000 or more inside math were printed without a comma (1225, 1369) or with
+    // a bare comma. Now the fourth choice is r + h (adding the legs instead of
+    // using the Pythagorean theorem), every option carries its own reason, and
+    // math numbers use {,}. r + h > l by the triangle inequality and r, h < l, so
+    // all four values are distinct.
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
     const correctText = slantHeight.toString();
 
     const optionsData = [
-      { text: distractorA.toString(), isCorrect: false },
-      { text: distractorB.toString(), isCorrect: false },
-      { text: distractorC.toString(), isCorrect: false },
-      { text: correctText, isCorrect: true }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: `${radius}`, isCorrect: false, reason: `${radius} is the radius of the base, not the slant height` },
+      { text: `${height}`, isCorrect: false, reason: `${height} is the height of the cone, not the slant height` },
+      { text: `${radius + height}`, isCorrect: false, reason: `${radius + height} is the sum of the radius and the height; the slant height is the hypotenuse of a right triangle with legs $r$ and $h$, so it is $\\sqrt{r^2 + h^2}$, not $r + h$` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    // Look up each distractor's post-shuffle letter by its value so the
-    // explanation's reasons always match the choices (all four values distinct).
-    const letterOf = (val: number) =>
-      shuffledOptions.find(o => o.text === val.toString())!.letter;
-    const letterHeight = letterOf(distractorB);
-    const letterRadius = letterOf(distractorC);
-    const letterOther = letterOf(distractorA);
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `A right circular cone has a volume of $${volume.toLocaleString('en-US')}\\pi$ cubic centimeters and the area of its base is $${baseArea.toLocaleString('en-US')}\\pi$ square centimeters. What is the slant height, in centimeters, of this cone?`,
+      questionText: `A right circular cone has a volume of $${fm(volume)}\\pi$ cubic centimeters and the area of its base is $${fm(baseArea)}\\pi$ square centimeters. What is the slant height, in centimeters, of this cone?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. From the base area $\\pi r^2 = ${baseArea.toLocaleString('en-US')}\\pi$, we get $r = ${radius}$. From the volume $V = \\frac{1}{3}\\pi r^2 h = ${volume.toLocaleString('en-US')}\\pi$, substituting $r = ${radius}$ gives $\\frac{1}{3}(${baseArea.toLocaleString('en-US')})h = ${volume.toLocaleString('en-US')}$, so $h = ${height}$. The slant height is $l = \\sqrt{r^2 + h^2} = \\sqrt{${radius * radius} + ${height * height}} = \\sqrt{${radius * radius + height * height}} = ${slantHeight}$. Choice ${letterRadius} is incorrect because it gives the radius instead of the slant height. Choice ${letterHeight} is incorrect because it gives the height instead of the slant height. Choice ${letterOther} is incorrect because it is not obtained from the volume and base area.`
+      explanation: `Choice ${correctOption.letter} is correct. The base is a circle with area $\\pi r^2 = ${fm(baseArea)}\\pi$, so $r^2 = ${fm(baseArea)}$ and $r = ${radius}$. The volume of a cone is $V = \\frac{1}{3}\\pi r^2 h$, so $\\frac{1}{3}(${fm(baseArea)}\\pi)h = ${fm(volume)}\\pi$. Multiplying both sides by $3$ and dividing by $${fm(baseArea)}\\pi$ gives $h = \\frac{${fm(3 * volume)}}{${fm(baseArea)}} = ${height}$. The radius, the height, and the slant height form a right triangle with the slant height $l$ as the hypotenuse, so $l = \\sqrt{r^2 + h^2} = \\sqrt{${fm(radius * radius)} + ${fm(height * height)}} = \\sqrt{${fm(radius * radius + height * height)}} = ${slantHeight}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
