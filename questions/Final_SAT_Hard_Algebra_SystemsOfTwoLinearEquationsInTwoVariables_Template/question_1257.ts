@@ -49,7 +49,9 @@ export const generator_1257 = {
         figureCode: null,
         options: [],
         correctAnswer: x_val.toString(),
-        explanation: `The system is $x + y = ${total}$ and $x = ${mult}y + ${add}$. Substituting gives ${mult}y + ${add} + y = ${total}$, so ${mult + 1}y = ${total - add}$ and $y = ${y_val}$. Therefore, $x = ${mult}(${y_val}) + ${add} = ${x_val}$.`
+        // Review fix: two equations were missing their opening $, so the math markers paired up
+        // wrongly ("gives 2y + 6 + y = 24, so3y = 18"), and the text did not start with the answer.
+        explanation: `The correct answer is ${x_val}. The two parts make up the whole wire, so $x + y = ${total}$. The value of $x$ is ${add} more than ${mult} times the value of $y$, so $x = ${mult}y + ${add}$. Substituting $${mult}y + ${add}$ for $x$ in the first equation gives $${mult}y + ${add} + y = ${total}$, or $${mult + 1}y + ${add} = ${total}$. Subtracting $${add}$ from each side gives $${mult + 1}y = ${total - add}$, so $y = ${y_val}$. Therefore, $x = ${mult}(${y_val}) + ${add} = ${x_val}$. Check: $${x_val} + ${y_val} = ${total}$.`
       };
     }
     
