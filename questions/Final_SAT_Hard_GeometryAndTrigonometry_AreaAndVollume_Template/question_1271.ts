@@ -36,12 +36,17 @@ export const generator_1271 = {
     // Area of DEF = Area of ABC / scaleFactor² = smallerArea (exact integer).
     const answer = smallerArea;
 
+    // Before: the area of ABC (up to 5,400) was printed without a comma, and the
+    // explanation did not start with the answer.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fm = (n: number) => fmt(n).replace(/,/g, '{,}');
+
     return {
-      questionText: `Triangles $ABC$ and $DEF$ are similar. Each side length of triangle $ABC$ is ${scaleFactor} times the corresponding side length of triangle $DEF$. The area of triangle $ABC$ is ${largerArea} square inches. What is the area, in square inches, of triangle $DEF$?`,
+      questionText: `Triangles $ABC$ and $DEF$ are similar. Each side length of triangle $ABC$ is ${scaleFactor} times the corresponding side length of triangle $DEF$. The area of triangle $ABC$ is ${fmt(largerArea)} square inches. What is the area, in square inches, of triangle $DEF$?`,
       figureCode: null,
       options: [],
       correctAnswer: answer.toString(),
-      explanation: `When two figures are similar with linear scale factor $k$, their areas are in the ratio $k^2$. Here $k = ${scaleFactor}$, so the area scale factor is $k^2 = ${areaScale}$. Triangle $ABC$ is the larger triangle, so the area of triangle $DEF$ is $\\dfrac{${largerArea}}{${areaScale}} = ${answer}$ square inches.`
+      explanation: `The correct answer is ${answer}. When two figures are similar and each length of one is $k$ times the corresponding length of the other, the area of the first is $k^2$ times the area of the second. Here $k = ${scaleFactor}$, so the area of triangle $ABC$ is $${scaleFactor}^2 = ${areaScale}$ times the area of triangle $DEF$. Therefore the area of triangle $DEF$ is $\\frac{${fm(largerArea)}}{${areaScale}} = ${answer}$ square inches.`
     };
   }
 };
