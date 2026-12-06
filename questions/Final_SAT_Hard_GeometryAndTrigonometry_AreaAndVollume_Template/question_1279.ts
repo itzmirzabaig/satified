@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -34,13 +34,20 @@ export const generator_1279 = {
     const face2 = length * height;
     const face3 = width * height;
     const surfaceArea = 2 * (face1 + face2 + face3);
-    
+
+    // Before: the explanation was one long math line that did not start with
+    // the answer, used l, w and h without defining them, and printed sums of
+    // 1,000 or more inside math with no comma. Now it is written in sentences.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const mfmt = (n: number) => fmt(n).replace(/,/g, '{,}');
+    const faceSum = face1 + face2 + face3;
+
     return {
       questionText: `A right rectangular prism has a length of $${length}$ centimeters (cm), a width of $${width}$ cm, and a height of $${height}$ cm. What is the surface area, in cm², of the right rectangular prism?`,
       figureCode: null,
       options: [],
       correctAnswer: surfaceArea.toString(),
-      explanation: `The surface area is $2(lw + lh + wh) = 2((${length})(${width}) + (${length})(${height}) + (${width})(${height})) = 2(${face1} + ${face2} + ${face3}) = 2(${face1 + face2 + face3}) = ${surfaceArea}$ cm².`
+      explanation: `The correct answer is ${fmt(surfaceArea)}. A right rectangular prism has 6 faces that come in 3 pairs of identical rectangles. With length $l$, width $w$, and height $h$, the surface area is $2(lw + lh + wh)$. The three different faces have areas $(${length})(${width}) = ${mfmt(face1)}$, $(${length})(${height}) = ${mfmt(face2)}$, and $(${width})(${height}) = ${mfmt(face3)}$ square centimeters. Their sum is $${mfmt(face1)} + ${mfmt(face2)} + ${mfmt(face3)} = ${mfmt(faceSum)}$, so the surface area is $2(${mfmt(faceSum)}) = ${mfmt(surfaceArea)}$ square centimeters.`
     };
   }
 };
