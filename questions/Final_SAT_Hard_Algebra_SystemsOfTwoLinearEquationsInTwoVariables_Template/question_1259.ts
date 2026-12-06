@@ -1,18 +1,19 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
-
-
 
 /**
  * Question 1259
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [coefficients: -1, 1, 3, constants: -3.5, 9.5 (decimals)]
  * - Difficulty factors: [Elimination method with decimals, solving for specific variable]
- * - Distractor patterns: [None - fill in blank]
- * - Constraints: [Solution must be clean decimal or fraction]
  * - Question type: [Text→Fill in blank]
- * - Figure generation: null
+ *
+ * REVIEW FIX:
+ * - Stem said "the system of equations below"; it now says "the given system".
+ * - Explanation did not start with the answer, and printed "9 + -3.5" when the
+ *   second constant was negative.
+ * - The y-coefficient of the second equation was always 3; it is now 2 to 5.
  */
 
 export const generator_1259 = {
@@ -23,56 +24,34 @@ export const generator_1259 = {
     skill: "Systems Of Two Linear Equations In Two Variables",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    let attempts = 0;
-    const maxAttempts = 100;
-    let result: QuestionData | null = null;
-    
-    while (attempts < maxAttempts && !result) {
-      attempts++;
-      
-      // STEP 1: Generate system that eliminates nicely
-      const yTarget = getRandomInt(1, 5) + 0.5; // 1.5, 2.5, 3.5, 4.5, 5.5
-      const sumC = 4 * yTarget;
-      
-      // Generate c1 and c2 that sum to sumC
-      const c1 = getRandomInt(-10, 10) + (getRandomElement([0, 0.5]) as number);
-      const c2 = sumC - c1;
-      
-      // Verify x comes out clean
-      const xValue = (c2 - 3 * c1) / 4;
-      
-      // Check that both equations are satisfied
-      const check1 = -xValue + yTarget;
-      const check2 = xValue + 3 * yTarget;
-      
-      if (Math.abs(check1 - c1) > 0.001 || Math.abs(check2 - c2) > 0.001) {
-        continue;
-      }
-      
-      // Format decimals nicely
-      const formatNum = (n: number) => {
-        if (n === Math.floor(n)) return n.toString();
-        return n.toFixed(1);
-      };
-      
-      const eq1 = `-x+y=${formatNum(c1)}`;
-      const eq2 = `x+3y=${formatNum(c2)}`;
-      
-      result = {
-        questionText: `If $(x, y)$ satisfies the system of equations below, what is the value of $y$? $$${eq1}$$ $$${eq2}$$`,
-        figureCode: null,
-        options: [],
-        correctAnswer: yTarget.toString(),
-        explanation: `To solve the system, add the two equations to eliminate $x$: $(-x + y) + (x + 3y) = ${formatNum(c1)} + ${formatNum(c2)}$. This simplifies to $4y = ${formatNum(sumC)}$. Dividing both sides by 4 gives $y = ${yTarget}$.`
-      };
-    }
-    
-    if (!result) {
-      throw new Error('Failed to generate valid question after max attempts');
-    }
-    
-    return result;
+    // System: -x + y = c1, x + ky = c2. Adding gives (k + 1)y = c1 + c2.
+    let k = 2, yTarget = 1.5, c1 = 1, c2 = 1;
+    // Redraw when a constant is 0, which would print "10.5 + 0" in the explanation
+    do {
+      k = getRandomInt(2, 5);
+      yTarget = getRandomInt(1, 5) + 0.5;      // 1.5 to 5.5, so y is never a whole number
+      c1 = getRandomInt(-10, 10) + (getRandomElement([0, 0.5]) as number);
+      const xValue = yTarget - c1;             // from -x + y = c1
+      c2 = xValue + k * yTarget;               // from x + ky = c2
+    } while (c1 === 0 || c2 === 0);
+    const sumC = c1 + c2;                      // = (k + 1) * yTarget
+
+    // Values here are multiples of 0.5, so one decimal place is exact
+    const formatNum = (n: number) => (Number.isInteger(n) ? n.toString() : n.toFixed(1));
+    const plus = (n: number) => (n < 0 ? `- ${formatNum(-n)}` : `+ ${formatNum(n)}`);
+
+    const eq1 = `-x + y = ${formatNum(c1)}`;
+    const eq2 = `x + ${k}y = ${formatNum(c2)}`;
+    const half = `\\frac{${2 * yTarget}}{2}`;
+
+    return {
+      questionText: `If $(x, y)$ satisfies the given system of equations, what is the value of $y$? $$${eq1}$$ $$${eq2}$$`,
+      figureCode: null,
+      options: [],
+      correctAnswer: yTarget.toString(),
+      explanation: `The correct answer is ${yTarget}. Adding the two equations eliminates $x$: the left sides add to $(-x + y) + (x + ${k}y) = ${k + 1}y$, and the right sides add to $${formatNum(c1)} ${plus(c2)} = ${formatNum(sumC)}$. So $${k + 1}y = ${formatNum(sumC)}$, and dividing each side by $${k + 1}$ gives $y = ${yTarget}$. Note that $${yTarget} = ${half}$, so the answer may also be entered as ${2 * yTarget}/2.`
+    };
   }
 };
