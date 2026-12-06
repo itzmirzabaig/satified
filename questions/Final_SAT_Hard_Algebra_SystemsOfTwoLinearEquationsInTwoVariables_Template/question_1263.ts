@@ -40,10 +40,11 @@ export const generator_1263 = {
 
     // c2 must NOT be proportional to c1 by the same ratio k, otherwise the
     // system would have infinitely many solutions instead of no solution.
-    let c2 = getRandomInt(1, 10);
-    let guard = 0;
-    while (c2 === k * c1 && guard++ < 50) {
-      c2 = getRandomInt(1, 10);
+    // Review fix: c2 is odd so the halves in the second equation are reduced
+    // (an even c2 printed unreduced fractions like \frac{4}{2} and \frac{12}{2}).
+    let c2 = 2 * getRandomInt(0, 4) + 1;
+    while (c2 === k * c1) {
+      c2 = 2 * getRandomInt(0, 4) + 1;
     }
 
     // For no solution, the coefficients of x and y must be proportional while
@@ -60,7 +61,8 @@ export const generator_1263 = {
       figureCode: null,
       options: [],
       correctAnswer: t_answer.toString(),
-      explanation: `Rewrite the first equation by moving the $${mult}y$ term to the left side: $${a1}x - ${b1_total}y = ${c1}$. Rewrite the second equation by subtracting $\\frac{${c2}}{2}$ from both sides and multiplying by $2$: $${2 * a2}x - ty = ${2 * c2}$. To eliminate $x$, multiply the first equation by $${2 * k}$: $${2 * a2}x - ${t_answer}y = ${2 * k * c1}$. Subtracting the second equation gives $(t - ${t_answer})y = ${2 * k * c1 - 2 * c2}$. For no solution, the coefficient of $y$ must be zero while the constant is nonzero, so $t - ${t_answer} = 0$, meaning $t = ${t_answer}$.`
+      // Review fix: the explanation did not start with the answer.
+      explanation: `The correct answer is ${t_answer}. Subtracting $${mult}y$ from each side of the first equation gives $${a1}x - ${b1_total}y = ${c1}$. Subtracting $\\frac{${c2}}{2}$ and $\\frac{t}{2}y$ from each side of the second equation gives $${a2}x - \\frac{t}{2}y = ${c2}$, and multiplying each side by $2$ gives $${2 * a2}x - ty = ${2 * c2}$. Multiplying each side of $${a1}x - ${b1_total}y = ${c1}$ by $${2 * k}$ gives $${2 * a2}x - ${t_answer}y = ${2 * k * c1}$, which has the same $x$-coefficient. Subtracting $${2 * a2}x - ty = ${2 * c2}$ from this equation gives $(t - ${t_answer})y = ${2 * k * c1 - 2 * c2}$. The system has no solution exactly when this equation has no solution, which happens when the coefficient of $y$ is zero and the right side is not zero. Since $${2 * k * c1 - 2 * c2} \\neq 0$, the system has no solution when $t - ${t_answer} = 0$, so $t = ${t_answer}$.`
     };
   }
 };
