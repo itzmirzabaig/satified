@@ -29,67 +29,55 @@ export const generator_1272 = {
   },
 
   generate: (): QuestionData => {
-    // Linear scale factor between the two similar rectangles (ABCD : EFGH).
-    // Area ratio is its square, guaranteed a perfect square (4, 9, 16, 25).
-    let scaleFactor = 0;
-    let areaRatio = 0;
+    // Before: one wrong choice was the area ratio itself used as a length (25),
+    // which is not a step toward the answer, its reason printed a stray times
+    // sign, reasons did not start with the value, areas of 1,000 or more (2400)
+    // had no comma, and the stem used the odd labels A_ABCD and ell. Now that
+    // choice is the given side divided by the area ratio instead of its square
+    // root (a real slip), each option carries its own reason, and math numbers
+    // use {,}.
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    // EFGH (smaller) longest side chosen FIRST as a clean integer; every other
-    // length/area is an integer multiple, so nothing ever divides to a float.
-    let smallerLongestSide = 0;
-    let largerLongestSide = 0;
-    let smallerArea = 0;
-    let largerArea = 0;
+    // Linear scale factor k between ABCD (larger) and EFGH (smaller).
+    const scaleFactor = getRandomInt(2, 5);
+    const areaRatio = scaleFactor * scaleFactor;
 
-    // Distractor values (all integers by construction).
-    let scaledWrongWay = 0; // multiplied instead of divided
-    let ratioAsLength = 0;  // used the area ratio as the side length
-    let largerSide = 0;     // reported the larger rectangle's side
+    // EFGH's longest side is a multiple of k so that dividing ABCD's side by
+    // k^2 (the slip) is still a whole number.
+    // The multiple m is never k itself, otherwise the answer would equal the area
+    // ratio k^2 and the slip s/k would equal the side ratio k.
+    let m = getRandomInt(2, 6);
+    while (m === scaleFactor) m = getRandomInt(2, 6);
+    const smallerLongestSide = scaleFactor * m;
+    const largerLongestSide = smallerLongestSide * scaleFactor;
 
-    // Bounded retry: redraw until the four option values are all distinct.
-    let tries = 0;
-    do {
-      scaleFactor = getRandomInt(2, 5);
-      areaRatio = scaleFactor * scaleFactor;
+    const smallerArea = getRandomInt(30, 100);
+    const largerArea = smallerArea * areaRatio;
 
-      smallerLongestSide = getRandomInt(4, 15);
-      largerLongestSide = smallerLongestSide * scaleFactor;
+    // s, s*k^2, s/k and s*k are distinct for k >= 2.
+    const scaledWrongWay = largerLongestSide * scaleFactor;      // multiplied by k instead of dividing
+    const dividedByAreaRatio = largerLongestSide / areaRatio;    // divided by k^2 instead of k
 
-      smallerArea = getRandomInt(30, 100);
-      largerArea = smallerArea * areaRatio;
-
-      scaledWrongWay = largerLongestSide * scaleFactor;
-      ratioAsLength = areaRatio;
-      largerSide = largerLongestSide;
-    } while (
-      new Set([smallerLongestSide, scaledWrongWay, ratioAsLength, largerSide]).size !== 4 &&
-      tries++ < 50
-    );
-
-    const correctText = smallerLongestSide.toString();
-
-    // Tag each option with a role so its explanation can find its shuffled letter.
     const optionsData = [
-      { text: correctText, role: 'correct', isCorrect: true },
-      { text: scaledWrongWay.toString(), role: 'scaledWrong', isCorrect: false },
-      { text: ratioAsLength.toString(), role: 'ratioLen', isCorrect: false },
-      { text: largerSide.toString(), role: 'largerSide', isCorrect: false }
+      { text: `${smallerLongestSide}`, isCorrect: true, reason: '' },
+      { text: `${scaledWrongWay}`, isCorrect: false, reason: `${scaledWrongWay} is the result of multiplying ${largerLongestSide} by ${scaleFactor} instead of dividing, which would make the smaller rectangle's side longer than the larger rectangle's side` },
+      { text: `${dividedByAreaRatio}`, isCorrect: false, reason: `${dividedByAreaRatio} is the result of dividing ${largerLongestSide} by the ratio of the areas, ${areaRatio}, instead of by the ratio of the side lengths, $\\sqrt{${areaRatio}} = ${scaleFactor}$` },
+      { text: `${largerLongestSide}`, isCorrect: false, reason: `${largerLongestSide} is the length of the longest side of rectangle $ABCD$, not rectangle $EFGH$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const letterOf = (role: string) => shuffledOptions.find(o => o.role === role)!.letter;
-    const correctLetter = letterOf('correct');
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `Rectangle $ABCD$ is similar to rectangle $EFGH$. The area of rectangle $ABCD$ is $A_{ABCD} = ${largerArea}$ square inches, and the area of rectangle $EFGH$ is $A_{EFGH} = ${smallerArea}$ square inches. The length of the longest side of rectangle $ABCD$ is $\\ell = ${largerLongestSide}$ inches. What is the length, in inches, of the longest side of rectangle $EFGH$?`,
+      questionText: `Rectangle $ABCD$ is similar to rectangle $EFGH$. The area of rectangle $ABCD$ is $${fm(largerArea)}$ square inches, and the area of rectangle $EFGH$ is $${smallerArea}$ square inches. The length of the longest side of rectangle $ABCD$ is $${largerLongestSide}$ inches. What is the length, in inches, of the longest side of rectangle $EFGH$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. For similar figures, the ratio of the areas equals the square of the ratio of corresponding sides. The ratio of the areas (larger to smaller) is $\\frac{${largerArea}}{${smallerArea}} = ${areaRatio}$, so the ratio of the corresponding side lengths is $\\sqrt{${areaRatio}} = ${scaleFactor}$. The longest side of $EFGH$ is therefore $\\frac{${largerLongestSide}}{${scaleFactor}} = ${smallerLongestSide}$ inches. Choice ${letterOf('scaledWrong')} is incorrect because it multiplies the given side by ${scaleFactor} instead of dividing, scaling in the wrong direction. Choice ${letterOf('ratioLen')} is incorrect because it uses the area ratio (a factor of $\\times ${areaRatio}$) as a length rather than taking its square root. Choice ${letterOf('largerSide')} is incorrect because it gives the longest side of the larger rectangle, $ABCD$, instead of $EFGH$.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. For similar figures, the ratio of the areas is the square of the ratio of the corresponding side lengths. The ratio of the area of $ABCD$ to the area of $EFGH$ is $\\frac{${fm(largerArea)}}{${smallerArea}} = ${areaRatio}$, so the ratio of the corresponding side lengths is $\\sqrt{${areaRatio}} = ${scaleFactor}$. Each side of $ABCD$ is ${scaleFactor} times as long as the corresponding side of $EFGH$, so the longest side of $EFGH$ is $\\frac{${largerLongestSide}}{${scaleFactor}} = ${smallerLongestSide}$ inches. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
