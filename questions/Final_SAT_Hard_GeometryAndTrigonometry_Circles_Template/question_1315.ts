@@ -37,8 +37,13 @@ export const generator_1315 = {
   },
 
   generate: (): QuestionData => {
+    // Before: every pi was written \\\\pi and showed as the italic word "pi", the stem
+    // said "circle above", and the fourth choice was the answer plus 2 with the reason
+    // "an arithmetic error". Now the fourth choice is a real slip (using 180 - x instead
+    // of 360 - x, which gives (r - m)pi), 90 is dropped from the angles because that slip
+    // would then equal the given arc, and each reason names its value.
     // STEP 1: Central angle x (degrees) for the MINOR arc ADC. Nice values only.
-    const xDegrees = getRandomElement([60, 72, 90, 100, 120, 135, 150]);
+    const xDegrees = getRandomElement([60, 72, 80, 100, 120, 135, 150]);
 
     // STEP 2: Pick an integer radius so that the arc-ADC multiplier is an integer.
     //   arc ADC length = (x/360)·2πr = (x·r/180)π. For an integer multiple of π we
@@ -53,6 +58,7 @@ export const generator_1315 = {
       const m = (xDegrees * r) / 180;
       if (m < 2) continue;               // keep the given arc a "nice" size (≥ 2π)
       if (2 * r - m < 1) continue;       // major arc must be positive
+      if (r - m < 2) continue;           // semicircle slip choice (r - m)pi must not show as "1pi"
       radius = r;
       arcMultiplier = m;
       break;
@@ -70,24 +76,26 @@ export const generator_1315 = {
     const remainingDegrees = 360 - xDegrees;              // central angle of major arc ABC
     const arcABCMultiplier = circumferenceMult - arcMultiplier; // answer, major arc ABC / π
 
-    const correctText = `${arcABCMultiplier}\\\\pi`;
+    const correctText = `${arcABCMultiplier}\\pi`;
 
-    // STEP 4: Distractors — three DISTINCT integer multiples of π, each a real trap.
-    //   d1: returns the given minor arc ADC (used the wrong arc).
-    //   d2: the whole circumference (forgot to subtract the minor arc).
-    //   d3: an arithmetic slip near the correct value.
+    // STEP 4: Distractors, three DISTINCT integer multiples of pi, each a real slip.
+    //   givenArc: the given minor arc ADC (used the wrong arc).
+    //   circumference: the whole circle (forgot to subtract the minor arc).
+    //   semicircle: used 180 - x instead of 360 - x, so (180 - x)/360 * 2r*pi = (r - m)pi.
+    //   These are m, 2r, r - m and the answer 2r - m; they are distinct because
+    //   0 < x < 180 and x != 90 (so r - m != m).
     const dGivenArc = arcMultiplier;
     const dCircumference = circumferenceMult;
-    const used = new Set([arcABCMultiplier, dGivenArc, dCircumference]);
-    let dSlip = arcABCMultiplier + 2;
-    let delta = 2;
-    while (used.has(dSlip) && delta < 25) { delta++; dSlip = arcABCMultiplier + delta; }
+    const semiDegrees = 180 - xDegrees;
+    const dSemi = radius - arcMultiplier;
+    const arcADC = `$\\widehat{ADC}$`;
+    const arcABC = `$\\widehat{ABC}$`;
 
     const optionsData = [
-      { text: `${dGivenArc}\\\\pi`, isCorrect: false, kind: 'givenArc' as const },
-      { text: correctText, isCorrect: true, kind: 'correct' as const },
-      { text: `${dCircumference}\\\\pi`, isCorrect: false, kind: 'circumference' as const },
-      { text: `${dSlip}\\\\pi`, isCorrect: false, kind: 'slip' as const }
+      { text: `${dGivenArc}\\pi`, isCorrect: false, reason: `$${dGivenArc}\\pi$ is the length of the given arc ${arcADC}, not the length of arc ${arcABC}` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: `${dCircumference}\\pi`, isCorrect: false, reason: `$${dCircumference}\\pi$ is the circumference of the whole circle; the length of arc ${arcADC} was not subtracted` },
+      { text: `${dSemi}\\pi`, isCorrect: false, reason: `$${dSemi}\\pi$ is the length of an arc with central angle $180^\\circ - ${xDegrees}^\\circ = ${semiDegrees}^\\circ$, which treats arcs ${arcADC} and ${arcABC} as if together they made a semicircle instead of the whole circle` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -95,18 +103,18 @@ export const generator_1315 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Figure — circle with center O, points A, B, C, D and central angle x°.
+    // STEP 5: Figure: circle with center O, points A, B, C, D and central angle x°.
     const figureCode = buildCircleArcFigure(xDegrees);
 
     return {
-      questionText: `In the circle above with center $O$, the length of arc $\\widehat{ADC}$ is $${arcMultiplier}\\\\pi$ and $x=${xDegrees}$. What is the length of arc $\\widehat{ABC}$?`,
+      questionText: `The figure shows a circle with center $O$. The length of arc ${arcADC} is $${arcMultiplier}\\pi$, and $x = ${xDegrees}$. What is the length of arc ${arcABC}?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The arc length formula is $\\frac{\\theta}{360} \\times 2\\pi r$. From arc $\\widehat{ADC}$: $${arcMultiplier}\\\\pi = \\frac{${xDegrees}}{360} \\times 2\\pi r$, so $r = ${radius}$ and the circumference is $2\\pi(${radius}) = ${circumferenceMult}\\\\pi$. Arc $\\widehat{ABC}$ is the major arc, spanning $360° - ${xDegrees}° = ${remainingDegrees}°$, so its length is $\\frac{${remainingDegrees}}{360} \\times ${circumferenceMult}\\\\pi = ${arcABCMultiplier}\\\\pi$. Choice ${letterOf('givenArc')} is incorrect because it is the length of the given minor arc $\\widehat{ADC}$, not $\\widehat{ABC}$. Choice ${letterOf('circumference')} is incorrect because it is the full circumference and forgets to subtract arc $\\widehat{ADC}$. Choice ${letterOf('slip')} is incorrect because it results from an arithmetic error.`
+      explanation: `Choice ${correctOption.letter} is correct. In a circle with radius $r$, an arc with central angle $\\theta^\\circ$ has length $\\frac{\\theta}{360} \\cdot 2\\pi r$. Arc ${arcADC} has central angle $${xDegrees}^\\circ$ and length $${arcMultiplier}\\pi$, so $\\frac{${xDegrees}}{360} \\cdot 2\\pi r = ${arcMultiplier}\\pi$. Multiplying both sides by $\\frac{360}{${xDegrees}}$ gives $2\\pi r = ${circumferenceMult}\\pi$, so the circumference is $${circumferenceMult}\\pi$ and $r = ${radius}$. Arc ${arcABC} is the rest of the circle, so its central angle is $360^\\circ - ${xDegrees}^\\circ = ${remainingDegrees}^\\circ$ and its length is $\\frac{${remainingDegrees}}{360} \\cdot ${circumferenceMult}\\pi = ${arcABCMultiplier}\\pi$. This is the same as $${circumferenceMult}\\pi - ${arcMultiplier}\\pi = ${arcABCMultiplier}\\pi$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
