@@ -25,11 +25,21 @@ export const generator_1303 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate center (with mixed signs)
-    const h = -getRandomInt(3, 8);
-    const k = getRandomInt(1, 6);
-    const r = getRandomInt(5, 12);
-    
+    // Before: the explanation did not start with "The correct answer is", showed
+    // "+ -55" when c was negative, wrote xy-plane outside math, and the center was
+    // always left of the y-axis and above the x-axis. Now each center coordinate has
+    // a random sign, every term is signed correctly, and the explanation shows each step.
+    // STEP 1: Generate center (with random signs) and radius
+    const h = getRandomElement([-1, 1]) * getRandomInt(3, 8);
+    const k = getRandomElement([-1, 1]) * getRandomInt(1, 6);
+    // Redraw r if it would make c = 0 (the equation would then end in "+ 0").
+    let r = getRandomInt(5, 12);
+    while (r * r === h * h + k * k) r = getRandomInt(5, 12);
+    // Signed term helpers: lin(6, 'x') -> "+ 6x", lin(-12, 'y') -> "- 12y", num(-55) -> "- 55".
+    const lin = (n: number, v: string) => `${n < 0 ? '-' : '+'} ${Math.abs(n)}${v}`;
+    const num = (n: number) => `${n < 0 ? '-' : '+'} ${Math.abs(n)}`;
+    const bin = (v: string, c: number) => `(${v} ${c < 0 ? '+' : '-'} ${Math.abs(c)})`;
+
     // STEP 2: Expand to general form x² + y² + ax + by + c = 0
     // (x-h)² + (y-k)² = r²
     // x² - 2hx + h² + y² - 2ky + k² = r²
@@ -40,11 +50,11 @@ export const generator_1303 = {
     const c = h * h + k * k - r * r;
     
     return {
-      questionText: `A circle in the xy-plane has its center at $(${h}, ${k})$ and has a radius of ${r}. An equation of this circle is $x^{2}+y^{2}+${a >= 0 ? '' : '-'}${Math.abs(a)}x${b >= 0 ? '+' : '-'}${Math.abs(b)}y+c=0$, where $c$ is a constant. What is the value of $c$?`,
+      questionText: `A circle in the $xy$-plane has its center at $(${h}, ${k})$ and has a radius of $${r}$. An equation of this circle is $x^2 + y^2 ${lin(a, 'x')} ${lin(b, 'y')} + c = 0$, where $c$ is a constant. What is the value of $c$?`,
       figureCode: null,
       options: [],
       correctAnswer: c.toString(),
-      explanation: `Expanding $(x${h >= 0 ? '-' : '+'}${Math.abs(h)})^{2}+(y-${k})^{2}=${r*r}$ gives $x^{2}${h >= 0 ? '-' : '+'}${Math.abs(2*h)}x+${h*h}+y^{2}-${2*k}y+${k*k}=${r*r}$. Combining and rearranging: $x^{2}+y^{2}${a >= 0 ? '+' : '-'}${Math.abs(a)}x${b >= 0 ? '+' : '-'}${Math.abs(b)}y+${h*h + k*k - r*r}=0$. Thus $c = ${h*h} + ${k*k} - ${r*r} = ${c}$.`
+      explanation: `The correct answer is ${c < 0 ? '-' : ''}${Math.abs(c)}. A circle in the $xy$-plane with center $(h, k)$ and radius $r$ has the equation $(x - h)^2 + (y - k)^2 = r^2$. So this circle has the equation $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${r}^2$, or $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${r * r}$. Expanding the squares gives $x^2 ${lin(a, 'x')} + ${h * h} + y^2 ${lin(b, 'y')} + ${k * k} = ${r * r}$. Subtracting $${r * r}$ from both sides and rearranging the terms gives $x^2 + y^2 ${lin(a, 'x')} ${lin(b, 'y')} + ${h * h} + ${k * k} - ${r * r} = 0$, which is $x^2 + y^2 ${lin(a, 'x')} ${lin(b, 'y')} ${num(c)} = 0$. Comparing this with the given equation shows that $c = ${h * h} + ${k * k} - ${r * r} = ${c}$.`
     };
   }
 };
