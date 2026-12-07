@@ -32,21 +32,10 @@ export const generator_1297 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: arcMeasure.toString(),
-      explanation: `
-        The correct answer is ${arcMeasure}.
-        <br/><br/>
-        A central angle is an angle whose vertex is the center of the circle ($O$) and whose sides pass through points on the circle ($R$ and $S$).
-        <br/>
-        The measure of a central angle is defined as being equal to the measure of its intercepted arc.
-        <br/><br/>
-        Given:
-        $$ \\text{Measure of arc } RS = ${arcMeasure}^\\circ $$
-        <br/>
-        Therefore:
-        $$ m\\angle ROS = ${arcMeasure}^\\circ $$
-        <br/>
-        The measure, in degrees, is ${arcMeasure}.
-      `
+      // Before: the explanation was broken into labeled lines ("Given:", "Therefore:")
+      // with <br/> tags and display math, and repeated the answer at the end. Now it
+      // is one plain paragraph.
+      explanation: `The correct answer is ${arcMeasure}. Angle $ROS$ is a central angle: its vertex is the center of the circle, $O$, and its sides pass through the endpoints of arc $RS$. The measure of an arc is equal to the measure of the central angle associated with it. Since the measure of arc $RS$ is $${arcMeasure}^\\circ$, the measure of angle $ROS$ is also $${arcMeasure}^\\circ$.`
     };
   }
 };
