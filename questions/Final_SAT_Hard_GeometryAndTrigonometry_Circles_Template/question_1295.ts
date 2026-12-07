@@ -25,12 +25,15 @@ export const generator_1295 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate center coordinates (both negative for variety).
-    // Let a = -h and b = -k, so a, b are in [5, 15] and positive.
+    // Before: the center was always in Quadrant III, the choices were plain text
+    // like (-5, -8) instead of math, and the reasons used B and C, which the stem
+    // never defined. Now each center coordinate gets a random sign, choices are in
+    // math, and each reason names its point and the slip that produces it.
+    // STEP 1: Generate center coordinates with random signs, sizes in [5, 15].
     const a = getRandomInt(5, 15);
     const b = getRandomInt(5, 15);
-    const h = -a; // center x, negative
-    const k = -b; // center y, negative
+    const h = getRandomElement([-1, 1]) * a; // center x
+    const k = getRandomElement([-1, 1]) * b; // center y
 
     // STEP 2: Generate radius.
     const r = getRandomInt(5, 15);
@@ -43,20 +46,25 @@ export const generator_1295 = {
     const C = -2 * k; // coefficient of y = 2b (positive, in [10, 30])
     const rightSide = r * r - h * h - k * k;
 
-    const correctText = `(${h}, ${k})`; // (-a, -b)
+    const pt = (x: number, y: number) => `(${x}, ${y})`;
+    const correctText = `$${pt(h, k)}$`;
+    // Linear terms as they appear in the equation, e.g. "+ 10x" or "- 10x".
+    const lin = (c: number, v: string) => `${c < 0 ? '-' : '+'} ${Math.abs(c)}${v}`;
+    // Factored binomials, e.g. (x + 5) when h = -5.
+    const bin = (v: string, c: number) => `(${v} ${c < 0 ? '+' : '-'} ${Math.abs(c)})`;
 
     // STEP 4: Build distractors from common completing-the-square errors.
     // Each is distinct from the correct answer and from the others for all
     // a, b >= 5 (proof: any two of (+-a,+-b),(+-2a,+-2b) coincide only if a=0).
-    //  - Sign error: negates the center -> (a, b).
-    //  - Raw coefficients, correct sign: (-B, -C) = (2h, 2k) = (-2a, -2b).
-    //  - Raw coefficients, wrong sign: (B, C) = (-2h, -2k) = (2a, 2b).
-    const distractorSign = { text: `(${-h}, ${-k})`, isCorrect: false,
-      reason: `this negates the center; after completing the square the center is $(h, k)$ with $h=-\\frac{B}{2}$ and $k=-\\frac{C}{2}$, not $\\left(\\frac{B}{2}, \\frac{C}{2}\\right)$` };
-    const distractorRaw = { text: `(${-B}, ${-C})`, isCorrect: false,
-      reason: `this uses the coefficients ${B} and ${C} without halving them` };
-    const distractorRawSign = { text: `(${B}, ${C})`, isCorrect: false,
-      reason: `this uses the raw coefficients without halving and with the wrong sign` };
+    //  - Sign error: halves the coefficients but keeps their signs -> (-h, -k).
+    //  - Not halved, sign reversed: (-B, -C) = (2h, 2k).
+    //  - Coefficients read directly: (B, C).
+    const distractorSign = { text: `$${pt(-h, -k)}$`, isCorrect: false,
+      reason: `$${pt(-h, -k)}$ is half of each coefficient, $${B}$ and $${C}$, with its sign kept; the equation $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${r * r}$ has the form $(x - h)^2 + (y - k)^2 = r^2$ with $h = ${h}$ and $k = ${k}$, so the signs must be reversed` };
+    const distractorRaw = { text: `$${pt(-B, -C)}$`, isCorrect: false,
+      reason: `$${pt(-B, -C)}$ reverses the signs of the coefficients $${B}$ and $${C}$ but does not take half of them` };
+    const distractorRawSign = { text: `$${pt(B, C)}$`, isCorrect: false,
+      reason: `$${pt(B, C)}$ uses the coefficients $${B}$ and $${C}$ of $x$ and $y$ directly, without taking half of them and without reversing their signs` };
 
     const optionsData = [
       { text: correctText, isCorrect: true, reason: '' },
@@ -78,15 +86,15 @@ export const generator_1295 = {
     const yHalf = C / 2; // = b
 
     const distractorExplanations = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect; ${o.reason}.`)
+      .map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`)
       .join(' ');
 
     return {
-      questionText: `The equation $x^2+${B}x+y^2+${C}y=${rightSide}$ defines a circle in the $xy$-plane. What are the coordinates of the center of the circle?`,
+      questionText: `The equation $x^2 ${lin(B, 'x')} + y^2 ${lin(C, 'y')} = ${rightSide}$ defines a circle in the $xy$-plane. What are the coordinates of the center of the circle?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Rewrite the equation in standard form $(x-h)^2+(y-k)^2=r^2$ by completing the square. For $x$, take half of ${B} to get ${xHalf} and square it to get ${xHalf * xHalf}. For $y$, take half of ${C} to get ${yHalf} and square it to get ${yHalf * yHalf}. Adding these to both sides gives $(x+${a})^2+(y+${b})^2=${r * r}$. Comparing with $(x-h)^2+(y-k)^2=r^2$, the center is $(h, k)=(${h}, ${k})$. ${distractorExplanations}`
+      explanation: `Choice ${correctLetter} is correct. Rewrite the equation in the standard form $(x - h)^2 + (y - k)^2 = r^2$, where $(h, k)$ is the center, by completing the square. For $x$, take half of $${B}$ to get $${xHalf}$ and square it to get $${xHalf * xHalf}$. For $y$, take half of $${C}$ to get $${yHalf}$ and square it to get $${yHalf * yHalf}$. Adding these to both sides gives $x^2 ${lin(B, 'x')} + ${xHalf * xHalf} + y^2 ${lin(C, 'y')} + ${yHalf * yHalf} = ${rightSide} + ${xHalf * xHalf} + ${yHalf * yHalf}$, which is $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${r * r}$. Comparing with $(x - h)^2 + (y - k)^2 = r^2$ gives $h = ${h}$ and $k = ${k}$, so the center is $${pt(h, k)}$. ${distractorExplanations}`
     };
   }
 };
