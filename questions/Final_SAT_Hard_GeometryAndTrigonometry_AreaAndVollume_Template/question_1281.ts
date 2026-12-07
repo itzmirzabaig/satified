@@ -33,18 +33,21 @@ export const generator_1281 = {
     // Distractor A: V = offset·πr³ (wrong: height = offset·r instead of r + offset)
     const distractorA = `V=${offset}\\pi r^3`;
     
-    // Distractor B: V = π(2r)³ = 8πr³ (confusing diameter)
-    const distractorB = `V=\\pi (2r)^3`;
-    
-    // Distractor C: V = πr² + offset·πr (adding instead of multiplying)
+    // Before: this choice was V = π(2r)^3, explained as "using 2r in place of
+    // r", but that slip gives π(2r)^2(r + k), not π(2r)^3; the reasons also did
+    // not name their expressions. Now it is the real diameter slip.
+    // Distractor B: V = π(2r)^2(r + offset) = 4πr³ + 4·offset·πr² (diameter as radius)
+    const distractorB = `V=4\\pi r^3+${4 * offset}\\pi r^2`;
+
+    // Distractor C: V = πr(r + offset) = πr² + offset·πr (base area πr, radius not squared)
     const distractorC = `V=\\pi r^2+${offset}\\pi r`;
-    
+
     // Each distractor carries its OWN reason so the explanation stays truthful
     // after shuffling (reasons must track option content, not fixed positions).
     const optionsData = [
-      { text: distractorA, isCorrect: false, reason: `treats the height as $${offset}r$ instead of $r + ${offset}$` },
-      { text: distractorB, isCorrect: false, reason: `confuses the diameter with the radius, using $2r$ in place of $r$` },
-      { text: distractorC, isCorrect: false, reason: `adds the terms instead of multiplying the base area by the height` },
+      { text: distractorA, isCorrect: false, reason: `$${distractorA}$ treats the height as $${offset}r$ instead of $r + ${offset}$` },
+      { text: distractorB, isCorrect: false, reason: `$${distractorB}$ uses the diameter $2r$ in place of the radius: $\\pi(2r)^2(r + ${offset})$` },
+      { text: distractorC, isCorrect: false, reason: `$${distractorC}$ uses $\\pi r$ instead of $\\pi r^2$ for the area of the base: $\\pi r(r + ${offset})$` },
       { text: correctExpr, isCorrect: true, reason: '' }
     ];
 
@@ -57,7 +60,7 @@ export const generator_1281 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     const distractorSentences = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`)
+      .map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`)
       .join(' ');
 
     return {
@@ -65,7 +68,7 @@ export const generator_1281 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctExpr,
-      explanation: `Choice ${correctOption.letter} is correct. The height is $r + ${offset}$. The volume is $V = \\pi r^2 h = \\pi r^2(r + ${offset}) = \\pi r^3 + ${offset}\\pi r^2$. ${distractorSentences}`
+      explanation: `Choice ${correctOption.letter} is correct. The volume of a right cylinder is $V = \\pi r^2 h$, where $h$ is the height. The height is ${offset} inches longer than the radius, so $h = r + ${offset}$. Substituting gives $V = \\pi r^2(r + ${offset}) = \\pi r^3 + ${offset}\\pi r^2$. ${distractorSentences}`
     };
   }
 };
