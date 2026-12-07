@@ -25,9 +25,13 @@ export const generator_1313 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate center
-    const h = getRandomInt(2, 8);
-    const k = getRandomInt(2, 8);
+    // Review fix: reasons started with "this" and named no values ("Choice A is incorrect; this
+    // is the radius"), the explanation used h and k without saying what they are, and the center
+    // was always in the first quadrant. Now each reason names its value, the explanation names
+    // the center, and each center coordinate takes a random sign.
+    const h = (Math.random() < 0.5 ? -1 : 1) * getRandomInt(2, 8);
+    const k = (Math.random() < 0.5 ? -1 : 1) * getRandomInt(2, 8);
+    const term = (v: string, c: number) => `(${v}${c > 0 ? '-' : '+'}${Math.abs(c)})^{2}`;
     
     // STEP 2: Generate radius
     const r = getRandomInt(3, 8);
@@ -40,10 +44,10 @@ export const generator_1313 = {
     const correctText = diameter.toString();
 
     const optionsData = [
-      { text: r.toString(), isCorrect: false, reason: `this is the radius, not the diameter` },
+      { text: r.toString(), isCorrect: false, reason: `${r} is the radius, $\\sqrt{${rSquared}}$; the diameter is twice the radius` },
       { text: correctText, isCorrect: true, reason: `` },
-      { text: rSquared.toString(), isCorrect: false, reason: `this is $r^{2}$, not the diameter` },
-      { text: (2 * rSquared).toString(), isCorrect: false, reason: `this results from doubling $r^{2}$ instead of $r$` }
+      { text: rSquared.toString(), isCorrect: false, reason: `${rSquared} is $r^{2}$, the square of the radius, not the diameter` },
+      { text: (2 * rSquared).toString(), isCorrect: false, reason: `${2 * rSquared} is $2(${rSquared})$, which doubles $r^{2}$ instead of doubling $r=${r}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -54,15 +58,15 @@ export const generator_1313 = {
     const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
     const distractorText = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect; ${o.reason}.`)
+      .map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`)
       .join(' ');
 
     return {
-      questionText: `What is the diameter of the circle in the $xy$-plane with equation $(x-${h})^{2}+(y-${k})^{2}=${rSquared}$?`,
+      questionText: `What is the diameter of the circle in the $xy$-plane with equation $${term('x', h)}+${term('y', k)}=${rSquared}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The equation is in standard form $(x-h)^{2}+(y-k)^{2}=r^{2}$, where $r^{2}=${rSquared}$. Thus $r=${r}$ and the diameter is $2r=${diameter}$. ${distractorText}`
+      explanation: `Choice ${correctLetter} is correct. The graph of $(x-h)^{2}+(y-k)^{2}=r^{2}$ is a circle with center $(h, k)$ and radius $r$. The given circle has center $(${h}, ${k})$ and $r^{2}=${rSquared}$, so the radius is $r=\\sqrt{${rSquared}}=${r}$ and the diameter is $2r=2(${r})=${diameter}$. ${distractorText}`
     };
   }
 };
