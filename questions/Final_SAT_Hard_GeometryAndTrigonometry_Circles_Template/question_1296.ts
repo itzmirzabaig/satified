@@ -64,12 +64,30 @@ export const generator_1296 = {
     // ----------------------------------------------------------------------
     // The four strings sqrt(3), -sqrt(3), sqrt(3)/3, -sqrt(3)/3 are always
     // distinct, so no duplicate guard is needed.
+    // ----------------------------------------------------------------------
+    // 4. EXPLANATION
+    // ----------------------------------------------------------------------
+    // Before: the explanation showed "1pi/3" for pi/3, was split into lines with
+    // <br/> and display math, and gave no reason for each wrong choice. Now it is
+    // one paragraph in the standard format with a reason naming each value's slip.
+    const quadrant =
+      (remainder === 1) ? "first" :
+      (remainder === 2) ? "second" :
+      (remainder === 4) ? "third" : "fourth";
+    const signWord = isPositive ? "positive" : "negative";
+    const coterm = `\\frac{${remainder === 1 ? '' : remainder}\\pi}{3}`;
+    const rotations = Math.floor(numerator / 6);
+    // (cos, sin) of the coterminal angle, used to show tan = sin / cos.
+    const cosStr = remainder === 1 || remainder === 5 ? `\\frac{1}{2}` : `-\\frac{1}{2}`;
+    const sinStr = remainder === 1 || remainder === 2 ? `\\frac{\\sqrt{3}}{2}` : `-\\frac{\\sqrt{3}}{2}`;
+    const signReason = `tangent is ${signWord} in the ${quadrant} quadrant, because there the sine and cosine have ${isPositive ? 'the same sign' : 'opposite signs'}`;
+
     const correctOption = `$${correctVal}$`;
     const optionsData = [
-      { text: correctOption, isCorrect: true },
-      { text: `$${incorrectSign}$`, isCorrect: false },
-      { text: `$${incorrectRecip}$`, isCorrect: false },
-      { text: `$${incorrectRecipSign}$`, isCorrect: false }
+      { text: correctOption, isCorrect: true, reason: '' },
+      { text: `$${incorrectSign}$`, isCorrect: false, reason: `$${incorrectSign}$ has the wrong sign; ${signReason}` },
+      { text: `$${incorrectRecip}$`, isCorrect: false, reason: `$${incorrectRecip}$ is the cotangent of the angle, which divides the cosine by the sine instead of the sine by the cosine` },
+      { text: `$${incorrectRecipSign}$`, isCorrect: false, reason: `$${incorrectRecipSign}$ divides the cosine by the sine instead of the sine by the cosine and also has the wrong sign; ${signReason}` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -78,35 +96,14 @@ export const generator_1296 = {
     }));
 
     const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-
-    // ----------------------------------------------------------------------
-    // 4. EXPLANATION
-    // ----------------------------------------------------------------------
-    const quadrant =
-      (remainder === 1) ? "first" :
-      (remainder === 2) ? "second" :
-      (remainder === 4) ? "third" : "fourth";
-    const signWord = isPositive ? "positive" : "negative";
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `What is the value of $\\tan\\left(${angleLatex}\\right)$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption,
-      explanation: `
-        Choice ${correctLetter} is correct.
-        <br/><br/>
-        The tangent function repeats, so reduce the angle by whole multiples of $(2\\pi)$ to find its position on the unit circle.
-        <br/>
-        $$ \\frac{${numerator}\\pi}{3} = ${Math.floor(numerator / 6)} \\cdot 2\\pi + \\frac{${remainder}\\pi}{3} $$
-        <br/>
-        The coterminal angle $\\frac{${remainder}\\pi}{3}$ lies in the ${quadrant} quadrant, and its reference angle is $\\frac{\\pi}{3}$.
-        <br/>
-        Since $\\tan\\left(\\frac{\\pi}{3}\\right) = \\sqrt{3}$ and tangent is ${signWord} in the ${quadrant} quadrant, we have
-        $$ \\tan\\left(${angleLatex}\\right) = ${correctVal}. $$
-        <br/>
-        The reciprocal value $\\frac{\\sqrt{3}}{3}$ corresponds to $\\cot\\left(\\frac{\\pi}{3}\\right)$, not the tangent, so those options are incorrect, as is the option with the wrong sign.
-      `
+      explanation: `Choice ${correctLetter} is correct. One full rotation is $2\\pi = \\frac{6\\pi}{3}$, and adding or removing full rotations does not change the value of tangent. Since $${angleLatex} = ${rotations}\\left(\\frac{6\\pi}{3}\\right) + ${coterm}$, it follows that $\\tan\\left(${angleLatex}\\right) = \\tan\\left(${coterm}\\right)$. The angle $${coterm}$ lies in the ${quadrant} quadrant with a reference angle of $\\frac{\\pi}{3}$, so it meets the unit circle at the point $\\left(${cosStr}, ${sinStr}\\right)$. Tangent is the sine divided by the cosine, so $\\tan\\left(${angleLatex}\\right) = \\frac{${sinStr}}{${cosStr}} = ${correctVal}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
