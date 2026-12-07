@@ -67,45 +67,48 @@ export const generator_1301 = {
       return generator_1301.generate();
     }
 
-    // STEP 4: figure — circle centered at O with radii OA and OB and minor arc AB.
-    const R = r + 3;                     // view padding in data units
-    const W = 440, H = 300, P = 45;
-    const xmin = -R, xmax = R, ymin = -R, ymax = R;
-    const mx = (x: number) => P + (x - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - ymin) / (ymax - ymin) * (H - 2 * P);
-    const rPix = r / (xmax - xmin) * (W - 2 * P);   // circle radius in pixels
-
+    // STEP 4: figure — circle centered at O with radii OA and OB, chord AB, and
+    // minor arc AB. Before: the viewBox was wider than tall but the circle was
+    // scaled to the width, so its top and bottom were cut off, and chord AB was
+    // missing although the stem gives angle OAB. Now the drawing is square, the
+    // whole circle fits, and triangle OAB is drawn in full.
+    const S = 340, C0 = S / 2, rPix = 120;
+    const px = (deg: number, rad: number) => C0 + rad * Math.cos(deg * Math.PI / 180);
+    const py = (deg: number, rad: number) => C0 - rad * Math.sin(deg * Math.PI / 180);
     const half = centralAngle / 2;
-    const aAng = (90 + half) * Math.PI / 180;
-    const bAng = (90 - half) * Math.PI / 180;
-    const Ax = r * Math.cos(aAng), Ay = r * Math.sin(aAng);
-    const Bx = r * Math.cos(bAng), By = r * Math.sin(bAng);
+    const aDeg = 90 + half, bDeg = 90 - half;
+    const Ax = px(aDeg, rPix), Ay = py(aDeg, rPix);
+    const Bx = px(bDeg, rPix), By = py(bDeg, rPix);
     // Minor arc from A to B (short way over the top): large-arc-flag 0, sweep 1.
-    const arcPath = `M ${mx(Ax).toFixed(2)} ${my(Ay).toFixed(2)} A ${rPix.toFixed(2)} ${rPix.toFixed(2)} 0 0 1 ${mx(Bx).toFixed(2)} ${my(By).toFixed(2)}`;
-    // Label offsets so text sits just outside the points.
-    const AxL = mx(Ax) - 14, AyL = my(Ay);
-    const BxL = mx(Bx) + 8,  ByL = my(By);
+    const arcPath = `M ${Ax.toFixed(2)} ${Ay.toFixed(2)} A ${rPix} ${rPix} 0 0 1 ${Bx.toFixed(2)} ${By.toFixed(2)}`;
+    // Radius label: beside the midpoint of OA, pushed away from the triangle.
+    const lDeg = aDeg + 90;
+    const rLx = (C0 + Ax) / 2 + 14 * Math.cos(lDeg * Math.PI / 180);
+    const rLy = (C0 + Ay) / 2 - 14 * Math.sin(lDeg * Math.PI / 180);
 
-    const figureCode = `<div style="width:100%;max-width:440px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<circle cx="${mx(0).toFixed(2)}" cy="${my(0).toFixed(2)}" r="${rPix.toFixed(2)}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
-      `<path d="${arcPath}" fill="none" stroke="#3b82f6" stroke-width="3"/>` +
-      `<line x1="${mx(0).toFixed(2)}" y1="${my(0).toFixed(2)}" x2="${mx(Ax).toFixed(2)}" y2="${my(Ay).toFixed(2)}" stroke="currentColor" stroke-width="1.5"/>` +
-      `<line x1="${mx(0).toFixed(2)}" y1="${my(0).toFixed(2)}" x2="${mx(Bx).toFixed(2)}" y2="${my(By).toFixed(2)}" stroke="currentColor" stroke-width="1.5"/>` +
-      `<circle cx="${mx(0).toFixed(2)}" cy="${my(0).toFixed(2)}" r="3.5" fill="currentColor"/>` +
-      `<circle cx="${mx(Ax).toFixed(2)}" cy="${my(Ay).toFixed(2)}" r="3.5" fill="#3b82f6"/>` +
-      `<circle cx="${mx(Bx).toFixed(2)}" cy="${my(By).toFixed(2)}" r="3.5" fill="#3b82f6"/>` +
-      `<text x="${mx(0).toFixed(2)}" y="${(my(0) + 18).toFixed(2)}" text-anchor="middle" font-size="14" fill="currentColor">O</text>` +
-      `<text x="${AxL.toFixed(2)}" y="${(AyL - 6).toFixed(2)}" text-anchor="middle" font-size="14" fill="currentColor">A</text>` +
-      `<text x="${BxL.toFixed(2)}" y="${(ByL - 6).toFixed(2)}" text-anchor="middle" font-size="14" fill="currentColor">B</text>` +
-      `<text x="${((mx(0) + mx(Ax)) / 2 - 6).toFixed(2)}" y="${((my(0) + my(Ay)) / 2).toFixed(2)}" text-anchor="middle" font-size="12" fill="currentColor">${r}</text>` +
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${S} ${S}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      `<circle cx="${C0}" cy="${C0}" r="${rPix}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
+      `<path d="${arcPath}" fill="none" stroke="currentColor" stroke-width="3.5"/>` +
+      `<line x1="${C0}" y1="${C0}" x2="${Ax.toFixed(2)}" y2="${Ay.toFixed(2)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<line x1="${C0}" y1="${C0}" x2="${Bx.toFixed(2)}" y2="${By.toFixed(2)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<line x1="${Ax.toFixed(2)}" y1="${Ay.toFixed(2)}" x2="${Bx.toFixed(2)}" y2="${By.toFixed(2)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<circle cx="${C0}" cy="${C0}" r="3.5" fill="currentColor"/>` +
+      `<circle cx="${Ax.toFixed(2)}" cy="${Ay.toFixed(2)}" r="3.5" fill="currentColor"/>` +
+      `<circle cx="${Bx.toFixed(2)}" cy="${By.toFixed(2)}" r="3.5" fill="currentColor"/>` +
+      `<text x="${C0}" y="${C0 + 22}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">O</text>` +
+      `<text x="${px(aDeg, rPix + 18).toFixed(2)}" y="${(py(aDeg, rPix + 18) + 5).toFixed(2)}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">A</text>` +
+      `<text x="${px(bDeg, rPix + 18).toFixed(2)}" y="${(py(bDeg, rPix + 18) + 5).toFixed(2)}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">B</text>` +
+      `<text x="${rLx.toFixed(2)}" y="${(rLy + 5).toFixed(2)}" text-anchor="middle" font-size="15" fill="currentColor">${r}</text>` +
       `</svg></div>`;
 
     // STEP 5: assemble options, shuffle, derive letters after shuffle.
+    // Before: the reasons did not name their values; the stem said "the circle
+    // above". Now each reason starts with its value and the angle it used.
     const optionsData = [
-      { text: distA, isCorrect: false },
-      { text: correctText, isCorrect: true },
-      { text: distC, isCorrect: false },
-      { text: distD, isCorrect: false }
+      { text: `$${distA}$`, isCorrect: false, reason: `$${distA}$ is the length of an arc with a central angle of $${baseAngle}^{\\circ}$, which is the measure of angle $OAB$, not of the central angle $AOB$` },
+      { text: `$${correctText}$`, isCorrect: true, reason: '' },
+      { text: `$${distC}$`, isCorrect: false, reason: `$${distC}$ uses a central angle of $180^{\\circ} - ${baseAngle}^{\\circ} = ${180 - baseAngle}^{\\circ}$, which subtracts only one of the two equal base angles of triangle $OAB$` },
+      { text: `$${distD}$`, isCorrect: false, reason: `$${distD}$ is the length of the major arc $AB$, which has a central angle of $360^{\\circ} - ${centralAngle}^{\\circ} = ${360 - centralAngle}^{\\circ}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -113,15 +116,15 @@ export const generator_1301 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-    const letterOf = (text: string) => shuffledOptions.find(o => o.text === text)!.letter;
+    const correctOpt = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `In the circle above, point $O$ is the center and points $A$ and $B$ lie on the circle. The measure of $\\angle OAB$ is ${baseAngle} degrees, and the length of $\\overline{OA}$ is ${r}. What is the length of minor arc $\\overset{\\frown}{AB}$?`,
+      questionText: `In the figure shown, point $O$ is the center of the circle and points $A$ and $B$ lie on the circle. The measure of $\\angle OAB$ is $${baseAngle}^{\\circ}$, and the length of $\\overline{OA}$ is $${r}$. What is the length of minor arc $AB$?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Because $\\overline{OA}$ and $\\overline{OB}$ are radii, triangle $OAB$ is isosceles, so its base angles are equal: $m\\angle OAB = m\\angle OBA = ${baseAngle}^{\\circ}$. The central angle is $m\\angle AOB = 180^{\\circ} - 2(${baseAngle}^{\\circ}) = ${centralAngle}^{\\circ}$. Minor arc $\\overset{\\frown}{AB}$ is that fraction of the circumference: $\\text{arc} = 2\\pi(${r}) \\times \\dfrac{${centralAngle}}{360} = ${correctText}$. Choice ${letterOf(distA)} is incorrect because it uses the base angle of ${baseAngle} degrees instead of the central angle. Choice ${letterOf(distC)} is incorrect because it uses ${180 - baseAngle} degrees for the central angle. Choice ${letterOf(distD)} is incorrect because it finds the major arc of ${360 - centralAngle} degrees instead of the minor arc.`
+      correctAnswer: correctOpt.text,
+      explanation: `Choice ${correctOpt.letter} is correct. Because $\\overline{OA}$ and $\\overline{OB}$ are both radii of the circle, they have the same length, so triangle $OAB$ is isosceles and its base angles are equal: $m\\angle OAB = m\\angle OBA = ${baseAngle}^{\\circ}$. The angles of a triangle add to $180^{\\circ}$, so the central angle is $m\\angle AOB = 180^{\\circ} - 2(${baseAngle}^{\\circ}) = ${centralAngle}^{\\circ}$. The length of minor arc $AB$ is the fraction $\\frac{${centralAngle}}{360}$ of the circumference, $2\\pi(${r})$, so it is $2\\pi(${r}) \\cdot \\frac{${centralAngle}}{360} = ${correctText}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
