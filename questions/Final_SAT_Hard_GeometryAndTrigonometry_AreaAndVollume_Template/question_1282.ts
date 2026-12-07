@@ -39,8 +39,10 @@ export const generator_1282 = {
     const p2x = centerX;
     const p2y = centerY + radius;
     
-    // Point 3: to the left (horizontal)
-    const p3x = centerX - radius;
+    // Point 3: to the left or right (horizontal). Before: always on the left;
+    // now the side varies between draws.
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const p3x = centerX + side * radius;
     const p3y = centerY;
     
     // STEP 3: Calculate circumference factor k
@@ -93,15 +95,18 @@ export const generator_1282 = {
     }
 
     // Tick labels along the bottom (x) and left (y) edges.
+    // Before: tick labels were 9px and point labels 10px (hard to read), and
+    // nothing said which edge was x and which was y. Now they are larger and
+    // the edges carry x and y letters.
     let ticks = '';
     for (let x = xLo; x <= xHi; x++) {
-      if (x === 0) continue;
-      ticks += `<text x="${mx(x)}" y="${H - P + 14}" text-anchor="middle" font-size="9" fill="currentColor">${x}</text>`;
+      ticks += `<text x="${mx(x)}" y="${H - P + 16}" text-anchor="middle" font-size="12" fill="currentColor">${x}</text>`;
     }
     for (let y = yLo; y <= yHi; y++) {
-      if (y === 0) continue;
-      ticks += `<text x="${P - 8}" y="${my(y) + 3}" text-anchor="end" font-size="9" fill="currentColor">${y}</text>`;
+      ticks += `<text x="${P - 8}" y="${my(y) + 4}" text-anchor="end" font-size="12" fill="currentColor">${y}</text>`;
     }
+    ticks += `<text x="${W - P + 12}" y="${H - P + 16}" font-size="14" font-style="italic" fill="currentColor">x</text>`;
+    ticks += `<text x="${P - 14}" y="${P - 10}" font-size="14" font-style="italic" fill="currentColor">y</text>`;
 
     // The circle, with a true pixel radius derived from the actual radius.
     const circle = `<circle cx="${mx(centerX)}" cy="${my(centerY)}" r="${radius * scale}" fill="none" stroke="#3b82f6" stroke-width="2"/>`;
@@ -109,7 +114,7 @@ export const generator_1282 = {
     // The three defining points as labeled markers.
     const markers = points.map(pt =>
       `<circle cx="${mx(pt.x)}" cy="${my(pt.y)}" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5"/>` +
-      `<text x="${mx(pt.x) + 7}" y="${my(pt.y) - 6}" font-size="10" fill="currentColor">(${pt.x}, ${pt.y})</text>`
+      `<text x="${mx(pt.x) + 7}" y="${my(pt.y) - 7}" font-size="13" fill="currentColor">(${pt.x}, ${pt.y})</text>`
     ).join('');
 
     const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${grid}${axes}${ticks}${circle}${markers}</svg></div>`;
@@ -119,7 +124,8 @@ export const generator_1282 = {
       figureCode: mafsCode,
       options: [],
       correctAnswer: k.toString(),
-      explanation: `The center of the circle must be equidistant from all three points. The point $(${centerX}, ${centerY})$ is equidistant (distance ${radius}) from $(${p1x}, ${p1y})$, $(${p2x}, ${p2y})$, and $(${p3x}, ${p3y})$, making it the center with radius $${radius}$. The circumference is $2\\pi r = 2\\pi(${radius}) = ${k}\\pi$. Thus, $k = ${k}$.`
+      // Before: the explanation did not start with the answer.
+      explanation: `The correct answer is ${k}. The center of a circle is the same distance from every point on the circle. The points $(${p1x}, ${p1y})$ and $(${p2x}, ${p2y})$ have the same $x$-coordinate and are ${2 * radius} units apart, and their midpoint is $(${centerX}, ${centerY})$, which is ${radius} units from each of them. The point $(${p3x}, ${p3y})$ is also ${radius} units from $(${centerX}, ${centerY})$, because the two points have the same $y$-coordinate and their $x$-coordinates differ by ${radius}. So $(${centerX}, ${centerY})$ is the same distance from all three points, which makes it the center, and the radius is ${radius}. The circumference is $2\\pi r = 2\\pi(${radius}) = ${k}\\pi$, so $k = ${k}$.`
     };
   }
 };
