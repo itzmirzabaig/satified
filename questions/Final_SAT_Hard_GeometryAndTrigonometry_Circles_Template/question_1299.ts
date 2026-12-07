@@ -78,9 +78,6 @@ export const generator_1299 = {
 
     const letterOf = (role: string) => shuffledOptions.find(o => o.role === role)!.letter;
     const correctLetter = letterOf('correct');
-    const radiusLetter = letterOf('radius');
-    const reciprocalLetter = letterOf('reciprocal');
-    const negRadiusLetter = letterOf('negRadius');
 
     // ----- explanation math (computed from the same live values) -----
     // Radius slope from the difference quotient, keeping signs explicit.
@@ -95,7 +92,17 @@ export const generator_1299 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The radius drawn to the point of tangency has slope $m_r = ${diffQuotient} = ${rawFrac} = ${radiusFracSimplified}$. A tangent line is perpendicular to the radius at the point of tangency, so line $k$ has the negative reciprocal slope, $m_k = ${tangentSlope}$. Choice ${radiusLetter} is incorrect because it is the slope of the radius itself, not its negative reciprocal. Choice ${reciprocalLetter} is incorrect because it is the reciprocal of the radius slope but keeps the wrong sign. Choice ${negRadiusLetter} is incorrect because it only negates the radius slope instead of taking the negative reciprocal.`
+      explanation: `Choice ${correctLetter} is correct. The radius drawn to the point of tangency has slope $m_r = ${diffQuotient} = ${rawFrac} = ${radiusFracSimplified}$. A tangent line is perpendicular to the radius at the point of tangency, so the slope of line $k$ is the negative reciprocal of $${radiusFracSimplified}$, which is $${tangentSlope}$. ${
+        // Before: the reasons did not name their values and were listed in a fixed
+        // order instead of letter order. Now each starts with its value, in A to D order.
+        shuffledOptions.filter(o => !o.isCorrect).map(o => {
+          const why = o.role === 'radius'
+            ? `${o.text} is the slope of the radius itself, not the slope of a line perpendicular to it`
+            : o.role === 'reciprocal'
+              ? `${o.text} is the reciprocal of the radius slope, $${radiusFracSimplified}$, without the change of sign that perpendicular slopes need`
+              : `${o.text} changes the sign of the radius slope, $${radiusFracSimplified}$, but does not take its reciprocal`;
+          return `Choice ${o.letter} is incorrect because ${why}.`;
+        }).join(' ')}`
     };
   }
 };
