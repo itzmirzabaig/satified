@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -34,12 +34,18 @@ export const generator_1283 = {
     const faceArea = sideLength * sideLength;
     const surfaceArea = 6 * faceArea;
     
+    // Before: numbers of 1,000 or more were printed inside math with bare
+    // commas, the explanation used a times sign, did not start with the answer,
+    // and used s without defining it.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const mfmt = (n: number) => fmt(n).replace(/,/g, '{,}');
+
     return {
-      questionText: `A cube has a volume of $${volume.toLocaleString('en-US')}$ cubic units. What is the surface area, in square units, of the cube?`,
+      questionText: `A cube has a volume of $${mfmt(volume)}$ cubic units. What is the surface area, in square units, of the cube?`,
       figureCode: null,
       options: [],
       correctAnswer: surfaceArea.toString(),
-      explanation: `The volume of a cube is $s^3$, so $s = \\sqrt[3]{${volume.toLocaleString('en-US')}} = ${sideLength}$. Each face has area $${sideLength}^2 = ${faceArea.toLocaleString('en-US')}$, and a cube has 6 faces, so the surface area is $6 \\times ${faceArea.toLocaleString('en-US')} = ${surfaceArea.toLocaleString('en-US')}$.`
+      explanation: `The correct answer is ${fmt(surfaceArea)}. The volume of a cube with edge length $s$ is $s^3$, so $s^3 = ${mfmt(volume)}$ and $s = \\sqrt[3]{${mfmt(volume)}} = ${sideLength}$. Each face is a square with area $${sideLength}^2 = ${mfmt(faceArea)}$ square units, and a cube has 6 faces, so the surface area is $6(${mfmt(faceArea)}) = ${mfmt(surfaceArea)}$ square units.`
     };
   }
 };
