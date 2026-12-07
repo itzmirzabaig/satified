@@ -1,23 +1,29 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
-
-
 
 /**
  * Question 1300
  *
- * ORIGINAL ANALYSIS:
- * - Number ranges: [coefficients: 14, -6, constant: 109]
- * - Difficulty factors: [Completing square with rearrangement]
- * - Distractor patterns: [Wrong constant after moving terms, calculation errors]
- * - Constraints: [Must move all terms correctly before completing square]
- * - Question type: [Figure→Multiple Choice Text]
- * - Figure generation: [Circle]
+ * A circle is given in general form  x^2 + Bx + y^2 = Cy + D.  Moving Cy to the
+ * left and completing the square gives (x - h)^2 + (y - k)^2 = D + h^2 + k^2,
+ * so the radius is sqrt(D + h^2 + k^2).
  *
- * A circle is given in general form  x^2 + Bx + y^2 = Cy + D  (B = -2h > 0,
- * C = 2k > 0, D = r^2 - h^2 - k^2). Completing the square gives
- * (x - h)^2 + (y - k)^2 = D + h^2 + k^2 = r^2, so the radius is sqrt(r^2).
+ * Before: the radius squared was always a perfect square, so the choices were
+ * things like sqrt(196); a graph labeled the center and let students read the
+ * radius off the axes (the stem never mentioned it); the explanation used h, k and
+ * D without defining them; and two wrong choices were not real slips (adding
+ * h^2 + k^2 "again", doubling r^2). Now there is no figure, as in the SAT item,
+ * the radius squared is a squarefree number such as 167, and the wrong choices
+ * are the real slips: forgetting the square root, forgetting to add the
+ * completing-the-square constants to the right side, and adding half of each
+ * coefficient instead of its square.
  */
+
+// True when n has no square factor greater than 1, so sqrt(n) is already simplified.
+const isSquarefree = (n: number) => {
+  for (let f = 2; f * f <= n; f++) if (n % (f * f) === 0) return false;
+  return true;
+};
 
 export const generator_1300 = {
   metadata: {
@@ -29,42 +35,32 @@ export const generator_1300 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Pick center (h, k) and radius r. h is negative so the printed
-    // coefficient B = -2h is a positive integer; k > 0 so C = 2k is positive.
-    // Retry (bounded) until the raw constant D = r^2 - h^2 - k^2 is a positive
-    // integer AND the four radicands used in the options are all distinct.
-    let h = -6, k = 3, r = 12;
-    let D = 0;
-    let radRaw = 0, radAll = 0, radDbl = 0, radCorrect = 0;
-    let tries = 0;
+    // STEP 1: center (h, k) with random signs and a positive constant D.
+    let h = 0, k = 0, D = 0, R = 0, noSquares = 0, halves = 0;
     do {
-      h = -getRandomInt(4, 10);   // h ∈ [-10, -4]
-      k = getRandomInt(2, 6);     // k ∈ [2, 6]
-      r = getRandomInt(8, 15);    // r ∈ [8, 15]
+      h = getRandomElement([-1, 1]) * getRandomInt(4, 10);
+      k = getRandomElement([-1, 1]) * getRandomInt(2, 6);
+      D = getRandomInt(20, 130);
+      R = D + h * h + k * k;                     // radius squared
+      noSquares = D;                             // slip: right side never got h^2 + k^2
+      halves = D + Math.abs(h) + Math.abs(k);    // slip: added half coefficients, not squares
+    } while (!(isSquarefree(R) && isSquarefree(noSquares) && isSquarefree(halves)));
 
-      D = r * r - h * h - k * k;  // raw constant after full rearrangement
+    // Printed coefficients: x^2 + Bx + y^2 = Cy + D, with B = -2h and C = 2k.
+    const B = -2 * h;
+    const C = 2 * k;
+    const signed = (c: number, v: string) => `${c < 0 ? '-' : '+'} ${Math.abs(c)}${v}`;
+    const bin = (v: string, c: number) => `(${v} ${c < 0 ? '+' : '-'} ${Math.abs(c)})`;
+    const xHalf = B / 2;   // = -h
+    const yHalf = -C / 2;  // half of the y coefficient after moving Cy left, = -k
 
-      radCorrect = r * r;                 // correct radicand: (x-h)^2+(y-k)^2 = r^2
-      radRaw = D;                         // trap: never added h^2 + k^2 back
-      radAll = r * r + h * h + k * k;      // trap: added instead of subtracting
-      radDbl = 2 * r * r;                 // trap: doubled the radius
-    } while (
-      (D < 1 ||
-        new Set([radCorrect, radRaw, radAll, radDbl]).size !== 4)
-      && ++tries < 50
-    );
-
-    // Printed coefficients (all positive for every valid draw above).
-    const Bcoeff = -2 * h;   // coefficient of x on the left  (positive)
-    const Ccoeff = 2 * k;    // coefficient of y on the right (positive)
-
-    // STEP 2: Build the four options as sqrt of the radicands above. Each
-    // carries its own reason so the explanation stays correct after shuffling.
+    // STEP 2: options. All four values differ: R > sqrt(R), and
+    // D < D + |h| + |k| < D + h^2 + k^2 because |h| >= 4 and |k| >= 2.
     const optionsData = [
-      { text: `\\sqrt{${radCorrect}}`, isCorrect: true,  reason: null as string | null },
-      { text: `\\sqrt{${radRaw}}`,     isCorrect: false, reason: `this uses the raw constant $D=${D}$ without adding $h^{2}+k^{2}$ back after completing the square` },
-      { text: `\\sqrt{${radAll}}`,     isCorrect: false, reason: `this adds $h^{2}+k^{2}$ to the right side instead of recognizing they were already subtracted, giving $r^{2}+h^{2}+k^{2}=${radAll}$ instead of $r^{2}=${radCorrect}$` },
-      { text: `\\sqrt{${radDbl}}`,     isCorrect: false, reason: `this doubles the squared radius, using $r^{2}\\cdot 2=${radDbl}$ rather than $r^{2}=${radCorrect}$` },
+      { text: `$\\sqrt{${R}}$`, isCorrect: true, reason: '' },
+      { text: `$${R}$`, isCorrect: false, reason: `$${R}$ is the square of the radius, $r^2$; the radius is the square root of this number` },
+      { text: `$\\sqrt{${noSquares}}$`, isCorrect: false, reason: `$\\sqrt{${noSquares}}$ results from adding $${xHalf * xHalf}$ and $${yHalf * yHalf}$ to the left side to complete the squares but not adding them to the right side` },
+      { text: `$\\sqrt{${halves}}$`, isCorrect: false, reason: `$\\sqrt{${halves}}$ results from adding $${Math.abs(xHalf)}$ and $${Math.abs(yHalf)}$, half of $${Math.abs(B)}$ and half of $${Math.abs(C)}$, to the right side instead of their squares, $${xHalf * xHalf}$ and $${yHalf * yHalf}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -74,46 +70,15 @@ export const generator_1300 = {
 
     const correct = shuffledOptions.find(o => o.isCorrect)!;
     const wrong = shuffledOptions.filter(o => !o.isCorrect);
-    const correctText = correct.text;
 
-    // STEP 3: Figure — a true circle centered at (h, k) with radius r on
-    // labeled axes. Uses a single uniform scale for x and y so it is not
-    // distorted, and the drawn values match h, k, r for every draw.
-    const W = 400, H = 340, P = 34;
-    const xmin = h - r - 2, xmax = h + r + 2;
-    const ymin = k - r - 2, ymax = k + r + 2;
-    const scale = Math.min((W - 2 * P) / (xmax - xmin), (H - 2 * P) / (ymax - ymin));
-    const cxPix = W / 2, cyPix = H / 2;               // circle center in px
-    const mx = (x: number) => cxPix + (x - h) * scale;
-    const my = (y: number) => cyPix - (y - k) * scale;
-
-    const axisTicks: string[] = [];
-    const xstep = Math.max(2, Math.ceil((xmax - xmin) / 8));
-    for (let x = Math.ceil(xmin / xstep) * xstep; x <= xmax; x += xstep) {
-      if (x === 0) continue;
-      axisTicks.push(`<text x="${mx(x).toFixed(1)}" y="${(my(0) + 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${x}</text>`);
-    }
-    const ystep = Math.max(2, Math.ceil((ymax - ymin) / 8));
-    for (let y = Math.ceil(ymin / ystep) * ystep; y <= ymax; y += ystep) {
-      if (y === 0) continue;
-      axisTicks.push(`<text x="${(mx(0) - 8).toFixed(1)}" y="${(my(y) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor">${y}</text>`);
-    }
-
-    const figureCode = `<div style="width:100%;max-width:400px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<line x1="${P}" y1="${my(0).toFixed(1)}" x2="${W - P}" y2="${my(0).toFixed(1)}" stroke="currentColor" stroke-width="1.5"/>` +
-      `<line x1="${mx(0).toFixed(1)}" y1="${P}" x2="${mx(0).toFixed(1)}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>` +
-      axisTicks.join('') +
-      `<circle cx="${cxPix.toFixed(1)}" cy="${cyPix.toFixed(1)}" r="${(r * scale).toFixed(1)}" fill="none" stroke="#3b82f6" stroke-width="2"/>` +
-      `<circle cx="${cxPix.toFixed(1)}" cy="${cyPix.toFixed(1)}" r="3" fill="#3b82f6"/>` +
-      `<text x="${(cxPix + 6).toFixed(1)}" y="${(cyPix - 6).toFixed(1)}" font-size="10" fill="currentColor">(${h}, ${k})</text>` +
-      `</svg></div>`;
+    const moveWord = C > 0 ? `Subtracting $${C}y$ from` : `Adding $${-C}y$ to`;
 
     return {
-      questionText: `In the $xy$-plane, the graph of the given equation is a circle. What is the length of the circle's radius? $$x^2 + ${Bcoeff}x + y^2 = ${Ccoeff}y + ${D}$$`,
-      figureCode,
+      questionText: `$$x^2 ${signed(B, 'x')} + y^2 = ${C}y + ${D}$$ In the $xy$-plane, the graph of the given equation is a circle. What is the length of the circle's radius?`,
+      figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correct.letter} is correct. Move every term to the left: $x^{2}+${Bcoeff}x + y^{2}-${Ccoeff}y = ${D}$. Complete the square in $x$ and $y$, adding $h^{2}=${h * h}$ and $k^{2}=${k * k}$ to both sides: $(x+${-h})^{2} + (y-${k})^{2} = ${D} + ${h * h} + ${k * k} = ${radCorrect}$. So $r^{2}=${radCorrect}$ and the radius is $\\sqrt{${radCorrect}}=${r}$. Choice ${wrong[0].letter} is incorrect; ${wrong[0].reason}. Choice ${wrong[1].letter} is incorrect; ${wrong[1].reason}. Choice ${wrong[2].letter} is incorrect; ${wrong[2].reason}.`
+      correctAnswer: correct.text,
+      explanation: `Choice ${correct.letter} is correct. ${moveWord} both sides of the equation gives $x^2 ${signed(B, 'x')} + y^2 ${signed(-C, 'y')} = ${D}$. To complete the square for $x$, take half of $${B}$, which is $${xHalf}$, and square it to get $${xHalf * xHalf}$. To complete the square for $y$, take half of $${-C}$, which is $${yHalf}$, and square it to get $${yHalf * yHalf}$. Adding $${xHalf * xHalf}$ and $${yHalf * yHalf}$ to both sides gives $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${D} + ${xHalf * xHalf} + ${yHalf * yHalf}$, or $${bin('x', h)}^2 + ${bin('y', k)}^2 = ${R}$. A circle with equation $(x - h)^2 + (y - k)^2 = r^2$ has radius $r$, so $r^2 = ${R}$ and the radius is $\\sqrt{${R}}$. ${wrong.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
