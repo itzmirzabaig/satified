@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle, getRandomNonZeroInt } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,51 +23,46 @@ export const generator_1291 = {
   },
 
   generate: (): QuestionData => {
-    // Generate offset that gives clean answer
+    // Before: the stem said the circle "contains" its own center C and never said
+    // where B is; the explanation used single backslashes, so it showed the letters
+    // "sqrt" and "cdot"; the wrong choices (like 67 times root 3) were arbitrary
+    // with no reasons; and the answer was left unsimplified. Now B is on the
+    // circle with angle ACB a right angle, every choice is a simplified radical,
+    // and each wrong choice is a real slip.
     const dx = getRandomInt(1, 3);
-    const dySquaredValues = [48, 63, 80, 99, 102, 120, 143, 168];
-    const dySquared = getRandomElement(dySquaredValues);
+    const dySquared = getRandomElement([48, 63, 80, 99, 102, 120, 143, 168]);
+    const rSquared = dx * dx + dySquared;      // CA^2 = CB^2
+    const abSquared = 2 * rSquared;            // AB^2 = CA^2 + CB^2
 
-    // For the math to work: AC = √(dx² + dy²), AB = √(2(dx² + dy²))
-    const acSquared = dx * dx + dySquared;
-    const abSquared = 2 * acSquared;
-
-    // Format the answer
-    let abDisplay: string;
-    const ab = Math.sqrt(abSquared);
-    if (Number.isInteger(ab)) {
-      abDisplay = ab.toString();
-    } else {
-      // Factor out perfect squares
-      let remaining = abSquared;
-      let perfectSquare = 1;
-      for (let i = 2; i * i <= remaining; i++) {
-        while (remaining % (i * i) === 0) {
-          perfectSquare *= i;
-          remaining /= i * i;
+    // Simplest radical form of sqrt(n): returns [coefficient, radicand].
+    const simplify = (n: number): [number, number] => {
+      let coef = 1;
+      let rad = n;
+      for (let i = 2; i * i <= rad; i++) {
+        while (rad % (i * i) === 0) {
+          coef *= i;
+          rad /= i * i;
         }
       }
-      if (perfectSquare === 1) {
-        abDisplay = `\\sqrt{${abSquared}}`;
-      } else if (remaining === 1) {
-        abDisplay = perfectSquare.toString();
-      } else {
-        abDisplay = `${perfectSquare}\\sqrt{${remaining}}`;
-      }
-    }
+      return [coef, rad];
+    };
+    const tex = ([coef, rad]: [number, number]) =>
+      rad === 1 ? `${coef}` : coef === 1 ? `\\sqrt{${rad}}` : `${coef}\\sqrt{${rad}}`;
 
-    // Generate distractors
-    const distractorB = `${2 * dx}\\sqrt{${dySquared}}`;
-    const distractorC = `${acSquared}\\sqrt{2}`;
-    const distractorD = `${acSquared}\\sqrt{3}`;
+    const abForm = simplify(abSquared);
+    const rForm = simplify(rSquared);
+    const diameterForm: [number, number] = [2 * rForm[0], rForm[1]];
 
-    const correctText = `\\sqrt{${abSquared}}`;
+    const correctTex = tex(abForm);
+    const rTex = tex(rForm);
+    const diameterTex = tex(diameterForm);
 
+    // Values: r*sqrt(2), r, 2r, 2r^2 are always distinct for r > 1.
     const optionsData = [
-      { text: `$${correctText}$`, isCorrect: true },
-      { text: `$${distractorB}$`, isCorrect: false },
-      { text: `$${distractorC}$`, isCorrect: false },
-      { text: `$${distractorD}$`, isCorrect: false }
+      { text: `$${correctTex}$`, isCorrect: true, reason: '' },
+      { text: `$${rTex}$`, isCorrect: false, reason: `$${rTex}$ is the radius, the length of $CA$ (or $CB$), not the length of the hypotenuse $AB$` },
+      { text: `$${diameterTex}$`, isCorrect: false, reason: `$${diameterTex}$ is the diameter of the circle, which treats $AB$ as a diameter, but $AB$ would pass through $C$ only if angle $ACB$ were $180^\\circ$` },
+      { text: `$${abSquared}$`, isCorrect: false, reason: `$${abSquared}$ is $AB^2$, the result before taking the square root` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -76,13 +71,16 @@ export const generator_1291 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const simplifyStep = correctTex === `\\sqrt{${abSquared}}` ? '' : ` = ${correctTex}`;
 
     return {
-      questionText: `Circle O has center $(h, k)$ and contains point $C=(h, k)$. Point $A$ lies on the circle with coordinates $(h+${dx}, k+\\sqrt{${dySquared}})$. If triangle $ABC$ is an isosceles right triangle with the right angle at $C$, what is the length of $AB$?`,
+      questionText: `In the $xy$-plane, a circle has its center at point $C$, which has coordinates $(h, k)$, where $h$ and $k$ are constants. Point $A$, with coordinates $(h + ${dx}, k + \\sqrt{${dySquared}})$, lies on the circle. Point $B$ also lies on the circle, and angle $ACB$ is a right angle. What is the length of $\\overline{AB}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => o.text),
-      correctAnswer: `$${correctText}$`,
-      explanation: `Choice ${correctOption.letter} is correct. Since $AC = BC$ (radii) and angle $C$ is $90°$, triangle $ABC$ is an isosceles right triangle. By the Pythagorean theorem, $AB = \sqrt{AC^2 + BC^2} = \sqrt{2 \cdot AC^2} = \sqrt{2(${dx}^2 + ${dySquared})} = \sqrt{${abSquared}}$.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Points $A$ and $B$ lie on the circle, so $CA$ and $CB$ are both radii and $CA = CB$. By the distance formula, $CA = \\sqrt{(${dx})^2 + (\\sqrt{${dySquared}})^2} = \\sqrt{${dx * dx} + ${dySquared}} = \\sqrt{${rSquared}}$, so $CA^2 = CB^2 = ${rSquared}$. Since angle $ACB$ is a right angle, triangle $ACB$ is a right triangle with hypotenuse $AB$. By the Pythagorean theorem, $AB^2 = CA^2 + CB^2 = ${rSquared} + ${rSquared} = ${abSquared}$, so $AB = \\sqrt{${abSquared}}${simplifyStep}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
