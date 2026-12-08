@@ -101,53 +101,45 @@ export const generator_1328 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate values based on Pythagorean triple
-    const scale = getRandomInt(1, 3);
-    const AC = 3 * scale;
-    const BC = 5 * scale;
-    const AB_sq = AC * AC + BC * BC;
-    
-    // CE should make AE = AC + CE give nice ratio
-    const CE = 21 * scale;
-    
-    // STEP 2: Calculate
-    const AE = AC + CE;
-    const ratio = AE / AC;
-    const DE = BC * ratio;
-    const area = 0.5 * AE * DE;
-    
-    if (Number.isInteger(area)) {
-      // STEP 3: Build the figure from the live values (see buildFigure).
-      const figureCode = buildFigure(AC, BC, AB_sq, CE, AE, DE);
-      
-      return {
-        questionText: `In the figure shown, $AB=\\sqrt{${AB_sq}}$, $AC=${AC}$, and $CE=${CE}$. What is the area, in square units, of triangle $ADE$?`,
-        figureCode: figureCode,
-        options: [],
-        correctAnswer: Math.round(area).toString(),
-        explanation: `Triangles $ABC$ and $ADE$ are similar. $AE = AC + CE = ${AC} + ${CE} = ${AE}$. Similarity ratio $\\frac{AE}{AC} = \\frac{${AE}}{${AC}} = ${ratio}$. By Pythagorean theorem, $BC = \\sqrt{(${AB_sq}) - ${AC}^2} = ${BC}$. Height $DE = ${ratio} \\times ${BC} = ${DE}$. Area $= 0.5 \\times ${AE} \\times ${DE} = ${Math.round(area)}$.`
-      };
+    // Review fix: before, AC:BC was always 3:5 and the ratio AE/AC was always 8, so the
+    // answer was always 480 times a square (480, 1920, 4320), the small triangle was
+    // drawn tiny with its labels crowded, 4320 showed in the explanation with no comma,
+    // and the explanation did not start with the answer or say why the triangles are
+    // similar. Now AC, BC and the ratio k vary, AB^2 is never a perfect square (so the
+    // Pythagorean step is needed), and the area is a whole number by a redraw loop.
+    const isSquare = (n: number) => Number.isInteger(Math.sqrt(n));
+    let AC = 3, BC = 5, k = 8;
+    for (let t = 0; t < 500; t++) {
+      AC = getRandomInt(2, 7);
+      BC = getRandomInt(2, 9);
+      k = getRandomInt(3, 6);
+      if (AC === BC) continue;
+      if (BC / AC < 0.6 || BC / AC > 2.2) continue; // keep the figure readable
+      if (isSquare(AC * AC + BC * BC)) continue;
+      if ((k * k * AC * BC) % 2 !== 0) continue;
+      break;
     }
-    
-    // Fallback
-    const fallbackScale = 1;
-    const fallbackAC = 3;
-    const fallbackBC = 5;
-    const fallbackAB_sq = 34;
-    const fallbackCE = 21;
-    const fallbackAE = 24;
-    const fallbackRatio = 8;
-    const fallbackDE = 40;
-    const fallbackArea = 480;
-    
-    const figureCode = buildFigure(fallbackAC, fallbackBC, fallbackAB_sq, fallbackCE, fallbackAE, fallbackDE);
-    
+    const AB_sq = AC * AC + BC * BC;
+    const CE = (k - 1) * AC;
+    const AE = AC + CE;   // = k * AC
+    const DE = k * BC;
+    const area = (AE * DE) / 2;
+    const tex = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    const figureCode = buildFigure(AC, BC, AB_sq, CE, AE, DE);
+
     return {
-      questionText: `In the figure shown, $AB=\\sqrt{${fallbackAB_sq}}$, $AC=${fallbackAC}$, and $CE=${fallbackCE}$. What is the area, in square units, of triangle $ADE$?`,
-      figureCode: figureCode,
+      questionText: `In the figure shown, $AB=\\sqrt{${AB_sq}}$, $AC=${AC}$, and $CE=${CE}$. What is the area, in square units, of triangle $ADE$?`,
+      figureCode,
       options: [],
-      correctAnswer: fallbackArea.toString(),
-      explanation: `Triangles $ABC$ and $ADE$ are similar. $AE = AC + CE = ${fallbackAC} + ${fallbackCE} = ${fallbackAE}$. Similarity ratio $\\frac{AE}{AC} = \\frac{${fallbackAE}}{${fallbackAC}} = ${fallbackRatio}$. By Pythagorean theorem, $BC = \\sqrt{(${fallbackAB_sq}) - ${fallbackAC}^2} = ${fallbackBC}$. Height $DE = ${fallbackRatio} \\times ${fallbackBC} = ${fallbackDE}$. Area $= 0.5 \\times ${fallbackAE} \\times ${fallbackDE} = ${fallbackArea}$.`
+      correctAnswer: area.toString(),
+      explanation:
+        `The correct answer is ${area}. ` +
+        `Angles $C$ and $E$ are right angles, and triangles $ABC$ and $ADE$ share angle $A$, so the triangles are similar by AA similarity. ` +
+        `By the Pythagorean theorem in right triangle $ABC$, $BC = \\sqrt{AB^2 - AC^2} = \\sqrt{${AB_sq} - ${AC * AC}} = \\sqrt{${BC * BC}} = ${BC}$. ` +
+        `Next, $AE = AC + CE = ${AC} + ${CE} = ${AE}$, so the ratio of corresponding sides is $\\frac{AE}{AC} = \\frac{${AE}}{${AC}} = ${k}$. ` +
+        `Side $\\overline{DE}$ corresponds to $\\overline{BC}$, so $DE = ${k}(${BC}) = ${DE}$. ` +
+        `The legs of right triangle $ADE$ are $AE$ and $DE$, so its area is $\\frac{1}{2}(${AE})(${DE}) = ${tex(area)}$.`
     };
   }
 };
