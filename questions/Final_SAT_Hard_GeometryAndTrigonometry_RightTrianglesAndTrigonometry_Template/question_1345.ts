@@ -32,33 +32,55 @@ export const generator_1345 = {
   },
   
   generate: (): QuestionData => {
-    // Original: cos(Q) = sin(R), so Q + R = 90°
-    // (x + 61) + (4x + 4) = 90
-    // 5x + 65 = 90
-    // 5x = 25, x = 5
-    
-    // Generate different equation
-    const solution = getRandomInt(3, 10);
-    const coeff1 = getRandomInt(1, 3);
-    const coeff2 = getRandomInt(3, 6);
-    const const1 = getRandomInt(50, 70);
-    const const2 = getRandomInt(1, 10);
-    
-    // Ensure: coeff1*x + const1 + coeff2*x + const2 = 90
-    // (coeff1 + coeff2)*solution + const1 + const2 = 90
-    // Adjust const1 to make it work
-    const sumConst = const1 + const2;
-    const sumCoeff = coeff1 + coeff2;
-    const adjustedConst1 = 90 - sumCoeff * solution - const2;
-    
-    const angleQ = `${coeff1}x + ${adjustedConst1}`;
-    const angleR = `${coeff2}x + ${const2}`;
+    // FIXED (review of site question 872): the wrong choices were the answer plus 14,
+    // 18 and 24 with reasons such as "arithmetic error in solving"; the constant of
+    // angle Q could be negative ("2x + -5"); x, Q and R appeared as plain text in the
+    // explanation. Now every wrong choice is a real slip with its value named:
+    //   setting the angles equal (Q = R), using a sum of 180 (supplementary), and
+    //   dropping the constants ((a + c)x = 90). The sum of the coefficients divides 90
+    //   so every slip value is a whole number.
+    let a = 0, c = 0, b = 0, d = 0, x = 0, xEqual = 0, xSupp = 0, xNoConst = 0, angleQ = 0, angleR = 0;
+    for (let guard = 0; guard < 2000; guard++) {
+      const s = getRandomElement([5, 6, 9, 10]);
+      a = getRandomInt(1, s - 2);
+      c = s - a;
+      if (a === c) continue;
+      x = getRandomInt(3, 12);
+      d = getRandomInt(1, 20);
+      b = 90 - s * x - d;
+      if (b < 2) continue;
+      angleQ = a * x + b;
+      angleR = c * x + d;
+      if (angleQ < 10 || angleR < 10 || angleQ > 80 || angleR > 80) continue;
+      // slip 1: Q = R  =>  (c - a)x = b - d
+      if ((b - d) % (c - a) !== 0) continue;
+      xEqual = (b - d) / (c - a);
+      if (xEqual <= 0) continue;
+      xSupp = (180 - b - d) / s;     // slip 2: Q + R = 180
+      xNoConst = 90 / s;             // slip 3: (a + c)x = 90
+      const vals = [x, xEqual, xSupp, xNoConst];
+      if (new Set(vals).size !== 4) continue;
+      break;
+    }
+    const s = a + c;
+    const term = (coef: number, k: number) => `${coef === 1 ? '' : coef}x + ${k}`;
+    const exprQ = term(a, b);
+    const exprR = term(c, d);
 
     const optionsData = [
-      { text: solution.toString(), isCorrect: true, reason: "correct: cofunction identity implies angles sum to 90°" },
-      { text: (solution + 14).toString(), isCorrect: false, reason: "arithmetic error in solving" },
-      { text: (solution + 18).toString(), isCorrect: false, reason: "makes angles non-acute or non-complementary" },
-      { text: (solution + 24).toString(), isCorrect: false, reason: "makes one angle non-acute" }
+      { text: `${x}`, isCorrect: true, reason: '' },
+      {
+        text: `${xEqual}`, isCorrect: false,
+        reason: `${xEqual} is the result of setting the two angle measures equal, $${exprQ} = ${exprR}$, as if $\\cos(Q) = \\sin(R)$ meant $Q = R$; the angles must be complementary instead`
+      },
+      {
+        text: `${xSupp}`, isCorrect: false,
+        reason: `${xSupp} is the result of setting the sum of the angle measures equal to $180$ instead of $90$: $${s}x + ${b + d} = 180$ gives $x = ${xSupp}$`
+      },
+      {
+        text: `${xNoConst}`, isCorrect: false,
+        reason: `${xNoConst} is the result of ignoring the constants and solving $${s}x = 90$`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -69,13 +91,13 @@ export const generator_1345 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. The problem involves the cofunction identity for sine and cosine, which states that $\\sin(R) = \\cos(90^{\\circ} - R)$. Thus, if $\\cos(Q) = \\sin(R)$, then the angles Q and R are complementary. This means their sum must be equal to $90^{\\circ}$. Given: $\\angle Q = ${angleQ}$ and $\\angle R = ${angleR}$. Substituting: $(${angleQ}) + (${angleR}) = 90$. This gives ${coeff1 + coeff2}x + ${adjustedConst1 + const2} = 90, so ${coeff1 + coeff2}x = ${90 - adjustedConst1 - const2}, and $x = ${solution}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. The sine of an acute angle is equal to the cosine of its complement: $\\sin(R) = \\cos(90^{\\circ} - R)$. So if $\\cos(Q) = \\sin(R)$ for acute angles $Q$ and $R$, then $Q = 90^{\\circ} - R$, which means the angles are complementary and their measures add up to $90^{\\circ}$. Substituting the given measures gives $(${exprQ}) + (${exprR}) = 90$, so $${s}x + ${b + d} = 90$. Subtracting ${b + d} from both sides gives $${s}x = ${90 - b - d}$, so $x = ${x}$. Check: the angles measure $${angleQ}^{\\circ}$ and $${angleR}^{\\circ}$, which are both acute and add up to $90^{\\circ}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `For two acute angles, $\\angle Q$ and $\\angle R$, $\\cos(Q) = \\sin(R)$. The measures, in degrees, of $\\angle Q$ and $\\angle R$ are $${angleQ}$ and $${angleR}$, respectively. What is the value of $x$?`,
+      questionText: `For two acute angles, $\\angle Q$ and $\\angle R$, $\\cos(Q) = \\sin(R)$. The measures, in degrees, of $\\angle Q$ and $\\angle R$ are $${exprQ}$ and $${exprR}$, respectively. What is the value of $x$?`,
       figureCode: null, // No figure
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: solution.toString(),
+      correctAnswer: `${x}`,
       explanation: explanation
     };
   }
