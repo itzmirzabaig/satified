@@ -46,20 +46,10 @@ export const generator_1458 = {
       figureCode: null,
       options: [], // Fill in the blank
       correctAnswer: DE.toString(),
-      explanation: `Since $\\overline{DE} \\parallel \\overline{BC}$, $\\angle ADE \\cong \\angle ABC$ and $\\angle AED \\cong \\angle ACB$ (corresponding angles). Thus, $\\triangle ADE$ is similar to $\\triangle ABC$ by Angle-Angle similarity.
-
-Because the triangles are similar, the ratio of their corresponding sides is equal:
-$\\frac{DE}{BC} = \\frac{AE}{AC}$
-
-We are given that $CE = ${k}AE$. We can express $AC$ in terms of $AE$:
-$AC = AE + CE = AE + ${k}AE = ${1 + k}AE$
-
-Now substitute this into the ratio:
-$\\frac{AE}{AC} = \\frac{AE}{${1 + k}AE} = \\frac{1}{${1 + k}}$
-
-Using the proportion $\\frac{DE}{BC} = \\frac{1}{${1 + k}}$ and the given value $BC = ${BC}$:
-$\\frac{DE}{${BC}} = \\frac{1}{${1 + k}}$
-$DE = \\frac{${BC}}{${1 + k}} = ${DE}$`
+      // FIXED (review of site question 869): explanation did not start with
+      // the answer, said "Angle-Angle" (hyphenated), and was split into bare lines;
+      // now plain sentences that start with the answer.
+      explanation: `The correct answer is ${DE}. Since $\\overline{DE}$ is parallel to $\\overline{BC}$, angle $ADE$ is congruent to angle $ABC$ and angle $AED$ is congruent to angle $ACB$ (corresponding angles), so triangle $ADE$ is similar to triangle $ABC$ by AA similarity. Corresponding sides of similar triangles are proportional, so $\\frac{DE}{BC} = \\frac{AE}{AC}$. Since $CE = ${k}AE$, it follows that $AC = AE + CE = AE + ${k}AE = ${1 + k}AE$, so $\\frac{AE}{AC} = \\frac{AE}{${1 + k}AE} = \\frac{1}{${1 + k}}$. Then $\\frac{DE}{${BC}} = \\frac{1}{${1 + k}}$, so $DE = \\frac{${BC}}{${1 + k}} = ${DE}$.`
     };
   }
 };
