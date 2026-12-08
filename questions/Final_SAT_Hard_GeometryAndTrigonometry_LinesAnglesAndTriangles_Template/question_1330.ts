@@ -30,95 +30,111 @@ export const generator_1330 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Scaled 3-4-5 right triangle, right angle at N.
-    const scale = getRandomInt(1, 3);
-    const MN = 3 * scale; // vertical leg (N up to M)
-    const NP = 4 * scale; // horizontal leg (N right to P)
-    const MP = 5 * scale; // hypotenuse
+    // Review fix: before, the choices were the answer and the answer plus or minus 0.1
+    // to 0.3 (7.0, 7.1, 7.2, 7.3), which are not student slips; the triangle was always a
+    // 3-4-5 with MN the short leg; the stem said "above"; and the figure used different
+    // x and y scales, so the altitude was not truly perpendicular. Now several Pythagorean
+    // triples are used with either leg vertical, every wrong choice is a real slip (another
+    // segment of the hypotenuse, the inverted proportion, half the hypotenuse), all values
+    // are exact reduced fractions, and the figure is drawn to one uniform scale.
+    const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
+    type Frac = { n: number; d: number };
+    const fr = (n: number, d: number): Frac => { const g = gcd(n, d); return { n: n / g, d: d / g }; };
+    const tex = (f: Frac) => (f.d === 1 ? `${f.n}` : `\\frac{${f.n}}{${f.d}}`);
+    const same = (f: Frac, g: Frac) => f.n * g.d === g.n * f.d;
 
-    // STEP 2: NQ = altitude from N to hypotenuse MP = (leg * leg) / hypotenuse.
-    const NQraw = (MN * NP) / MP;
-    const NQ = Math.round(NQraw * 10) / 10;
-
-    // STEP 3: Distractors close to the answer (guarded unique, all one-decimal).
-    const optionSet = new Set<string>([NQ.toFixed(1)]);
-    const offsets = [-0.2, -0.1, 0.1, 0.2, 0.3, -0.3];
-    for (const off of offsets) {
-      if (optionSet.size >= 4) break;
-      const v = Math.round((NQ + off) * 10) / 10;
-      if (v > 0) optionSet.add(v.toFixed(1));
+    const triples: [number, number, number][] = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [20, 21, 29]];
+    let MN = 9, NP = 12, MP = 15;
+    let NQ: Frac = fr(36, 5);
+    let wrong: { f: Frac; reason: string }[] = [];
+    for (let t = 0; t < 200; t++) {
+      const tri = triples[getRandomInt(0, triples.length - 1)];
+      const k = tri[0] === 3 ? getRandomInt(1, 4) : (tri[0] === 5 ? getRandomInt(1, 2) : 1);
+      const swap = getRandomInt(0, 1) === 1;
+      MN = (swap ? tri[1] : tri[0]) * k;
+      NP = (swap ? tri[0] : tri[1]) * k;
+      MP = tri[2] * k;
+      NQ = fr(MN * NP, MP);
+      if (NQ.d === 1) continue; // keep the answer a fraction so no choice looks special
+      const pool = [
+        { f: fr(MN * MN, MP), reason: `is the length of $MQ$, the part of the hypotenuse next to $M$, since $MQ = \\frac{MN^2}{MP} = \\frac{${MN * MN}}{${MP}}$, not the length of $NQ$` },
+        { f: fr(NP * NP, MP), reason: `is the length of $QP$, the part of the hypotenuse next to $P$, since $QP = \\frac{NP^2}{MP} = \\frac{${NP * NP}}{${MP}}$, not the length of $NQ$` },
+        { f: fr(MN * MP, NP), reason: `results from setting up the proportion upside down as $\\frac{NQ}{MN} = \\frac{MP}{NP}$, which gives $\\frac{${MN} \\cdot ${MP}}{${NP}}$` },
+        { f: fr(MP, 2), reason: `is half of the hypotenuse $MP = ${MP}$, which is the length of the median from $N$ to $\\overline{MP}$, not the altitude` }
+      ];
+      const pick = shuffle(pool).slice(0, 3);
+      const all = [NQ, ...pick.map(p => p.f)];
+      let distinct = true;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (same(all[i], all[j])) distinct = false;
+      if (distinct) { wrong = pick; break; }
     }
-    const optionsData = Array.from(optionSet).map(text => ({
-      text,
-      isCorrect: text === NQ.toFixed(1)
-    }));
+    if (wrong.length !== 3) {
+      MN = 9; NP = 12; MP = 15; NQ = fr(36, 5);
+      wrong = [
+        { f: fr(27, 5), reason: `is the length of $MQ$, the part of the hypotenuse next to $M$, since $MQ = \\frac{MN^2}{MP} = \\frac{81}{15}$, not the length of $NQ$` },
+        { f: fr(45, 4), reason: `results from setting up the proportion upside down as $\\frac{NQ}{MN} = \\frac{MP}{NP}$, which gives $\\frac{9 \\cdot 15}{12}$` },
+        { f: fr(15, 2), reason: `is half of the hypotenuse $MP = 15$, which is the length of the median from $N$ to $\\overline{MP}$, not the altitude` }
+      ];
+    }
 
-    // STEP 4: Shuffle and assign letters.
+    const optionsData = [
+      { text: `$${tex(NQ)}$`, isCorrect: true, reason: '' },
+      ...wrong.map(w => ({ text: `$${tex(w.f)}$`, isCorrect: false, reason: `$${tex(w.f)}$ ${w.reason}` }))
+    ];
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // STEP 5: Figure. Data coords: N origin, P on +x, M on +y, Q = foot of altitude.
-    const nX = 0, nY = 0;
-    const pX = NP, pY = 0;
-    const mX = 0, mY = MN;
-    // Foot of perpendicular from N(0,0) to line MP:  Q = (MN*NP)*(MN, NP)/(MN^2+NP^2).
-    const denom = MN * MN + NP * NP;
-    const qX = Math.round(((MN * NP) * MN / denom) * 1000) / 1000;
-    const qY = Math.round(((MN * NP) * NP / denom) * 1000) / 1000;
+    // Figure, in pixel space with one uniform scale: N bottom left, P bottom right, M top left.
+    const W = 400, H = 320, PAD = 44;
+    const sc = Math.min((W - 2 * PAD) / NP, (H - 2 * PAD) / MN);
+    const ox = (W - NP * sc) / 2, oy = (H - MN * sc) / 2;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const N = { x: ox, y: oy + MN * sc };
+    const P = { x: ox + NP * sc, y: oy + MN * sc };
+    const M = { x: ox, y: oy };
+    // Q = foot of the perpendicular from N to MP
+    const dx = P.x - M.x, dy = P.y - M.y, L2 = dx * dx + dy * dy;
+    const tq = ((N.x - M.x) * dx + (N.y - M.y) * dy) / L2;
+    const Q = { x: M.x + tq * dx, y: M.y + tq * dy };
+    const Lh = Math.sqrt(L2);
+    const ex = dx / Lh, ey = dy / Lh;                 // unit along MP
+    const nqL = Math.hypot(N.x - Q.x, N.y - Q.y) || 1;
+    const fx = (N.x - Q.x) / nqL, fy = (N.y - Q.y) / nqL; // unit from Q toward N
+    const s = 9;
+    const raQ = `<path d="M ${r1(Q.x + ex * s)} ${r1(Q.y + ey * s)} L ${r1(Q.x + ex * s + fx * s)} ${r1(Q.y + ey * s + fy * s)} L ${r1(Q.x + fx * s)} ${r1(Q.y + fy * s)}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+    const raN = `<path d="M ${r1(N.x + 11)} ${r1(N.y)} L ${r1(N.x + 11)} ${r1(N.y - 11)} L ${r1(N.x)} ${r1(N.y - 11)}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+    const seg = (A: { x: number; y: number }, B: { x: number; y: number }, color = 'currentColor') =>
+      `<line x1="${r1(A.x)}" y1="${r1(A.y)}" x2="${r1(B.x)}" y2="${r1(B.y)}" stroke="${color}" stroke-width="2"/>`;
+    const dot = (A: { x: number; y: number }, color = 'currentColor') => `<circle cx="${r1(A.x)}" cy="${r1(A.y)}" r="2.5" fill="${color}"/>`;
+    const txt = (x: number, y: number, t: string, italic = true, color = 'currentColor', size = 14) =>
+      `<text x="${r1(x)}" y="${r1(y)}" text-anchor="middle" font-size="${size}"${italic ? ' font-style="italic"' : ''} fill="${color}">${t}</text>`;
 
-    const round2 = (v: number) => Math.round(v * 100) / 100;
-    const W = 400, H = 340, PAD = 52;
-    const xmin = -1, xmax = NP + 1;
-    const ymin = -1, ymax = MN + 1;
-    const mx = (x: number) => round2(PAD + (x - xmin) / (xmax - xmin) * (W - 2 * PAD));
-    const my = (y: number) => round2(H - PAD - (y - ymin) / (ymax - ymin) * (H - 2 * PAD));
-
-    // Right-angle square at N (between the two legs, opening up-right).
-    const raN = `<path d="M ${mx(0.55)} ${my(0)} L ${mx(0.55)} ${my(0.55)} L ${mx(0)} ${my(0.55)}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
-
-    // Small right-angle tick at Q where the altitude meets MP.
-    const ux = (pX - mX), uy = (pY - mY); // direction along MP
-    const ulen = Math.sqrt(ux * ux + uy * uy) || 1;
-    const ex = ux / ulen, ey = uy / ulen;          // unit along hypotenuse
-    const vx = (nX - qX), vy = (nY - qY);           // from Q toward N
-    const vlen = Math.sqrt(vx * vx + vy * vy) || 1;
-    const fx = vx / vlen, fy = vy / vlen;           // unit from Q toward N
-    const t = 0.42;
-    const raQ = `<path d="M ${mx(qX + ex * t)} ${my(qY + ey * t)} L ${mx(qX + ex * t + fx * t)} ${my(qY + ey * t + fy * t)} L ${mx(qX + fx * t)} ${my(qY + fy * t)}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
-
-    const figureCode = `<div style="width:100%;max-width:420px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // Triangle sides
-      `<line x1="${mx(nX)}" y1="${my(nY)}" x2="${mx(pX)}" y2="${my(pY)}" stroke="currentColor" stroke-width="2"/>` +
-      `<line x1="${mx(nX)}" y1="${my(nY)}" x2="${mx(mX)}" y2="${my(mY)}" stroke="currentColor" stroke-width="2"/>` +
-      `<line x1="${mx(mX)}" y1="${my(mY)}" x2="${mx(pX)}" y2="${my(pY)}" stroke="currentColor" stroke-width="2"/>` +
-      // Altitude N->Q
-      `<line x1="${mx(nX)}" y1="${my(nY)}" x2="${mx(qX)}" y2="${my(qY)}" stroke="#3b82f6" stroke-width="2"/>` +
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      seg(N, P) + seg(N, M) + seg(M, P) + seg(N, Q, '#3b82f6') +
       raN + raQ +
-      // Vertices
-      `<circle cx="${mx(nX)}" cy="${my(nY)}" r="2.5" fill="currentColor"/>` +
-      `<circle cx="${mx(pX)}" cy="${my(pY)}" r="2.5" fill="currentColor"/>` +
-      `<circle cx="${mx(mX)}" cy="${my(mY)}" r="2.5" fill="currentColor"/>` +
-      `<circle cx="${mx(qX)}" cy="${my(qY)}" r="2.5" fill="#3b82f6"/>` +
-      // Vertex labels (placed clear of the triangle)
-      `<text x="${mx(nX) - 12}" y="${my(nY) + 16}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">N</text>` +
-      `<text x="${mx(pX) + 12}" y="${my(pY) + 16}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">P</text>` +
-      `<text x="${mx(mX) - 14}" y="${my(mY) - 4}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">M</text>` +
-      `<text x="${mx(qX) + 16}" y="${my(qY) - 8}" text-anchor="middle" font-size="14" font-style="italic" fill="#3b82f6">Q</text>` +
-      // Side-length labels
-      `<text x="${mx(mX) - 20}" y="${my(mY / 2) + 4}" text-anchor="middle" font-size="13" fill="currentColor">${MN}</text>` +
-      `<text x="${mx(pX / 2)}" y="${my(0) + 20}" text-anchor="middle" font-size="13" fill="currentColor">${NP}</text>` +
+      dot(N) + dot(P) + dot(M) + dot(Q, '#3b82f6') +
+      txt(N.x - 12, N.y + 16, 'N') +
+      txt(P.x + 12, P.y + 16, 'P') +
+      txt(M.x - 14, M.y - 4, 'M') +
+      txt(Q.x - fx * 16, Q.y - fy * 16 + 5, 'Q', true, '#3b82f6') +
+      txt(M.x - 20, (M.y + N.y) / 2 + 4, `${MN}`, false, 'currentColor', 13) +
+      txt((N.x + P.x) / 2, N.y + 20, `${NP}`, false, 'currentColor', 13) +
       `</svg></div>`;
 
     return {
-      questionText: `In right triangle $MNP$ above, the right angle is at $N$, $MN = ${MN}$, and $NP = ${NP}$. Segment $NQ$ is drawn from $N$ perpendicular to the hypotenuse $MP$, meeting it at point $Q$. What is the length of $NQ$?`,
+      questionText: `In right triangle $MNP$ shown, the right angle is at $N$, $MN = ${MN}$, and $NP = ${NP}$. Segment $NQ$ is drawn from $N$ perpendicular to the hypotenuse $\\overline{MP}$, meeting it at point $Q$. What is the length of $\\overline{NQ}$?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. In right $\\triangle MNP$, the hypotenuse is $MP = \\sqrt{${MN}^2 + ${NP}^2} = ${MP}$. The altitude $NQ$ to the hypotenuse creates $\\triangle NQP$ similar to $\\triangle MNP$, so $\\frac{NQ}{MN} = \\frac{NP}{MP}$. Solving $\\frac{NQ}{${MN}} = \\frac{${NP}}{${MP}}$ gives $NQ = \\frac{${MN} \\times ${NP}}{${MP}} = ${NQ.toFixed(1)}$.`
+      explanation:
+        `Choice ${correctOption.letter} is correct. By the Pythagorean theorem, the hypotenuse is $MP = \\sqrt{${MN}^2 + ${NP}^2} = \\sqrt{${MN * MN + NP * NP}} = ${MP}$. ` +
+        `Triangles $NQP$ and $MNP$ each have a right angle (at $Q$ and at $N$) and share angle $P$, so they are similar, with $NQ$ corresponding to $MN$ and $NP$ corresponding to $MP$. ` +
+        `So $\\frac{NQ}{MN} = \\frac{NP}{MP}$, which gives $\\frac{NQ}{${MN}} = \\frac{${NP}}{${MP}}$ and $NQ = \\frac{${MN} \\cdot ${NP}}{${MP}} = \\frac{${MN * NP}}{${MP}}${NQ.d === MP ? '' : ` = ${tex(NQ)}`}$. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
     };
   }
 };
