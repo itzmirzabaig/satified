@@ -1,19 +1,22 @@
-import { getRandomElement } from '../../utils/math';
+import { getRandomElement, getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1320
  * Skill: Circles (Arc Length Fraction)
  * Difficulty: Hard
- * 
+ *
  * Description: Calculate what fraction of the circumference an arc represents.
- * Fixes:
- * - Corrected LaTeX escape sequences (changed `\\\\` to `\\`).
- * - Improved math mode delimiters.
- * - Fill-in answer is now a plain `a/b` fraction (was LaTeX `\frac{}{}`, which
- *   students cannot type); explanation keeps a separate LaTeX display form.
- * - Radius written as `$r = 1$` so no bare `$<digit>` trips the currency
- *   heuristic (there is no currency in this item).
+ * Fixes (earlier):
+ * - Corrected LaTeX escape sequences; typed answer is a plain a/b fraction.
+ *
+ * Fixes (review of site question 844):
+ * - Before: the explanation used <br/>, <b> headings, a numbered list and display
+ *   math, ended with a "Simplify the fraction 3/8: 3/8" step that did nothing,
+ *   and showed the answer only inside math. The arc length was not reduced
+ *   (2pi/4, 3pi/3 could appear) and the radius was always 1.
+ * - Now: random radius, arc length always shown in lowest terms, and a plain
+ *   step by step explanation that starts "The correct answer is a/b."
  */
 export const generator_1320 = {
   metadata: {
@@ -22,72 +25,43 @@ export const generator_1320 = {
     skill: "Circles",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // ----------------------------------------------------------------------
-    // 1. GENERATE VALUES
-    // ----------------------------------------------------------------------
-    // Arc length = (num/den) * pi
-    const num = getRandomElement([1, 2, 3, 4, 5]);
-    const den = getRandomElement([3, 4, 5, 6]); 
-    
-    // ----------------------------------------------------------------------
-    // 2. CALCULATE FRACTION
-    // ----------------------------------------------------------------------
-    // Radius = 1
-    // Circumference = 2 * pi * r = 2 * pi
-    
-    // Fraction = ArcLength / Circumference
-    // Fraction = (num * pi / den) / (2 * pi)
-    // Fraction = num / (2 * den)
-    
-    const fracNum = num;
-    const fracDen = 2 * den;
-    
-    // Simplify fraction
-    const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
-    const common = gcd(fracNum, fracDen);
-    
-    const finalNum = fracNum / common;
-    const finalDen = fracDen / common;
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
-    // Typed answer: plain number or a/b fraction (students type this, so no LaTeX).
-    const answer = finalDen === 1 ? `${finalNum}` : `${finalNum}/${finalDen}`;
-    // Display form for the explanation only.
-    const answerLatex = finalDen === 1 ? `${finalNum}` : `\\frac{${finalNum}}{${finalDen}}`;
+    // Fraction of the circumference, a/b in lowest terms, 0 < a/b < 1.
+    let a = 1, b = 2;
+    do {
+      b = getRandomElement([3, 4, 5, 6, 8, 9, 10, 12]);
+      a = getRandomInt(1, b - 1);
+    } while (gcd(a, b) !== 1);
 
-    // Format Arc Length for Question
-    const arcLengthLatex = `\\frac{${num}\\pi}{${den}}`;
+    const r = getRandomInt(1, 9);
+    const C = 2 * r;                       // circumference is C*pi
 
-    // ----------------------------------------------------------------------
-    // 3. RETURN DATA
-    // ----------------------------------------------------------------------
+    // Arc length = (a/b) * C * pi, in lowest terms n*pi/d.
+    const g = gcd(a * C, b);
+    const n = (a * C) / g;
+    const d = b / g;
+    const piTerm = (coef: number) => (coef === 1 ? '\\pi' : `${coef}\\pi`);
+    const arcLatex = d === 1 ? piTerm(n) : `\\frac{${piTerm(n)}}{${d}}`;
+    const circLatex = piTerm(C);
+
+    // n / (d*C) reduces to a/b.
+    const rawDen = d * C;
+    const answer = `${a}/${b}`;
+    const answerLatex = `\\frac{${a}}{${b}}`;
+    const reduceStep = (n === a && rawDen === b) ? '' : ` = ${answerLatex}`;
+    const ratioSteps = d === 1
+      ? `\\frac{${arcLatex}}{${circLatex}} = \\frac{${n}}{${C}}${reduceStep}`
+      : `\\frac{${arcLatex}}{${circLatex}} = \\frac{${piTerm(n)}}{${d} \\cdot ${circLatex}} = \\frac{${n}}{${rawDen}}${reduceStep}`;
+
     return {
-      questionText: `Points $A$ and $B$ lie on a circle with radius $r = 1$, and arc $AB$ has length $${arcLengthLatex}$. What fraction of the circumference of the circle is the length of arc $AB$? (Enter your answer as a fraction or decimal.)`,
+      questionText: `Points $A$ and $B$ lie on a circle with radius $${r}$, and arc $AB$ has length $${arcLatex}$. What fraction of the circumference of the circle is the length of arc $AB$?`,
       figureCode: null,
-      options: [], // Fill-in-the-blank
+      options: [],
       correctAnswer: answer,
-      explanation: `
-        The correct answer is $${answerLatex}$.
-        <br/><br/>
-        1. <b>Calculate the circumference:</b>
-        The formula for the circumference of a circle is $C = 2\\pi r$.
-        Given the radius $r = 1$:
-        $$ C = 2\\pi(1) = 2\\pi $$
-        <br/>
-        2. <b>Set up the fraction:</b>
-        We need to find the ratio of the arc length to the circumference.
-        $$ \\text{Fraction} = \\frac{\\text{Arc Length}}{\\text{Circumference}} $$
-        $$ \\text{Fraction} = \\frac{${arcLengthLatex}}{2\\pi} $$
-        <br/>
-        3. <b>Simplify the expression:</b>
-        $$ \\frac{${num}\\pi}{${den}} \\div 2\\pi = \\frac{${num}\\pi}{${den} \\times 2\\pi} $$
-        Cancel $\\pi$ from numerator and denominator:
-        $$ \\frac{${num}}{${den} \\times 2} = \\frac{${num}}{${2 * den}} $$
-        <br/>
-        Simplify the fraction $\\frac{${fracNum}}{${fracDen}}$:
-        $$ ${answerLatex} $$
-      `
+      explanation: `The correct answer is ${answer}. The circumference of a circle with radius $r$ is $2\\pi r$, so this circle has circumference $2\\pi(${r}) = ${circLatex}$. The fraction of the circumference that arc $AB$ makes up is the length of the arc divided by the circumference, and the factor $\\pi$ in the numerator and the denominator cancels: $${ratioSteps}$. So the length of arc $AB$ is $${answerLatex}$ of the circumference.`
     };
   }
 };
