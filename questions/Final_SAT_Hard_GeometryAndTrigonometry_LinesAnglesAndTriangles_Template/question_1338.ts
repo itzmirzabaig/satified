@@ -45,18 +45,10 @@ export const generator_1338 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: wVal.toString(),
-      explanation: `Let the measure of the acute angle be $A = ${a}x - ${b}$.
-Since the four acute angles are congruent and the four obtuse angles are congruent, and an acute angle and an obtuse angle form a linear pair (sum to $180^{\\circ}$), the measure of an obtuse angle $O$ is:
-$O = 180 - (${a}x - ${b}) = -${a}x + ${180 + b}$
-
-The problem asks for the sum of one acute angle and three obtuse angles:
-Sum $= A + 3O$
-Sum $= (${a}x - ${b}) + 3(-${a}x + ${180 + b})$
-Sum $= ${a}x - ${b} - ${3 * a}x + ${3 * (180 + b)}$
-Sum $= -${2 * a}x + ${2 * b + 540}$
-
-We are given that the sum is $(${coeffX}x + w)^{\\circ}$. By comparing the constant terms:
-$w = ${2 * b + 540}$`
+      // Before: the explanation was split over many lines with "Sum =" rows (line
+      // breaks in the text), said "We are given", and did not start with the answer.
+      // Now it is plain sentences that start with the answer.
+      explanation: `The correct answer is ${wVal}. When a line intersects two parallel lines, the four acute angles are congruent, the four obtuse angles are congruent, and each acute angle is supplementary to each obtuse angle. Since one acute angle measures $(${a}x - ${b})^{\\circ}$, each obtuse angle measures $180 - (${a}x - ${b}) = (-${a}x + ${180 + b})^{\\circ}$. So the sum of the measures of one acute angle and three obtuse angles is $(${a}x - ${b}) + 3(-${a}x + ${180 + b}) = ${a}x - ${b} - ${3 * a}x + ${3 * (180 + b)} = ${coeffX}x + ${wVal}$. This sum is given as $(${coeffX}x + w)^{\\circ}$, so comparing the constant terms gives $w = ${wVal}$.`
     };
   }
 };
