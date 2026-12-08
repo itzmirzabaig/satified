@@ -81,9 +81,16 @@ export const generator_1341 = {
 
     // Angle-label anchors on each marked wedge's bisector (CCW midpoint).
     const rho = Math.sin(rad(smallAngle)) / Math.sin(rad(exteriorAngle / 2 - smallAngle));
-    const rExt = Math.min(0.58, 0.7 * rho);
-    const extLbl: Pt = { x: rExt * Math.cos(rad(exteriorAngle / 2)), y: rExt * Math.sin(rad(exteriorAngle / 2)) };
-    const smallLbl: Pt = { x: P.x + 0.66 * Math.cos(rad(smallAngle / 2)), y: P.y + 0.66 * Math.sin(rad(smallAngle / 2)) };
+    // Before: the value labels sat far from their arcs (the small angle's value was
+    // two thirds of the way from P to O, so it read as the angle at O, and the
+    // exterior value sat up against line r). Now each value sits just outside
+    // its own arc.
+    // The exterior value leans toward line t (direction smallAngle + 12, inside the
+    // wedge), where line r is far away even when the triangle is short.
+    void rho;
+    const extDir = smallAngle + 12;
+    const extLbl: Pt = { x: 0.42 * Math.cos(rad(extDir)), y: 0.42 * Math.sin(rad(extDir)) };
+    const smallLbl: Pt = { x: P.x + 0.52 * Math.cos(rad(smallAngle / 2)), y: P.y + 0.52 * Math.sin(rad(smallAngle / 2)) };
     const qBis = deg(Q, S2) + ccwSpan(deg(Q, S2), deg(Q, P)) / 2;   // ← was the raw average (branch-cut bug)
     const xLbl: Pt = { x: Q.x + 0.62 * Math.cos(rad(qBis)), y: Q.y + 0.62 * Math.sin(rad(qBis)) };
 
@@ -135,7 +142,8 @@ export const generator_1341 = {
       figureCode: figureCode,
       options: [],
       correctAnswer: x.toString(),
-      explanation: `The $${exteriorAngle}^\\circ$ angle and the interior angle of the triangle at that vertex are supplementary, so that interior angle measures $180 - ${exteriorAngle} = ${interiorAngle}^\\circ$. The angle marked $x^\\circ$ is an exterior angle of the triangle, so by the exterior angle theorem it equals the sum of the two nonadjacent interior angles: $x = ${smallAngle} + ${interiorAngle} = ${x}$.`
+      // Before: the explanation did not start with the answer.
+      explanation: `The correct answer is ${x}. Lines $r$, $s$, and $t$ form a triangle. The $${exteriorAngle}^\\circ$ angle, between lines $s$ and $t$, and the interior angle of the triangle at that vertex form a linear pair, so that interior angle measures $180 - ${exteriorAngle} = ${interiorAngle}^\\circ$. The $${smallAngle}^\\circ$ angle, between lines $r$ and $t$, is also an interior angle of the triangle. The angle marked $x^\\circ$, between lines $r$ and $s$, is an exterior angle of the triangle, so it equals the sum of the two interior angles that are not next to it: $x = ${smallAngle} + ${interiorAngle} = ${x}$.`
     };
   }
 };
