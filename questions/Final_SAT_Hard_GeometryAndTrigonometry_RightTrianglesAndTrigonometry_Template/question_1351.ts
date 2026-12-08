@@ -40,11 +40,13 @@ export const generator_1351 = {
     const coeffThreeTri = (sSquared * 3) / 4; // all 3 triangles (whole trapezoid)
     const coeffForgotHalf = sSquared;       // used triangle area = s^2√3/2, then ×2
 
+    // Each wrong choice now carries a reason that names its value and slip
+    // (the old explanation lumped them into one sentence with no choice letters).
     const optionsData = [
-      { text: `${coeffCorrect}\\sqrt{3}`, isCorrect: true },
-      { text: `${coeffOneTri}\\sqrt{3}`, isCorrect: false },
-      { text: `${coeffThreeTri}\\sqrt{3}`, isCorrect: false },
-      { text: `${coeffForgotHalf}\\sqrt{3}`, isCorrect: false }
+      { text: `${coeffCorrect}\\sqrt{3}`, isCorrect: true, reason: '' },
+      { text: `${coeffOneTri}\\sqrt{3}`, isCorrect: false, reason: `$${coeffOneTri}\\sqrt{3}$ is the area of only one shaded triangle, $\\frac{${sSquared}\\sqrt{3}}{4}$, not both` },
+      { text: `${coeffThreeTri}\\sqrt{3}`, isCorrect: false, reason: `$${coeffThreeTri}\\sqrt{3}$ is the area of all three triangles, the whole logo, which includes the unshaded middle triangle` },
+      { text: `${coeffForgotHalf}\\sqrt{3}`, isCorrect: false, reason: `$${coeffForgotHalf}\\sqrt{3}$ comes from using $\\frac{s^2\\sqrt{3}}{2}$ for the area of one triangle, which forgets the factor $\\frac{1}{2}$ in $\\frac{1}{2} \\cdot \\text{base} \\cdot \\text{height}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -81,17 +83,13 @@ export const generator_1351 = {
     `;
 
     return {
-      questionText: `A graphic designer is creating a logo, shown in the figure above. The logo is in the shape of a trapezoid and consists of three congruent equilateral triangles, with the two outer triangles shaded. If the perimeter of the logo is ${perimeter} centimeters, what is the combined area of the shaded regions, in square centimeters?`,
+      // Was "shown in the figure above"; explanation used markdown bold, a numbered
+      // list and hyphenated "side-lengths". Now plain sentences with per choice reasons.
+      questionText: `A graphic designer is creating a logo, shown in the figure. The logo is in the shape of a trapezoid and consists of three congruent equilateral triangles, with the two outer triangles shaded. If the perimeter of the logo is ${perimeter} centimeters, what is the combined area of the shaded regions, in square centimeters?`,
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct.
-
-1. **Find the side length.** Tracing the border of the trapezoid gives a bottom base of two side-lengths, a top base of one side-length, and two slanted legs of one side-length each, for a perimeter of $s + s + s + s + s = 5s$. Setting this equal to the given perimeter, $s = \\frac{${perimeter}}{5} = ${side}$ centimeters.
-
-2. **Find the shaded area.** The shaded region is the two outer equilateral triangles, and each equilateral triangle of side $s$ has area $\\frac{s^2\\sqrt{3}}{4}$. So the shaded area is $\\frac{2 \\cdot ${side}^2\\sqrt{3}}{4} = \\frac{${sSquared}\\sqrt{3}}{2} = ${coeffCorrect}\\sqrt{3}$ square centimeters.
-
-Counting only one triangle gives $\\frac{${side}^2\\sqrt{3}}{4} = ${coeffOneTri}\\sqrt{3}$; counting all three gives $\\frac{3 \\cdot ${side}^2\\sqrt{3}}{4} = ${coeffThreeTri}\\sqrt{3}$; and using $\\frac{s^2\\sqrt{3}}{2}$ for a single triangle's area gives $\\frac{2 \\cdot ${side}^2\\sqrt{3}}{2} = ${coeffForgotHalf}\\sqrt{3}$.`
+      explanation: `Choice ${correctOption.letter} is correct. Let $s$ be the side length of each triangle. The border of the logo is a bottom base made of two sides, a top base of one side, and two slanted legs of one side each, so the perimeter is $5s$. Then $5s = ${perimeter}$, so $s = ${side}$ centimeters. An equilateral triangle with side $s$ has area $\\frac{s^2\\sqrt{3}}{4}$, so each triangle has area $\\frac{${sSquared}\\sqrt{3}}{4} = ${coeffOneTri}\\sqrt{3}$ square centimeters. The two shaded triangles together have area $2 \\cdot ${coeffOneTri}\\sqrt{3} = ${coeffCorrect}\\sqrt{3}$ square centimeters. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
