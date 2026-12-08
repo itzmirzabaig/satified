@@ -56,32 +56,17 @@ export const generator_1335 = {
     const baseAngle = (180 - angleRTU) / 2;      // integer
     const x = 180 - baseAngle;                    // exterior angle at U = 90 + angleRTU/2
 
-    // STEP 3: Distractors — common wrong picks, all guaranteed distinct from x.
-    const candidateDistractors = [
-      baseAngle,          // forgetting the exterior step
-      angleRTU,           // copying the vertex angle
-      180 - angleRTU,     // supplement of the vertex angle
-      baseAngle + 90,     // (equals x) — filtered out below
-      x - baseAngle,      // = angleRTU/2 style slip
-    ];
-    const distractors: number[] = [];
-    for (const d of candidateDistractors) {
-      if (d !== x && d > 0 && d < 180 && !distractors.includes(d)) distractors.push(d);
-      if (distractors.length === 3) break;
-    }
-    // Safety net: pad with nearby values if the pool came up short.
-    let pad = 1;
-    while (distractors.length < 3) {
-      const d = x + pad;
-      if (d !== x && d > 0 && d < 180 && !distractors.includes(d)) distractors.push(d);
-      pad = pad > 0 ? -pad : -pad + 1;
-    }
-
+    // STEP 3: Distractors, each a real slip with its own reason.
+    // Before: wrong choices had no reasons in the explanation, and a padding loop
+    // could add x plus or minus 1 (never needed, but not a real slip). For
+    // angleRTU in 100..148: baseAngle is 16..40, 180 - angleRTU is 32..80 (always
+    // 2 * baseAngle, never equal to it), angleRTU is 100..148 and x is 140..164
+    // (x = angleRTU only if angleRTU = 180), so all four values are always distinct.
     const optionsData = [
-      { text: distractors[0].toString(), isCorrect: false },
-      { text: distractors[1].toString(), isCorrect: false },
-      { text: x.toString(), isCorrect: true },
-      { text: distractors[2].toString(), isCorrect: false }
+      { text: baseAngle.toString(), isCorrect: false, reason: `${baseAngle} is the measure of angle $TUR$, the interior base angle at $U$, not the exterior angle $x$` },
+      { text: angleRTU.toString(), isCorrect: false, reason: `${angleRTU} is the measure of the vertex angle $RTU$, not the exterior angle at $U$` },
+      { text: x.toString(), isCorrect: true, reason: '' },
+      { text: (180 - angleRTU).toString(), isCorrect: false, reason: `${180 - angleRTU} is the sum of the two base angles, $180 - ${angleRTU}$, not the exterior angle $x$, which equals the sum of the two remote interior angles, $${angleRTU} + ${baseAngle}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -164,11 +149,12 @@ export const generator_1335 = {
       `</svg></div>`;
 
     return {
-      questionText: `In the figure above, $RT = TU$ and points $R$, $U$, and $V$ lie on a line. What is the value of $x$?`,
+      // Before: stem said "In the figure above"; now "In the figure".
+      questionText: `In the figure, $RT = TU$ and points $R$, $U$, and $V$ lie on a line. What is the value of $x$?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Triangle $RTU$ is isosceles with $RT = TU$, so its base angles are equal: $\\angle TRU = \\angle TUR = \\frac{180 - ${angleRTU}}{2} = ${baseAngle}^\\circ$. Since $R$, $U$, and $V$ are collinear, angle $x$ is the exterior angle at $U$ and is supplementary to $\\angle TUR$: $x = 180 - ${baseAngle} = ${x}$.`
+      explanation: `Choice ${correctLetter} is correct. Since $RT = TU$, triangle $RTU$ is isosceles, so the angles opposite these sides, $\\angle TRU$ and $\\angle TUR$, are equal. The angles of a triangle add to $180^\\circ$ and the figure shows $\\angle RTU = ${angleRTU}^\\circ$, so each base angle measures $\\frac{180 - ${angleRTU}}{2} = \\frac{${180 - angleRTU}}{2} = ${baseAngle}^\\circ$. Since $R$, $U$, and $V$ lie on a line, angle $x$ and $\\angle TUR$ are supplementary, so $x = 180 - ${baseAngle} = ${x}$. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
