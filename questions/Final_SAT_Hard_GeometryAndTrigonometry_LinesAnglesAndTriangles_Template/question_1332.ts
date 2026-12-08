@@ -32,72 +32,86 @@ export const generator_1332 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Vertex angle QPR (even -> half-angle answer is an exact integer).
-    const angleQPR = getRandomInt(25, 35) * 2; // 50..70, even
-    const angleMPR = 180 - angleQPR;
-
-    // STEP 2: angle QMR is a base angle of isosceles triangle MPR (MP = PR).
-    //   base angle = (180 - angleMPR) / 2 = angleQPR / 2.
+    // Review fix: before, the figure used different x and y scales (a 56 degree angle was
+    // drawn near 48 degrees), drew all four segments from P the same length, and never
+    // drew segments MR and NQ, so the triangles in the question did not appear. The stem
+    // said "figure above" and had an old gridding note, the explanation did not start with
+    // the answer, and the asked angle was always QMR. Now the figure is drawn to one scale
+    // with both triangles, NP = QP and MP = PR shown with their own lengths, and the asked
+    // base angle varies (all four base angles equal half of angle QPR).
+    const angleQPR = getRandomInt(25, 35) * 2; // 50..70, even, so the answer is a whole number
     const answer = angleQPR / 2;
 
-    // STEP 3: Figure. Lines N-P-R (through origin, horizontal) and M-P-Q cross at P.
-    //   Place R at 0deg, Q at angleQPR, so the drawn angle QPR equals angleQPR.
-    const round2 = (v: number) => Math.round(v * 100) / 100;
-    const W = 400, H = 320, PAD = 46;
-    const L = 4; // half-length of each line in data units
-    const span = L + 1.4;
-    const xmin = -span, xmax = span, ymin = -span, ymax = span;
-    const mx = (x: number) => round2(PAD + (x - xmin) / (xmax - xmin) * (W - 2 * PAD));
-    const my = (y: number) => round2(H - PAD - (y - ymin) / (ymax - ymin) * (H - 2 * PAD));
+    const asks = [
+      { name: 'QMR', same: 'PMR', other: 'PRM', tri: 'MPR', eq: 'MP = PR', apex: 'MPR', line: '$M$, $P$, and $Q$', onLine: '$Q$ lies on ray $MP$' },
+      { name: 'MRN', same: 'MRP', other: 'PMR', tri: 'MPR', eq: 'MP = PR', apex: 'MPR', line: '$M$, $P$, and $Q$', onLine: '$N$ lies on ray $RP$' },
+      { name: 'QNR', same: 'QNP', other: 'NQP', tri: 'NPQ', eq: 'NP = QP', apex: 'NPQ', line: '$N$, $P$, and $R$', onLine: '$R$ lies on ray $NP$' },
+      { name: 'NQM', same: 'NQP', other: 'QNP', tri: 'NPQ', eq: 'NP = QP', apex: 'NPQ', line: '$N$, $P$, and $R$', onLine: '$M$ lies on ray $QP$' }
+    ];
+    const ask = asks[getRandomInt(0, asks.length - 1)];
 
+    // ---- Figure (one uniform scale). P at the origin, y up.
     const rad = (deg: number) => (deg * Math.PI) / 180;
     const th = rad(angleQPR);
-    // Endpoints (P at origin).
-    const Rx = L, Ry = 0;                 // R: right
-    const Nx = -L, Ny = 0;                // N: left
-    const Qx = L * Math.cos(th), Qy = L * Math.sin(th);   // Q: upper-right
-    const Mx = -L * Math.cos(th), My = -L * Math.sin(th); // M: lower-left
+    const a = 3;                                   // NP = QP
+    const b = [2, 4.2, 4.6][getRandomInt(0, 2)];   // MP = PR, a different length
+    const pts: Record<string, [number, number]> = {
+      P: [0, 0],
+      R: [b, 0],
+      N: [-a, 0],
+      Q: [a * Math.cos(th), a * Math.sin(th)],
+      M: [-b * Math.cos(th), -b * Math.sin(th)]
+    };
+    const xs = Object.values(pts).map(p => p[0]), ys = Object.values(pts).map(p => p[1]);
+    const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+    const W = 420, H = 300, PAD = 36;
+    const sc = Math.min((W - 2 * PAD) / (xmax - xmin), (H - 2 * PAD) / (ymax - ymin));
+    const ox = (W - (xmax - xmin) * sc) / 2, oy = (H - (ymax - ymin) * sc) / 2;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const mx = (x: number) => r1(ox + (x - xmin) * sc);
+    const my = (y: number) => r1(H - oy - (y - ymin) * sc);
+    const seg = (p: string, q: string) =>
+      `<line x1="${mx(pts[p][0])}" y1="${my(pts[p][1])}" x2="${mx(pts[q][0])}" y2="${my(pts[q][1])}" stroke="currentColor" stroke-width="2"/>`;
+    const dot = (p: string) => `<circle cx="${mx(pts[p][0])}" cy="${my(pts[p][1])}" r="2.6" fill="currentColor"/>`;
+    // vertex label pushed 15px outward from P along the vertex's ray
+    const vlbl = (p: string) => {
+      const [x, y] = pts[p];
+      const L = Math.hypot(x, y) || 1;
+      return `<text x="${r1(mx(x) + (x / L) * 15)}" y="${r1(my(y) - (y / L) * 15 + 5)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">${p}</text>`;
+    };
+    // arc for angle QPR (from ray PR at 0 to ray PQ at th), radius in pixels
+    const arPx = 26;
+    let d = '';
+    for (let i = 0; i <= 16; i++) {
+      const t = (th * i) / 16;
+      d += `${i === 0 ? 'M' : 'L'}${r1(mx(0) + arPx * Math.cos(t))} ${r1(my(0) - arPx * Math.sin(t))} `;
+    }
+    const arc = `<path d="${d}" fill="none" stroke="#3b82f6" stroke-width="1.6"/>`;
+    const lx = mx(0) + (arPx + 18) * Math.cos(th / 2), ly = my(0) - (arPx + 18) * Math.sin(th / 2) + 4;
+    // P label in the open gap between rays PR and PM (bisector of that angle)
+    const pDir = -(Math.PI - th) / 2;
+    const pLabel = `<text x="${r1(mx(0) + 17 * Math.cos(pDir))}" y="${r1(my(0) - 17 * Math.sin(pDir) + 5)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">P</text>`;
 
-    // Arc for angle QPR at P, from ray PR (0deg) to ray PQ (angleQPR).
-    const ar = 1.5; // arc radius in data units
-    const a0x = ar * Math.cos(0), a0y = ar * Math.sin(0);
-    const a1x = ar * Math.cos(th), a1y = ar * Math.sin(th);
-    const largeArc = angleQPR > 180 ? 1 : 0;
-    // SVG y is inverted, so sweep from PR up to PQ is a clockwise (sweep-flag 0) arc in screen space.
-    const arc = `<path d="M ${mx(a0x)} ${my(a0y)} A ${round2((mx(ar) - mx(0)))} ${round2((my(0) - my(ar)))} 0 ${largeArc} 0 ${mx(a1x)} ${my(a1y)}" fill="none" stroke="#3b82f6" stroke-width="1.8"/>`;
-    // Angle label placed just outside the arc, at the bisector direction.
-    const lblR = 2.35;
-    const lblx = lblR * Math.cos(th / 2), lbly = lblR * Math.sin(th / 2);
-
-    const line = (x1: number, y1: number, x2: number, y2: number) =>
-      `<line x1="${mx(x1)}" y1="${my(y1)}" x2="${mx(x2)}" y2="${my(y2)}" stroke="currentColor" stroke-width="2.5"/>`;
-    const dot = (x: number, y: number) => `<circle cx="${mx(x)}" cy="${my(y)}" r="2.6" fill="currentColor"/>`;
-    const lbl = (x: number, y: number, t: string) =>
-      `<text x="${mx(x)}" y="${my(y)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">${t}</text>`;
-
-    const figureCode = `<div style="width:100%;max-width:420px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // The two full lines through P.
-      line(Nx, Ny, Rx, Ry) +
-      line(Mx, My, Qx, Qy) +
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      seg('N', 'R') + seg('M', 'Q') + seg('M', 'R') + seg('N', 'Q') +
       arc +
-      // Intersection point.
-      dot(0, 0) +
-      // Vertex labels (nudged outward from each endpoint).
-      lbl(Nx - 0.5, Ny + 0.5, 'N') +
-      lbl(Rx + 0.5, Ry + 0.4, 'R') +
-      lbl(Qx + 0.5, Qy + 0.5, 'Q') +
-      lbl(Mx - 0.5, My - 0.5, 'M') +
-      `<text x="${mx(0.35)}" y="${my(-0.55)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">P</text>` +
-      // Angle value label.
-      `<text x="${mx(lblx)}" y="${my(lbly)}" text-anchor="middle" font-size="13" fill="#3b82f6">${angleQPR}°</text>` +
+      dot('P') + dot('M') + dot('N') + dot('Q') + dot('R') +
+      vlbl('M') + vlbl('N') + vlbl('Q') + vlbl('R') + pLabel +
+      `<text x="${r1(lx)}" y="${r1(ly)}" text-anchor="middle" font-size="13" fill="#3b82f6">${angleQPR}°</text>` +
       `</svg></div>`;
 
+    const apexVal = 180 - angleQPR;
     return {
-      questionText: `In the figure above, $MQ$ and $NR$ intersect at point $P$, with $NP = QP$ and $MP = PR$. If the measure of $\\angle QPR$ is $${angleQPR}^\\circ$, what is the measure, in degrees, of $\\angle QMR$? (Disregard the degree symbol when gridding your answer.)`,
+      questionText: `In the figure shown, $\\overline{MQ}$ and $\\overline{NR}$ intersect at point $P$, $NP = QP$, and $MP = PR$. If the measure of $\\angle QPR$ is $${angleQPR}^\\circ$, what is the measure, in degrees, of $\\angle ${ask.name}$?`,
       figureCode: figureCode,
       options: [],
       correctAnswer: answer.toString(),
-      explanation: `Since $MQ$ is a straight line, $\\angle MPR$ and $\\angle QPR$ are supplementary, so $\\angle MPR = 180 - ${angleQPR} = ${angleMPR}^\\circ$. In triangle $MPR$, the given $MP = PR$ makes it isosceles, so its base angles $\\angle PMR$ and $\\angle PRM$ are equal. They sum to $180 - ${angleMPR} = ${angleQPR}$, so each base angle is $\\frac{${angleQPR}}{2} = ${answer}^\\circ$. Since $\\angle QMR$ is the same angle as $\\angle PMR$, $\\angle QMR = ${answer}^\\circ$.`
+      explanation:
+        `The correct answer is ${answer}. ` +
+        `Points ${ask.line} lie on a line, so $\\angle ${ask.apex}$ and $\\angle QPR$ are supplementary, and the measure of $\\angle ${ask.apex}$ is $180 - ${angleQPR} = ${apexVal}$ degrees. ` +
+        `In triangle $${ask.tri}$, $${ask.eq}$, so the triangle is isosceles and its base angles $\\angle ${ask.same}$ and $\\angle ${ask.other}$ are equal. ` +
+        `The base angles add up to $180 - ${apexVal} = ${angleQPR}$ degrees, so each one measures $\\frac{${angleQPR}}{2} = ${answer}$ degrees. ` +
+        `Since ${ask.onLine}, $\\angle ${ask.name}$ is the same angle as $\\angle ${ask.same}$, so its measure is ${answer} degrees.`
     };
   }
 };
