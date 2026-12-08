@@ -20,62 +20,65 @@ export const generator_1331 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate angle measures
+    // Review fix: before, the correct choice was always sides BC and EF, the wrong single
+    // side was always AB, the explanation used "Angle-Side-Angle" (hyphenated) and raw line
+    // breaks, and the angle A reason was muddled (angle A is already fixed by the givens).
+    // Now the corresponding side pair and the lone side vary, and every reason names its slip.
     const angleB = getRandomInt(20, 40);
     const angleC = getRandomInt(35, 50);
-    // angleA is derived for internal logic but not explicitly needed for the question setup
-    
-    // STEP 2: Create options with unique identifiers/reasoning
-    // We store them as objects first to track "isCorrect" and "reason"
+    const angleA = 180 - angleB - angleC;
+
+    // corresponding sides: [side of ABC, side of DEF, its two end angles in ABC, in DEF]
+    const pairs: [string, string, string, string, string, string][] = [
+      ['BC', 'EF', 'B', 'C', 'E', 'F'],
+      ['AB', 'DE', 'A', 'B', 'D', 'E'],
+      ['AC', 'DF', 'A', 'C', 'D', 'F']
+    ];
+    const order = shuffle([0, 1, 2]);
+    const [s1, s2, x1, x2, y1, y2] = pairs[order[0]];
+    const lone = pairs[order[1]][0];
+
     const optionsRaw = [
-      { 
-        id: 'angleA',
-        text: `The measure of angle $A$`, 
-        isCorrect: false,
-        reason: "knowing the measure of angle $A$ only confirms the third angles are equal (AAA), which guarantees similarity but not congruence"
-      },
-      { 
-        id: 'sideAB',
-        text: `The length of side $AB$`, 
-        isCorrect: false,
-        reason: "knowing the length of side $AB$ provides a side that is not included between the given angles, and without the corresponding side $DE$, we cannot use AAS or ASA"
-      },
-      { 
-        id: 'sidesBC_EF',
-        text: `The lengths of sides $BC$ and $EF$`, 
+      {
+        text: `The lengths of sides $${s1}$ and $${s2}$`,
         isCorrect: true,
-        reason: "provides the lengths of the included sides between the two pairs of congruent angles. If $BC = EF$, the triangles are congruent by the ASA Congruence Postulate"
+        reason: ''
       },
-      { 
-        id: 'none',
-        text: `No additional information is necessary`, 
+      {
+        text: `The length of side $${lone}$`,
         isCorrect: false,
-        reason: "two pairs of congruent angles alone are sufficient to prove similarity, but not congruence (size is unknown)"
+        reason: `the length of side $${lone}$ alone gives no length in triangle $DEF$ to compare it with, so the triangles could still be the same shape but different sizes`
+      },
+      {
+        text: `The measures of angles $A$ and $D$`,
+        isCorrect: false,
+        reason: `angles $A$ and $D$ must each measure $180 - ${angleB} - ${angleC} = ${angleA}$ degrees already, so this adds nothing new; three pairs of congruent angles show only that the triangles are similar, not that they are the same size`
+      },
+      {
+        text: `No additional information is necessary`,
+        isCorrect: false,
+        reason: `two pairs of congruent angles show only that the triangles are similar, and similar triangles can have different sizes`
       }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsRaw).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    
-    // Helper to find letter by ID for the explanation
-    const getLetter = (id: string) => shuffledOptions.find(o => o.id === id)?.letter || '?';
-    
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
     return {
       questionText: `In triangles $ABC$ and $DEF$, angles $B$ and $E$ each have measure $${angleB}^\\circ$ and angles $C$ and $F$ each have measure $${angleC}^\\circ$. Which additional piece of information is sufficient to determine whether triangle $ABC$ is congruent to triangle $DEF$?`,
       figureCode: null,
-      // FIX: Map strictly to strings for the frontend
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. It is given that $\\angle B \\cong \\angle E$ and $\\angle C \\cong \\angle F$. To prove congruence using the ASA (Angle-Side-Angle) Postulate, we need the length of the included side (the side between the two known angles) for both triangles. Thus, knowing the lengths of $BC$ and $EF$ is sufficient.
-
-Choice ${getLetter('angleA')} is incorrect because ${optionsRaw.find(o => o.id === 'angleA')!.reason}.
-Choice ${getLetter('sideAB')} is incorrect because ${optionsRaw.find(o => o.id === 'sideAB')!.reason}.
-Choice ${getLetter('none')} is incorrect because ${optionsRaw.find(o => o.id === 'none')!.reason}.`
+      explanation:
+        `Choice ${correctOption.letter} is correct. Since angles $B$ and $E$ are congruent and angles $C$ and $F$ are congruent, the third angles are congruent too: angles $A$ and $D$ each measure $180 - ${angleB} - ${angleC} = ${angleA}$ degrees. ` +
+        `So all three pairs of corresponding angles are congruent, which makes the triangles similar, but similar triangles can have different sizes. ` +
+        `Side $${s1}$ lies between angles $${x1}$ and $${x2}$, and the corresponding side $${s2}$ lies between the congruent angles $${y1}$ and $${y2}$. ` +
+        `If $${s1} = ${s2}$, the triangles are congruent by the angle side angle (ASA) congruence theorem, and if $${s1} \\ne ${s2}$, they are not congruent. So knowing these two lengths is sufficient. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
     };
   }
 };
