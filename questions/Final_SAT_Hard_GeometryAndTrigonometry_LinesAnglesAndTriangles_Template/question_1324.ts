@@ -15,8 +15,8 @@ import type { QuestionData } from '../../study/types';
  * REBUILT: original figure IIFE was corrupted (broken _svg_* fragments, unbalanced
  * parens at line 54) causing IMPORT_FAIL. Rebuilt generate() with answer-first
  * integer construction (no rounded-display / exact-compute mismatch, no float
- * artifacts) and a clean fixed-layout schematic SVG (two lines crossing at Q, six
- * labeled vertices, no numeric length labels so the figure never contradicts a draw).
+ * artifacts). The figure is now drawn to true proportions for each draw (see below),
+ * with no numeric length labels.
  */
 
 export const generator_1324 = {
@@ -67,45 +67,64 @@ export const generator_1324 = {
     }
 
     // XQ is extra given information (corresponds to QZ but is not needed to find YZ).
-    // Keep it a plausible integer larger than WX; never used in the calculation.
-    const XQ = getRandomInt(WX + 20, WX + 80);
+    // Before: XQ was drawn from [WX + 20, WX + 80], which often broke the triangle
+    // inequality (WQ = 45, WX = 90, XQ = 152 is not a triangle). Now XQ is drawn
+    // strictly between |WQ - WX| and WQ + WX, and the angle at Q is kept between
+    // 35 and 140 degrees so the figure is a real, readable triangle.
+    let XQ = 0, theta = 0;
+    for (let t = 0; t < 200; t++) {
+      XQ = getRandomInt(Math.abs(WQ - WX) + 5, WQ + WX - 5);
+      const c = (WQ * WQ + XQ * XQ - WX * WX) / (2 * WQ * XQ);
+      theta = Math.acos(Math.max(-1, Math.min(1, c)));
+      const deg = theta * 180 / Math.PI;
+      if (deg >= 35 && deg <= 140 && XQ !== WX && XQ !== WQ && XQ !== YQ && XQ !== YZ) break;
+    }
 
-    // ---- Figure: two straight lines crossing at Q, drawn to a fixed schematic
-    // layout (not to scale). No length numbers are drawn, so the picture is valid
-    // for every draw. Coordinates in a 0..10 x 0..8 space.
-    // Line WZ:  W(1,6.5) - Q(5,4) - Z(9,1.5)   (collinear through Q)
-    // Line XY:  X(1,1.5) - Q(5,4) - Y(9,6.5)   (collinear through Q)
-    const pts = {
-      W: [1, 6.5], X: [1, 1.5], Q: [5, 4], Z: [9, 1.5], Y: [9, 6.5]
-    } as const;
-    const xmin = -1, xmax = 11, ymin = -1, ymax = 9;
-    const W = 400, H = 320, P = 40;
-    const mx = (x: number) => P + (x - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - ymin) / (ymax - ymin) * (H - 2 * P);
-    const line = (a: readonly [number, number] | readonly number[], b: readonly number[]) =>
+    // ---- Figure: before, a fixed symmetric bow tie (both triangles congruent), which
+    // contradicted the given lengths. Now drawn to true proportions: Q at the origin,
+    // W and X on rays making angle theta at Q (law of cosines), Y on the ray opposite X
+    // with QY = YQ, and Z on the ray opposite W with QZ = XQ * YQ / WQ, so the angles
+    // at W and Y really are congruent.
+    const k = YQ / WQ;
+    const QZ = XQ * k;
+    const dir = (a: number) => [Math.cos(a), Math.sin(a)];
+    const dW = dir(Math.PI - theta / 2), dX = dir(Math.PI + theta / 2);
+    const pts: Record<string, number[]> = {
+      Q: [0, 0],
+      W: [dW[0] * WQ, dW[1] * WQ],
+      X: [dX[0] * XQ, dX[1] * XQ],
+      Y: [-dX[0] * YQ, -dX[1] * YQ],
+      Z: [-dW[0] * QZ, -dW[1] * QZ]
+    };
+    const all = Object.values(pts);
+    const xmin = Math.min(...all.map(p => p[0])), xmax = Math.max(...all.map(p => p[0]));
+    const ymin = Math.min(...all.map(p => p[1])), ymax = Math.max(...all.map(p => p[1]));
+    const W = 400, H = 300, P = 30;
+    const s = Math.min((W - 2 * P) / (xmax - xmin), (H - 2 * P) / (ymax - ymin));
+    const ox = (W - s * (xmax - xmin)) / 2, oy = (H - s * (ymax - ymin)) / 2;
+    const mx = (x: number) => +(ox + (x - xmin) * s).toFixed(1);
+    const my = (y: number) => +(H - oy - (y - ymin) * s).toFixed(1);
+    const line = (a: number[], b: number[]) =>
       `<line x1="${mx(a[0])}" y1="${my(a[1])}" x2="${mx(b[0])}" y2="${my(b[1])}" stroke="currentColor" stroke-width="2.5"/>`;
-    const label = (p: readonly number[], dx: number, dy: number, t: string) =>
-      `<text x="${mx(p[0]) + dx}" y="${my(p[1]) + dy}" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">${t}</text>`;
-    const dot = (p: readonly number[]) =>
-      `<circle cx="${mx(p[0])}" cy="${my(p[1])}" r="3" fill="#3b82f6"/>`;
+    // labels pushed outward from Q along each vertex's ray
+    const label = (p: number[], t: string, ux: number, uy: number) =>
+      `<text x="${(mx(p[0]) + ux * 16).toFixed(1)}" y="${(my(p[1]) - uy * 16 + 5).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="600" fill="currentColor">${t}</text>`;
+    const dot = (p: number[]) =>
+      `<circle cx="${mx(p[0])}" cy="${my(p[1])}" r="3" fill="currentColor"/>`;
 
     const figureCode =
-      `<div style="width:100%;max-width:450px;margin:0 auto;">` +
-      `<svg viewBox="0 0 400 320" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // full crossing lines
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
+      `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible;" xmlns="http://www.w3.org/2000/svg">` +
       line(pts.W, pts.Z) +
       line(pts.X, pts.Y) +
-      // triangle bases WX (left) and YZ (right)
       line(pts.W, pts.X) +
       line(pts.Y, pts.Z) +
-      // vertices
       dot(pts.W) + dot(pts.X) + dot(pts.Q) + dot(pts.Z) + dot(pts.Y) +
-      // labels nudged outward
-      label(pts.W, -12, -4, 'W') +
-      label(pts.X, -12, 6, 'X') +
-      label(pts.Q, 0, -8, 'Q') +
-      label(pts.Z, 12, 6, 'Z') +
-      label(pts.Y, 12, -4, 'Y') +
+      label(pts.W, 'W', dW[0], dW[1]) +
+      label(pts.X, 'X', dX[0], dX[1]) +
+      label(pts.Y, 'Y', -dX[0], -dX[1]) +
+      label(pts.Z, 'Z', -dW[0], -dW[1]) +
+      label(pts.Q, 'Q', 0, 1) +
       `</svg></div>`;
 
     return {
@@ -117,7 +136,9 @@ export const generator_1324 = {
       figureCode,
       options: [],
       correctAnswer: YZ.toString(),
+      // Before: the explanation did not open with the answer.
       explanation:
+        `The correct answer is ${YZ}. ` +
         `Since $\\overline{WZ}$ and $\\overline{XY}$ intersect at $Q$, the vertical angles ` +
         `$\\angle WQX$ and $\\angle YQZ$ are congruent. Together with the given congruent ` +
         `angles at $W$ and $Y$, triangles $WQX$ and $YQZ$ are similar by AA similarity, ` +
