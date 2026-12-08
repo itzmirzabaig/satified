@@ -171,6 +171,21 @@ export const generator_1336 = {
         `</svg></div>`;
     };
 
+    // Before: the explanation did not start with the answer and gave each step as a
+    // bare equation without saying why (which angles form a linear pair, which
+    // angle of a triangle equals a given one). Now it starts with the answer and
+    // names the reason for every step.
+    const explain = (
+      angleSQX: number, angleSXQ: number, angleQSX: number, angleSWU: number,
+      angleSWR: number, angleWRS: number, angleVTU: number, angleSTU: number, angleTUR: number
+    ) =>
+      `The correct answer is ${angleTUR}. The angles of a triangle add to $180^\\circ$, so in $\\triangle QSX$, $\\angle QSX = 180 - ${angleSQX} - ${angleSXQ} = ${angleQSX}^\\circ$. ` +
+      `Since $R$, $W$, and $U$ lie on a line, $\\angle SWR$ and $\\angle SWU$ are supplementary, so $\\angle SWR = 180 - ${angleSWU} = ${angleSWR}^\\circ$. ` +
+      `Point $W$ lies on $SX$ and point $R$ lies on $QS$, so in $\\triangle RSW$ the angle at $S$ is $\\angle QSX$, which measures $${angleQSX}^\\circ$. ` +
+      `Then $\\angle WRS = 180 - ${angleQSX} - ${angleSWR} = ${angleWRS}^\\circ$. ` +
+      `Since $S$, $T$, and $V$ lie on a line, $\\angle STU$ and $\\angle VTU$ are supplementary, so $\\angle STU = 180 - ${angleVTU} = ${angleSTU}^\\circ$. ` +
+      `In $\\triangle RTU$, the angle at $R$ is $\\angle WRS = ${angleWRS}^\\circ$ and the angle at $T$ is $\\angle STU = ${angleSTU}^\\circ$, so $\\angle TUR = 180 - ${angleWRS} - ${angleSTU} = ${angleTUR}^\\circ$.`;
+
     let attempts = 0;
     const maxAttempts = 100;
 
@@ -206,8 +221,8 @@ export const generator_1336 = {
             questionText: `In the figure shown, points $Q, R, S$, and $T$ lie on line segment $PV$, and line segment $RU$ intersects line segment $SX$ at point $W$. The measure of $\\angle SQX$ is $${angleSQX}^\\circ$, the measure of $\\angle SXQ$ is $${angleSXQ}^\\circ$, the measure of $\\angle SWU$ is $${angleSWU}^\\circ$, and the measure of $\\angle VTU$ is $${angleVTU}^\\circ$. What is the measure, in degrees, of $\\angle TUR$?`,
             figureCode,
             options: [],
-            correctAnswer: Math.round(angleTUR).toString(),
-            explanation: `In $\\triangle QSX$, $\\angle QSX = 180 - ${angleSQX} - ${angleSXQ} = ${angleQSX}^\\circ$. Since $\\angle SWU = ${angleSWU}^\\circ$, its supplement $\\angle SWR = ${angleSWR}^\\circ$. In $\\triangle RSW$, $\\angle WRS = 180 - ${angleQSX} - ${angleSWR} = ${angleWRS}^\\circ$. Given $\\angle VTU = ${angleVTU}^\\circ$, its supplement $\\angle STU = ${angleSTU}^\\circ$. In $\\triangle RTU$, $\\angle TUR = 180 - ${angleWRS} - ${angleSTU} = ${Math.round(angleTUR)}^\\circ$.`
+            correctAnswer: angleTUR.toString(),
+            explanation: explain(angleSQX, angleSXQ, angleQSX, angleSWU, angleSWR, angleWRS, angleVTU, angleSTU, angleTUR)
           };
         }
         // Figure cannot be drawn truthfully for this draw — retry.
@@ -235,7 +250,7 @@ export const generator_1336 = {
       figureCode,
       options: [],
       correctAnswer: angleTUR.toString(),
-      explanation: `In $\\triangle QSX$, $\\angle QSX = 180 - ${angleSQX} - ${angleSXQ} = ${angleQSX}^\\circ$. Since $\\angle SWU = ${angleSWU}^\\circ$, its supplement $\\angle SWR = ${angleSWR}^\\circ$. In $\\triangle RSW$, $\\angle WRS = 180 - ${angleQSX} - ${angleSWR} = ${angleWRS}^\\circ$. Given $\\angle VTU = ${angleVTU}^\\circ$, its supplement $\\angle STU = ${angleSTU}^\\circ$. In $\\triangle RTU$, $\\angle TUR = 180 - ${angleWRS} - ${angleSTU} = ${angleTUR}^\\circ$.`
+      explanation: explain(angleSQX, angleSXQ, angleQSX, angleSWU, angleSWR, angleWRS, angleVTU, angleSTU, angleTUR)
     };
   }
 };
