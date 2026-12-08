@@ -143,7 +143,9 @@ export const generator_1326 = {
       figureCode: figureCode,
       options: [],
       correctAnswer: angleXPQ.toString(),
-      explanation: `In $\\triangle ZQP$, $\\angle ZPQ = 180 - 90 - ${angleXZY} = ${angleZPQ}^\\circ$. Angle $XPQ$ is supplementary to $\\angle ZPQ$, so $180 - ${angleZPQ} = ${angleXPQ}$.`
+      // Before: the explanation did not start with the answer and never said why
+      // angle PQZ is a right angle.
+      explanation: `The correct answer is ${angleXPQ}. Since $\\overline{PQ}$ is parallel to $\\overline{XY}$ and $\\overline{XY}$ is perpendicular to $\\overline{YZ}$, $\\overline{PQ}$ is also perpendicular to $\\overline{YZ}$, so angle $PQZ$ is a right angle. The angles of triangle $ZQP$ add up to $180^\\circ$, so the measure of angle $ZPQ$ is $180 - 90 - ${angleXZY} = ${angleZPQ}$ degrees. Points $X$, $P$, and $Z$ lie on a line, so angles $XPQ$ and $ZPQ$ are supplementary. Therefore the measure of angle $XPQ$ is $180 - ${angleZPQ} = ${angleXPQ}$ degrees.`
     };
   }
 };
