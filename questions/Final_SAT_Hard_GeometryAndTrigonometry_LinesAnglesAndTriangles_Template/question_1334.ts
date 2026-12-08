@@ -22,26 +22,21 @@ export const generator_1334 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate base values
+    // STEP 1: Generate base values.
+    // Before: BC was drawn first and DE rounded, and the explanation used \\\\ (four
+    // backslashes), so every \triangle and \frac showed as the italic words "triangle"
+    // and "frac". Now DE is drawn first so BC = (1 + ratio) * DE is exact by construction,
+    // and the explanation starts with the answer.
     const ratio = getRandomInt(2, 4);
-    const BC = getRandomInt(120, 200);
-    const DE = BC / (1 + ratio);
-    
-    // Ensure integer answer by adjusting if needed
-    let finalBC = BC;
-    let finalDE = DE;
-    
-    if (!Number.isInteger(DE)) {
-      finalDE = Math.round(DE);
-      finalBC = finalDE * (1 + ratio);
-    }
-    
+    const finalDE = getRandomInt(30, 60);
+    const finalBC = finalDE * (1 + ratio);
+
     return {
       questionText: `In right triangle $ABC$, angle $C$ is the right angle and $BC = ${finalBC}$. Point $D$ on side $AB$ is connected by a line segment with point $E$ on side $AC$ such that line segment $DE$ is parallel to side $BC$ and $CE = ${ratio}AE$. What is the length of line segment $DE$?`,
       figureCode: null,
       options: [],
-      correctAnswer: Math.round(finalDE).toString(),
-      explanation: `It's given that $DE$ is parallel to $BC$. By AA similarity, $\\\\triangle ADE \\\\sim \\\\triangle ABC$. Since $CE = ${ratio}AE$ and $AC = AE + CE$, we have $AC = AE + ${ratio}AE = ${1 + ratio}AE$. Therefore $\\\\frac{AE}{AC} = \\\\frac{1}{${1 + ratio}}$. By similarity, $\\\\frac{DE}{BC} = \\\\frac{AE}{AC} = \\\\frac{1}{${1 + ratio}}$. Substituting $BC = ${finalBC}$: $\\\\frac{DE}{${finalBC}} = \\\\frac{1}{${1 + ratio}}$, so $DE = ${Math.round(finalDE)}$.`
+      correctAnswer: finalDE.toString(),
+      explanation: `The correct answer is ${finalDE}. It's given that $DE$ is parallel to $BC$, so angle $ADE$ and angle $ABC$ are corresponding angles and are congruent. Triangles $ADE$ and $ABC$ also share angle $A$, so by angle angle similarity, $\\triangle ADE \\sim \\triangle ABC$. Since $CE = ${ratio}AE$ and $AC = AE + CE$, it follows that $AC = AE + ${ratio}AE = ${1 + ratio}AE$. Therefore $\\frac{AE}{AC} = \\frac{1}{${1 + ratio}}$. Corresponding sides of similar triangles are proportional, so $\\frac{DE}{BC} = \\frac{AE}{AC} = \\frac{1}{${1 + ratio}}$. Substituting $BC = ${finalBC}$ gives $\\frac{DE}{${finalBC}} = \\frac{1}{${1 + ratio}}$, so $DE = \\frac{${finalBC}}{${1 + ratio}} = ${finalDE}$.`
     };
   }
 };
