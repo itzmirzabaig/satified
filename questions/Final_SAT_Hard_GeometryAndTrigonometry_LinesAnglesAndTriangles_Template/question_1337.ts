@@ -51,6 +51,9 @@ export const generator_1337 = {
     for (let q = 2; q <= 6; q++) {
       for (let p = 1; p < q; p++) {
         if (gcd(p, q) !== 1) continue;
+        // AD at least a third of AC, so triangle ADE is big enough to show its
+        // right angle mark and the x label clearly (AD = 2 of 12 was a sliver).
+        if (3 * p < q) continue;
         for (let m = 1; m <= 8; m++) {
           const b = q * m, s = p * m;
           if (b < 8 || b > 16) continue;
@@ -79,47 +82,60 @@ export const generator_1337 = {
     const c = getRandomElement(constructions);
     const { p, q, b, s, y, x, minArea, maxArea } = c;
 
-    // ── Figure: right triangle ABC drawn to scale, with the vertical segment x
-    // at horizontal distance s, side BC labeled y, and the base along the axis.
-    const W = 400, H = 350, P = 45;
-    const xmin = -2, xmax = b + 2, ymin = -2, ymax = y + 2;
-    const mx = (vx: number) => P + (vx - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (vy: number) => H - P - (vy - ymin) / (ymax - ymin) * (H - 2 * P);
-    const line = (x1: number, y1: number, x2: number, y2: number, w = 2) =>
-      `<line x1="${mx(x1).toFixed(1)}" y1="${my(y1).toFixed(1)}" x2="${mx(x2).toFixed(1)}" y2="${my(y2).toFixed(1)}" stroke="currentColor" stroke-width="${w}"/>`;
-    const text = (vx: number, vy: number, t: string, dx = 0, dy = 0, extra = '') =>
-      `<text x="${(mx(vx) + dx).toFixed(1)}" y="${(my(vy) + dy).toFixed(1)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor"${extra}>${t}</text>`;
+    // Before: the stem and the figure never gave AC or the distance from A to the
+    // segment x (the figure had no lengths at all, only faint axes), so x could not
+    // be found; the stem also said "figure above", the explanation did not start
+    // with the answer, and the figure was stretched (x and y scaled differently).
+    // Now D and E are named, AD and DC are given in the stem and labeled in the
+    // figure, the figure uses one uniform scale with no axes, and the explanation
+    // shows every step.
+    const dc = b - s;
+    const W = 420, PL = 40, PR = 40, PT = 30, PB = 52;
+    const sc = Math.min((W - PL - PR) / b, 260 / y);
+    const H = Math.round(PT + y * sc + PB);
+    const ox = (W - b * sc) / 2;
+    const mx = (vx: number) => ox + vx * sc;
+    const my = (vy: number) => PT + (y - vy) * sc;
+    const line = (x1: number, y1: number, x2: number, y2: number, w = 2.4) =>
+      `<line x1="${mx(x1).toFixed(1)}" y1="${my(y1).toFixed(1)}" x2="${mx(x2).toFixed(1)}" y2="${my(y2).toFixed(1)}" stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/>`;
+    const text = (vx: number, vy: number, t: string, dx = 0, dy = 0, italic = true) =>
+      `<text x="${(mx(vx) + dx).toFixed(1)}" y="${(my(vy) + dy).toFixed(1)}" text-anchor="middle" font-size="15"${italic ? ' font-style="italic"' : ''} fill="currentColor">${t}</text>`;
+    const dot = (vx: number, vy: number) =>
+      `<circle cx="${mx(vx).toFixed(1)}" cy="${my(vy).toFixed(1)}" r="3" fill="currentColor"/>`;
+    const sq = 12; // right angle mark size in px
+    const rightMark = (vx: number) =>
+      `<path d="M ${(mx(vx) - sq).toFixed(1)} ${my(0).toFixed(1)} L ${(mx(vx) - sq).toFixed(1)} ${(my(0) - sq).toFixed(1)} L ${mx(vx).toFixed(1)} ${(my(0) - sq).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="1.3"/>`;
+    const ex = (y * s) / b; // height of E above AC
     const figureCode =
-      `<div style="width:100%;max-width:400px;margin:0 auto;">` +
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
       `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // axes (light)
-      `<line x1="${P}" y1="${my(0).toFixed(1)}" x2="${(W - P)}" y2="${my(0).toFixed(1)}" stroke="currentColor" stroke-width="1.2" opacity="0.4"/>` +
-      `<line x1="${mx(0).toFixed(1)}" y1="${P}" x2="${mx(0).toFixed(1)}" y2="${(H - P)}" stroke="currentColor" stroke-width="1.2" opacity="0.4"/>` +
-      // triangle ABC: A(0,0) -> C(b,0) -> B(b,y) -> A
-      line(0, 0, b, 0, 2.4) +          // AC (base / hypotenuse foot)
-      line(b, 0, b, y, 2.4) +          // CB (vertical side = y)
-      line(0, 0, b, y, 2.4) +          // AB (hypotenuse)
-      // vertical segment x at horizontal distance s
-      line(s, 0, s, (y * s) / b, 2) +
-      // right-angle mark at C
-      `<path d="M ${mx(b - 0.6).toFixed(1)} ${my(0).toFixed(1)} L ${mx(b - 0.6).toFixed(1)} ${my(0.6).toFixed(1)} L ${mx(b).toFixed(1)} ${my(0.6).toFixed(1)}" fill="none" stroke="currentColor" stroke-width="1"/>` +
-      // vertices + labels
-      `<circle cx="${mx(0).toFixed(1)}" cy="${my(0).toFixed(1)}" r="3" fill="#3b82f6"/>` +
-      `<circle cx="${mx(b).toFixed(1)}" cy="${my(0).toFixed(1)}" r="3" fill="#3b82f6"/>` +
-      `<circle cx="${mx(b).toFixed(1)}" cy="${my(y).toFixed(1)}" r="3" fill="#3b82f6"/>` +
-      text(0, 0, 'A', -10, 12) +
-      text(b, 0, 'C', 10, 12) +
-      text(b, y, 'B', 10, -6) +
-      text(s, (y * s) / b / 2, 'x', -10, 4) +
-      text(b, y / 2, 'y', 12, 4) +
+      line(0, 0, b, 0) +      // AC
+      line(b, 0, b, y) +      // CB
+      line(0, 0, b, y) +      // AB
+      line(s, 0, s, ex, 2) +  // DE
+      rightMark(b) + rightMark(s) +
+      dot(0, 0) + dot(s, 0) + dot(b, 0) + dot(b, y) + dot(s, ex) +
+      text(0, 0, 'A', -12, 5) +
+      text(s, 0, 'D', 0, 20) +
+      text(b, 0, 'C', 12, 5) +
+      text(b, y, 'B', 12, -4) +
+      text(s, ex, 'E', -12, -4) +
+      text(s, ex / 2, 'x', -11, 5) +
+      text(b, y / 2, 'y', 13, 5) +
+      text(s / 2, 0, `${s}`, 0, 40, false) +
+      text(s + dc / 2, 0, `${dc}`, 0, 40, false) +
       `</svg></div>`;
 
+    const g2 = (n: number, d: number) => { const g = gcd(n, d); return { n: n / g, d: d / g }; };
+    const fracTex = (n: number, d: number) => { const r = g2(n, d); return r.d === 1 ? `${r.n}` : `\\frac{${r.n}}{${r.d}}`; };
+    const lo = fracTex(2 * minArea, b), hi = fracTex(2 * maxArea, b);
+
     return {
-      questionText: `In the figure above, triangle $ABC$ has a right angle at $C$, and the segment of length $x$ is drawn perpendicular to $\\overline{AC}$. The area of triangle $ABC$ is at least ${minArea} and no more than ${maxArea}. If $y$ is an integer, what is the value of $x$?`,
+      questionText: `In the figure, triangle $ABC$ has a right angle at $C$. Point $D$ lies on $\\overline{AC}$ and point $E$ lies on $\\overline{AB}$ so that $\\overline{DE}$ is perpendicular to $\\overline{AC}$, with $AD = ${s}$, $DC = ${dc}$, $DE = x$, and $BC = y$. The area of triangle $ABC$ is at least ${minArea} and no more than ${maxArea}. If $y$ is an integer, what is the value of $x$?`,
       figureCode,
       options: [],
       correctAnswer: `${x}`,
-      explanation: `The area of triangle $ABC$ is $\\frac{1}{2}\\cdot AC\\cdot BC = \\frac{1}{2}\\cdot ${b}\\cdot y$. Requiring this area to be between ${minArea} and ${maxArea} gives $\\frac{2\\cdot ${minArea}}{${b}} \\le y \\le \\frac{2\\cdot ${maxArea}}{${b}}$, so the only integer value is $y = ${y}$. The segment $x$ is parallel to $\\overline{BC}$, so by similar triangles $\\frac{x}{y} = \\frac{${s}}{${b}}$, which gives $x = ${y}\\cdot\\frac{${s}}{${b}} = ${x}$.`
+      explanation: `The correct answer is ${x}. Since $AC = AD + DC = ${s} + ${dc} = ${b}$, the area of triangle $ABC$ is $\\frac{1}{2}\\cdot AC\\cdot BC = \\frac{1}{2}\\cdot ${b}\\cdot y$. The area is at least ${minArea} and no more than ${maxArea}, so $${minArea} \\le \\frac{1}{2}\\cdot ${b}\\cdot y \\le ${maxArea}$. Multiplying each part by 2 gives $${2 * minArea} \\le ${b}y \\le ${2 * maxArea}$, and dividing each part by ${b} gives $${lo} \\le y \\le ${hi}$. The only integer in this interval is $y = ${y}$. Both $\\overline{DE}$ and $\\overline{BC}$ are perpendicular to $\\overline{AC}$, so $\\overline{DE}$ is parallel to $\\overline{BC}$, and triangles $ADE$ and $ACB$ share angle $A$. So the triangles are similar, and $\\frac{DE}{CB} = \\frac{AD}{AC}$, which gives $\\frac{x}{${y}} = \\frac{${s}}{${b}}$. Therefore $x = ${y}\\cdot\\frac{${s}}{${b}} = ${x}$.`
     };
   }
 };
