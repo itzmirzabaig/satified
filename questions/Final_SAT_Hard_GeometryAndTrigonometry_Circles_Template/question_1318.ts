@@ -1,18 +1,27 @@
-import { getRandomInt, getRandomElement, shuffle, getRandomNonZeroInt } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 
 
 /**
  * Question 1318
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [coordinates: single digit (2,4) to (2,14), vertical line]
+ * - Number ranges: [coordinates: single digit, vertical diameter]
  * - Difficulty factors: [Finding center from diameter endpoints, radius calculation]
- * - Distractor patterns: [Using full diameter as radius, midpoint errors]
  * - Constraints: [Vertical diameter means same x-coordinate]
  * - Question type: [Conceptual→Fill in blank]
  * - Figure generation: [None]
+ *
+ * FIXED (review of site question 842):
+ * - Before: the explanation used \\\\frac and \\\\right (four backslashes), so it
+ *   rendered "Extra \left or missing \right" errors and the letters f r a c;
+ *   negative endpoints showed as "10 - -4"; the equation could show (y-0) or
+ *   (y--3) because the sign was hard coded; xy-plane was outside math; the
+ *   explanation did not start with the answer; the diameter was always vertical.
+ * - Now: one straight path with integer center and radius by construction,
+ *   signed terms built by a helper, a vertical or horizontal diameter at random,
+ *   and a plain step by step explanation that starts with the answer.
  */
 
 export const generator_1318 = {
@@ -23,63 +32,47 @@ export const generator_1318 = {
     skill: "Circles",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate x-coordinate for vertical diameter
-    const x = getRandomInt(-8, 8);
-    
-    // STEP 2: Generate y-coordinates for endpoints
-    const y1 = getRandomInt(-10, 0);
-    const y2 = getRandomInt(5, 15); // Ensure positive and separated
-    
-    // STEP 3: Calculate diameter and radius
-    const diameter = Math.abs(y2 - y1);
-    const radius = diameter / 2;
-    
-    // STEP 4: Calculate center
-    const centerY = (y1 + y2) / 2;
-    
-    // STEP 5: Verify clean numbers
-    if (!Number.isInteger(radius) || !Number.isInteger(centerY)) {
-      // Adjust to ensure integers - use while loop instead of recursion
-      let validY1 = y1;
-      let validY2 = y2;
-      let validRadius = radius;
-      let validCenterY = centerY;
-      let attempts = 0;
-      
-      while ((!Number.isInteger(validRadius) || !Number.isInteger(validCenterY)) && attempts < 20) {
-        const newY1 = getRandomInt(-10, 0);
-        const newY2 = newY1 + 2 * getRandomInt(3, 10); // Even diameter
-        validY1 = newY1;
-        validY2 = newY2;
-        validRadius = Math.abs(newY2 - newY1) / 2;
-        validCenterY = (newY1 + newY2) / 2;
-        attempts++;
-      }
-      
-      // Return with valid values
-      const finalY1 = validY1;
-      const finalY2 = validY2;
-      const finalRadius = validRadius;
-      const finalCenterY = validCenterY;
-      const finalDiameter = Math.abs(finalY2 - finalY1);
-      
-      return {
-        questionText: `A circle in the xy-plane has a diameter with endpoints $(${x}, ${finalY1})$ and $(${x}, ${finalY2})$. An equation of this circle is $(x${x >= 0 ? '-' : '+'}${Math.abs(x)})^{2}+(y-${finalCenterY})^{2}=r^{2}$, where $r$ is a positive constant. What is the value of $r$?`,
-        figureCode: null,
-        options: [],
-        correctAnswer: finalRadius.toString(),
-        explanation: `The center of the circle is the midpoint of the diameter: $\\left(\\\\frac{${x}+${x}}{2}, \\\\frac{${finalY1}+${finalY2}}{2}\\\\right) = (${x}, ${finalCenterY})$. The radius is half the diameter length: $r = \\\\frac{|${finalY2} - ${finalY1}|}{2} = \\\\frac{${finalDiameter}}{2} = ${finalRadius}$.`
-      };
+    // (v - c)^2 with the correct sign; c = 0 collapses to v^2.
+    const term = (v: string, c: number): string => {
+      if (c === 0) return `${v}^{2}`;
+      return `(${v}${c > 0 ? '-' : '+'}${Math.abs(c)})^{2}`;
+    };
+    // Wrap negatives in parentheses inside sums and differences.
+    const p = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+
+    const vertical = shuffle([true, false])[0];
+    // Nonzero, so no midpoint sum shows a + 0 term.
+    let fixed = 0;
+    while (fixed === 0) fixed = getRandomInt(-8, 8);   // shared coordinate of both endpoints
+    let radius = 0, lo = 0, hi = 0;
+    while (lo === 0 || hi === 0) {
+      radius = getRandomInt(3, 10);
+      lo = getRandomInt(-10, 4);               // smaller varying coordinate
+      hi = lo + 2 * radius;                    // even diameter, so the center is an integer
     }
-    
+    const mid = lo + radius;
+    const diameter = 2 * radius;
+
+    const P1 = vertical ? `(${fixed}, ${lo})` : `(${lo}, ${fixed})`;
+    const P2 = vertical ? `(${fixed}, ${hi})` : `(${hi}, ${fixed})`;
+    const h = vertical ? fixed : mid;
+    const k = vertical ? mid : fixed;
+    const eq = `${term('x', h)}+${term('y', k)}=r^{2}`;
+
+    const midCalc = vertical
+      ? `\\left(\\frac{${fixed} + ${p(fixed)}}{2}, \\frac{${lo} + ${p(hi)}}{2}\\right) = (${h}, ${k})`
+      : `\\left(\\frac{${lo} + ${p(hi)}}{2}, \\frac{${fixed} + ${p(fixed)}}{2}\\right) = (${h}, ${k})`;
+    const sameCoord = vertical ? '$x$-coordinate' : '$y$-coordinate';
+    const diffCoord = vertical ? '$y$-coordinates' : '$x$-coordinates';
+
     return {
-      questionText: `A circle in the xy-plane has a diameter with endpoints $(${x}, ${y1})$ and $(${x}, ${y2})$. An equation of this circle is $(x${x >= 0 ? '-' : '+'}${Math.abs(x)})^{2}+(y-${centerY})^{2}=r^{2}$, where $r$ is a positive constant. What is the value of $r$?`,
+      questionText: `A circle in the $xy$-plane has a diameter with endpoints $${P1}$ and $${P2}$. An equation of this circle is $${eq}$, where $r$ is a positive constant. What is the value of $r$?`,
       figureCode: null,
       options: [],
       correctAnswer: radius.toString(),
-      explanation: `The center of the circle is the midpoint of the diameter: $\\left(\\\\frac{${x}+${x}}{2}, \\\\frac{${y1}+${y2}}{2}\\\\right) = (${x}, ${centerY})$. The radius is half the diameter length: $r = \\\\frac{|${y2} - ${y1}|}{2} = \\\\frac{${diameter}}{2} = ${radius}$.`
+      explanation: `The correct answer is ${radius}. The center of a circle is the midpoint of any diameter, so the center is $${midCalc}$, which matches the equation $${eq}$. Both endpoints have the same ${sameCoord}, $${fixed}$, so the length of the diameter is the difference of their ${diffCoord}: $${hi} - ${p(lo)} = ${diameter}$. The radius is half the diameter, so $r = \\frac{${diameter}}{2} = ${radius}$.`
     };
   }
 };
