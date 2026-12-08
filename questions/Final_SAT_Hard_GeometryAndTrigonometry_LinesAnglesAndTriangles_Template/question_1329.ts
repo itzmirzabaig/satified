@@ -2,7 +2,7 @@ import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
- * Question <ID> — ⚠ set the real id in the export name + metadata below.
+ * Question 1329
  *
  * AC = CD, ∠ACD = a°, ∠EBC = e° (a, e randomized) → find x.
  * Figure: A, D, E collinear; C, D, B collinear; sides A–C and E–B.
@@ -19,21 +19,45 @@ import type { QuestionData } from '../../study/types';
 
 type Pt = { x: number; y: number };
 
-export const generator_XXXX = {                  // ⚠ e.g. generator_1187
+export const generator_1329 = {
   metadata: {
-    id: "XXXX",                                  // ⚠ e.g. "1187"
+    id: "1329",
     assessment: "SAT",
     domain: "Geometry And Trigonometry",
     skill: "Lines Angles And Triangles",
-    difficulty: "Medium"                         // keep whatever the bank had
+    difficulty: "Hard"  // before: left as the template placeholder "Medium"; this file is in the Hard bank
   },
 
   generate: (): QuestionData => {
     // STEP 1 — randomized givens (fresh values on every generation).
-    const beta = getRandomInt(34, 42);   // base angle of isosceles △ACD
-    const acd = 180 - 2 * beta;          // GIVEN ∠ACD (even, 96–112; classic 104 occurs)
-    const ebc = getRandomInt(55, 63);    // GIVEN ∠EBC (classic 59 occurs)
-    const xAns = 180 - beta - ebc;       // ANSWER (75–91, always an integer)
+    // Review fix: wrong choices had no reasons and were only deduplicated by a Set, which
+    // could leave fewer than four choices (x = 90 makes 180 - x equal x). Now the givens are
+    // redrawn until the correct answer and three slips are four distinct positive values.
+    let beta = 38, acd = 104, ebc = 59, xAns = 83;
+    let wrong: { value: number; reason: string }[] = [];
+    for (let t = 0; t < 300; t++) {
+      beta = getRandomInt(34, 42);   // base angle of isosceles triangle ACD
+      acd = 180 - 2 * beta;          // GIVEN angle ACD (even, 96 to 112; classic 104 occurs)
+      ebc = getRandomInt(55, 63);    // GIVEN angle EBC (classic 59 occurs)
+      xAns = 180 - beta - ebc;       // ANSWER (75 to 91, always an integer)
+      const pool = [
+        { value: 180 - xAns, reason: `${180 - xAns} is $180 - ${xAns}$, the supplement of $x$, which is the exterior angle at $E$ rather than angle $DEB$` },
+        { value: acd - ebc, reason: `${acd - ebc} results from using $180 - ${acd} = ${180 - acd}$ as the measure of angle $BDE$, which is the sum of both base angles of triangle $ACD$ instead of one of them` },
+        { value: 180 - acd - ebc, reason: `${180 - acd - ebc} results from using ${acd}, the measure of angle $ACD$, as the measure of angle $BDE$, but angle $BDE$ is vertical to angle $CDA$, not to angle $ACD$` },
+        { value: beta, reason: `${beta} is the measure of angle $BDE$, which is equal to each base angle of triangle $ACD$, not the value of $x$` }
+      ];
+      const pick = shuffle(pool).slice(0, 3);
+      const vals = new Set([xAns, ...pick.map(p => p.value)]);
+      if (vals.size === 4 && pick.every(p => p.value > 0)) { wrong = pick; break; }
+    }
+    if (wrong.length !== 3) {
+      beta = 38; acd = 104; ebc = 59; xAns = 83;
+      wrong = [
+        { value: 97, reason: `97 is $180 - 83$, the supplement of $x$, which is the exterior angle at $E$ rather than angle $DEB$` },
+        { value: 45, reason: `45 results from using $180 - 104 = 76$ as the measure of angle $BDE$, which is the sum of both base angles of triangle $ACD$ instead of one of them` },
+        { value: 38, reason: `38 is the measure of angle $BDE$, which is equal to each base angle of triangle $ACD$, not the value of $x$` }
+      ];
+    }
 
     // STEP 2 — geometry computed from the generated angles (y up, D at origin).
     const rad = (d: number) => (d * Math.PI) / 180;
@@ -109,33 +133,30 @@ export const generator_XXXX = {                  // ⚠ e.g. generator_1187
       angleMark(E, D, B, 0.38, "x\u00B0", 0.60, "#3b82f6") + // asked: x° at E
       `</svg></div>`;
 
-    // STEP 5 — options, distractors computed from THIS generation's values.
-    const correctText = String(xAns);
-    const distractors = [
-      180 - xAns,              // supplement of x
-      acd - ebc,               // used (180−acd) as the angle at D
-      180 - acd - ebc,         // used acd itself as the angle at D
-      beta                     // stopped at the base angle
+    // STEP 5 — options, distractors computed from THIS generation's values (each with its slip).
+    const optionsData = [
+      { text: String(xAns), isCorrect: true, reason: '' },
+      ...wrong.map(w => ({ text: String(w.value), isCorrect: false, reason: w.reason }))
     ];
-    const optionSet = new Set<string>([correctText]);
-    for (const d of distractors) {
-      if (optionSet.size >= 4) break;
-      if (d > 0) optionSet.add(String(d));
-    }
-    const optionsData = Array.from(optionSet).map(text => ({ text, isCorrect: text === correctText }));
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `In the figure above, $AC = CD$, $m\\angle EBC = ${ebc}^\\circ$, and $m\\angle ACD = ${acd}^\\circ$. What is the value of $x$?`,
+      // Before: "In the figure above"; the figure is now referred to as "the figure shown".
+      questionText: `In the figure shown, $AC = CD$, $m\\angle EBC = ${ebc}^\\circ$, and $m\\angle ACD = ${acd}^\\circ$. What is the value of $x$?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Since $AC = CD$, triangle $ACD$ is isosceles with vertex angle $m\\angle ACD = ${acd}^\\circ$, so $m\\angle CDA = m\\angle CAD = \\frac{180 - ${acd}}{2} = ${beta}^\\circ$. Because $A$, $D$, $E$ are collinear and $C$, $D$, $B$ are collinear, $\\angle BDE$ is vertical to $\\angle CDA$, so $m\\angle BDE = ${beta}^\\circ$; and since $D$ lies on $\\overline{BC}$, $m\\angle DBE = m\\angle EBC = ${ebc}^\\circ$. In triangle $BDE$, $x = 180 - ${ebc} - ${beta} = ${xAns}$.`
+      explanation:
+        `Choice ${correctOption.letter} is correct. Since $AC = CD$, triangle $ACD$ is isosceles with vertex angle $ACD$, so its base angles $CDA$ and $CAD$ each measure $\\frac{180 - ${acd}}{2} = ${beta}$ degrees. ` +
+        `Points $A$, $D$, and $E$ lie on one line and points $C$, $D$, and $B$ lie on another, so angle $BDE$ is vertical to angle $CDA$ and also measures ${beta} degrees. ` +
+        `Since $D$ lies on $\\overline{BC}$, angle $DBE$ is the same angle as angle $EBC$, which measures ${ebc} degrees. ` +
+        `The angles of triangle $BDE$ add up to $180^\\circ$, so $x = 180 - ${ebc} - ${beta} = ${xAns}$. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
     };
   }
 };
