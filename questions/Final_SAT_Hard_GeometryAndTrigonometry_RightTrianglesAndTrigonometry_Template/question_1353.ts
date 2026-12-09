@@ -78,12 +78,14 @@ export const generator_1353 = {
       <text x="${Ex + 12}" y="${Ey + 4}" text-anchor="middle" font-size="14" font-style="italic" fill="#3b82f6">E</text>
     </svg></div>`;
 
+    // Was "In the figure above" with no statement of where D and E lie; the
+    // explanation did not start with the answer and used hyphenated "3-4-5".
     return {
-      questionText: `In the figure above, $\\tan B = \\frac{3}{4}$. If $BC = ${hypotenuseBC}$ and $DA = ${da}$, what is the length of $\\overline{DE}$?`,
+      questionText: `In the figure, angle $A$ and angle $BDE$ are right angles, point $D$ lies on $\\overline{AB}$, and point $E$ lies on $\\overline{BC}$. If $\\tan B = \\frac{3}{4}$, $BC = ${hypotenuseBC}$, and $DA = ${da}$, what is the length of $\\overline{DE}$?`,
       figureCode: figureCode,
       options: [], // Fill in the blank
       correctAnswer: de.toString(),
-      explanation: `Since $\\tan B = \\frac{3}{4}$, $\\triangle ABC$ and $\\triangle DBE$ are similar to 3-4-5 right triangles. For $\\triangle ABC$, the hypotenuse $BC = ${hypotenuseBC}$ gives scale factor ${baseScale}, so the adjacent side $AB = 4 \\times ${baseScale} = ${adjacentAB}$. Since $DA = ${da}$, $DB = AB - DA = ${adjacentAB} - ${da} = ${db}$. Triangle $DBE$ has scale factor $DB \\div 4 = ${smallScale}$, so the side opposite $B$ is $DE = 3 \\times ${smallScale} = ${de}$.`
+      explanation: `The correct answer is ${de}. In right triangle $ABC$, $\\tan B = \\frac{AC}{AB} = \\frac{3}{4}$, so the legs are $AC = 3k$ and $AB = 4k$ for some positive $k$, and the hypotenuse is $BC = \\sqrt{(3k)^2 + (4k)^2} = 5k$. Since $BC = ${hypotenuseBC}$, $k = ${baseScale}$ and $AB = 4 \\cdot ${baseScale} = ${adjacentAB}$. Then $DB = AB - DA = ${adjacentAB} - ${da} = ${db}$. Triangle $DBE$ is a right triangle that shares angle $B$, so $\\tan B = \\frac{DE}{DB}$ and $DE = ${db} \\cdot \\frac{3}{4} = ${de}$.`
     };
   }
 };
