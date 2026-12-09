@@ -46,16 +46,26 @@ export const generator_1349 = {
       return a || 1;
     };
 
-    const numerator = getRandomInt(20, 60);   // opposite leg (EF) of angle D
-    const denominator = getRandomInt(5, 15);  // adjacent leg (DF) of angle D
+    // FIXED (review of site question 876): tan A was always above 1 (so the answer was
+    // always below 1) and could be shown unreduced (such as 40/10); the legs could be
+    // in a ratio up to 12 to 1, a sliver of a triangle; the figure labeled the legs of
+    // DEF with the numbers of tan A, which gave the answer away without using the
+    // similarity; the explanation did not start with the answer. Now tan A is a reduced
+    // fraction above or below 1 with the legs at most 5 to 1, the figure shows the
+    // shape of DEF without lengths, and the explanation starts with the answer.
+    let p = 0, q = 0;
+    for (let guard = 0; guard < 500; guard++) {
+      p = getRandomInt(13, 40);
+      q = getRandomInt(5, 13);
+      if (gcd(p, q) === 1 && p <= 5 * q) break;
+    }
+    const tanAbove1 = Math.random() < 0.5;
+    const numerator = tanAbove1 ? p : q;     // opposite leg (EF) of angle D
+    const denominator = tanAbove1 ? q : p;   // adjacent leg (DF) of angle D
 
-    // tan A = tan D = numerator/denominator. tan E = denominator/numerator.
-    const g = gcd(numerator, denominator);
-    const reducedNum = numerator / g;   // reduced numerator of tan D
-    const reducedDen = denominator / g; // reduced denominator of tan D
-    // Answer is the reciprocal of tan D, already in lowest terms:
-    const ansNum = reducedDen;          // numerator of tan E
-    const ansDen = reducedNum;          // denominator of tan E (>= 2 since num > den)
+    // tan A = tan D = numerator/denominator (lowest terms). tan E = denominator/numerator.
+    const ansNum = denominator;          // numerator of tan E
+    const ansDen = numerator;            // denominator of tan E (never 1, since p, q >= 5)
 
     // ── Figure: proportional right triangle DEF, right angle at F ────────────
     // F bottom-left (right-angle vertex), D bottom-right (DF horizontal =
@@ -70,17 +80,13 @@ export const generator_1349 = {
     const dx = P + legX, dy = fy;         // D
     const ex = P, ey = fy - legY;         // E
     const rm = 16;                        // right-angle square size
-    const figureCode = `<div style="width:100%;max-width:420px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<polygon points="${fx},${fy} ${dx},${dy} ${ex},${ey}" fill="#3b82f6" fill-opacity="0.10" stroke="#3b82f6" stroke-width="2"/>` +
-      `<path d="M ${fx + rm} ${fy} L ${fx + rm} ${fy - rm} L ${fx} ${fy - rm}" fill="none" stroke="#3b82f6" stroke-width="1.5"/>` +
-      `<circle cx="${fx}" cy="${fy}" r="3.5" fill="#3b82f6"/>` +
-      `<circle cx="${dx}" cy="${dy}" r="3.5" fill="#3b82f6"/>` +
-      `<circle cx="${ex}" cy="${ey}" r="3.5" fill="#3b82f6"/>` +
-      `<text x="${fx - 10}" y="${fy + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">F</text>` +
-      `<text x="${dx + 12}" y="${dy + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">D</text>` +
-      `<text x="${ex - 12}" y="${ey - 6}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">E</text>` +
-      `<text x="${ex - 14}" y="${(fy + ey) / 2}" text-anchor="middle" font-size="13" fill="currentColor">${numerator}</text>` +
-      `<text x="${(fx + dx) / 2}" y="${fy + 20}" text-anchor="middle" font-size="13" fill="currentColor">${denominator}</text>` +
+    const vbTop = Math.floor(ey - 28);   // crop the empty space above a flat triangle
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 ${vbTop} ${W} ${H - vbTop}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      `<polygon points="${fx},${fy} ${dx.toFixed(1)},${dy} ${ex},${ey.toFixed(1)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>` +
+      `<path d="M ${fx + rm} ${fy} L ${fx + rm} ${fy - rm} L ${fx} ${fy - rm}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
+      `<text x="${fx - 12}" y="${fy + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">F</text>` +
+      `<text x="${(dx + 12).toFixed(1)}" y="${dy + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">D</text>` +
+      `<text x="${ex - 12}" y="${(ey - 6).toFixed(1)}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">E</text>` +
       `</svg></div>`;
 
     return {
@@ -88,7 +94,7 @@ export const generator_1349 = {
       figureCode: figureCode,
       options: [], // Fill in the blank
       correctAnswer: `${ansNum}/${ansDen}`,
-      explanation: `Because the triangles are similar, corresponding angles are equal, so $\\tan D = \\tan A = \\frac{${numerator}}{${denominator}}$. In right triangle $DEF$ the right angle is at $F$, so angles $D$ and $E$ are complementary and $\\tan E = \\frac{1}{\\tan D} = \\frac{${denominator}}{${numerator}} = \\frac{${ansNum}}{${ansDen}}$.`
+      explanation: `The correct answer is $\\frac{${ansNum}}{${ansDen}}$. Because the triangles are similar and angle $A$ corresponds to angle $D$, these angles have the same measure, so $\\tan D = \\tan A = \\frac{${numerator}}{${denominator}}$. In right triangle $DEF$, the right angle is at $F$, so $\\tan D = \\frac{EF}{DF}$ (opposite over adjacent for angle $D$) and $\\tan E = \\frac{DF}{EF}$ (opposite over adjacent for angle $E$). So $\\tan E$ is the reciprocal of $\\tan D$: $\\tan E = \\frac{1}{\\tan D} = \\frac{${ansNum}}{${ansDen}}$.`
     };
   }
 };
