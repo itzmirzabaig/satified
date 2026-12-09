@@ -3,16 +3,18 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1459
- * 
+ *
  * ANALYSIS:
- * - Figure: Trapezoid made of 3 congruent equilateral triangles.
- * - Given: Perimeter of the entire figure.
- * - Find: Area of the shaded region (2 of the triangles).
- * - Logic: 
- *   Perimeter of this trapezoid = 5 * side_length.
- *   Calculate side_length.
- *   Area of 1 triangle = (s^2 * sqrt(3)) / 4.
- *   Shaded Area = 2 * Area of 1 triangle.
+ * - Figure: Trapezoid made of 3 congruent equilateral triangles
+ *   (two pointing up along the bottom, one inverted between them).
+ * - Given: Perimeter of the entire figure (5 sides of a triangle).
+ * - Find: Area of the shaded region (1 or 2 of the triangles).
+ *
+ * Fix (review): the explanation used markdown bold and numbered lines, the wrong
+ * choices had no reasons, the figure was filled blue, and the shaded region was
+ * always the same two triangles. Now the explanation is plain sentences with a
+ * reason per wrong choice, the figure uses currentColor at true proportions, and
+ * the number and position of shaded triangles vary between draws.
  */
 
 export const generator_1459 = {
@@ -25,116 +27,74 @@ export const generator_1459 = {
   },
 
   generate: (): QuestionData => {
-    // 1. Generate Numbers
-    // Perimeter needs to be a multiple of 5 for integer side length
-    const side = getRandomInt(4, 12) * 2; // Even numbers keep area cleaner (divisible by 4)
+    // Even side keeps s^2/4 an integer.
+    const side = getRandomInt(4, 12) * 2;
     const perimeter = side * 5;
-    
-    // Area Calculation
-    // Area of one equilateral triangle = (s^2 * sqrt(3)) / 4
-    // Shaded Area (2 triangles) = (s^2 * sqrt(3)) / 2
     const sSquared = side * side;
-    const correctAreaCoeff = sSquared / 2; // e.g. if s=4, s^2=16, coeff=8. Ans: 8sqrt(3)
+    const quarter = sSquared / 4; // coefficient of sqrt(3) for one triangle
 
-    // 2. SVG Configuration
-    // Shape: Isosceles Trapezoid (Bottom base 2s, Top base s, Legs s)
-    // Composed of 3 equilateral triangles.
-    // Triangle 1: Bottom-Left (Shaded)
-    // Triangle 2: Bottom-Right (Shaded)
-    // Triangle 3: Top-Middle (Unshaded, inverted)
-    // Wait, standard config is usually 3 triangles in a row? 
-    // Or 2 on bottom, 1 on top inverted. This creates a trapezoid.
-    // Perimeter check: 
-    // Bottom: s + s = 2s
-    // Top: s (inverted triangle base)
-    // Sides: s (left tri) + s (right tri)
-    // Total Perimeter = 2s + s + s + s = 5s. Correct.
-    
-    const h = Math.sqrt(3) / 2 * side; // Height for drawing
-    const scale = 150 / side; // Scale to fit in viewbox
-    const drawH = h * scale;
-    const drawS = side * scale;
-    
-    const startX = 20;
-    const startY = 180; // Bottom left y
+    // Number of shaded triangles (1 or 2) and which ones.
+    const k = getRandomElement([1, 2]);
+    const shadedIdx = shuffle([0, 1, 2]).slice(0, k);
 
-    // Points
-    const p1 = { x: startX, y: startY }; // Bottom Left
-    const p2 = { x: startX + drawS, y: startY }; // Bottom Mid
-    const p3 = { x: startX + 2 * drawS, y: startY }; // Bottom Right
-    const p4 = { x: startX + 1.5 * drawS, y: startY - drawH }; // Top Right
-    const p5 = { x: startX + 0.5 * drawS, y: startY - drawH }; // Top Left
+    // Figure: side drawn as 120 px, height 120*sqrt(3)/2.
+    const d = 120;
+    const hh = Math.round((Math.sqrt(3) / 2) * d * 100) / 100;
+    const yb = 10 + hh;
+    const yt = 10;
+    const P1 = `10,${yb}`;
+    const P2 = `${10 + d},${yb}`;
+    const P3 = `${10 + 2 * d},${yb}`;
+    const P4 = `${10 + 1.5 * d},${yt}`;
+    const P5 = `${10 + 0.5 * d},${yt}`;
+    const tris = [`${P1} ${P2} ${P5}`, `${P5} ${P2} ${P4}`, `${P2} ${P3} ${P4}`];
+    const polys = tris
+      .map((pts, i) => `<polygon points="${pts}" fill="${shadedIdx.includes(i) ? 'currentColor' : 'none'}" fill-opacity="0.3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />`)
+      .join('');
+    const svgCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${20 + 2 * d} ${Math.ceil(yb + 10)}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${polys}</svg></div>`;
 
-    // SVG Code
-    const svgCode = `
-      <svg viewBox="0 0 350 220" style="width: 100%; max-width: 400px; height: auto; display: block; margin: 0 auto;">
-        <!-- Triangle 1 (Bottom Left) - Shaded -->
-        <polygon points="${p1.x},${p1.y} ${p2.x},${p2.y} ${p5.x},${p5.y}" 
-          fill="#3b82f6" fill-opacity="0.5" stroke="currentColor" stroke-width="2" />
-          
-        <!-- Triangle 2 (Top Middle) - Unshaded -->
-        <polygon points="${p5.x},${p5.y} ${p2.x},${p2.y} ${p4.x},${p4.y}" 
-          fill="none" stroke="currentColor" stroke-width="2" />
-          
-        <!-- Triangle 3 (Bottom Right) - Shaded -->
-        <polygon points="${p2.x},${p2.y} ${p3.x},${p3.y} ${p4.x},${p4.y}" 
-          fill="#3b82f6" fill-opacity="0.5" stroke="currentColor" stroke-width="2" />
-          
-        <!-- Label for Figure (optional, but helps verify "figure shown") -->
-      </svg>
-    `;
-
-    // 3. Options
-    // Correct: coeff * sqrt(3)
-    // Distractor 1: Area of 1 triangle (coeff/2 * sqrt(3))
-    // Distractor 2: Area of 3 triangles (coeff*1.5 * sqrt(3))
-    // Distractor 3: Perimeter logic error (e.g. s = P/3 or P/4)
-    
-    const makeOption = (val: number) => `${val}\\sqrt{3}`;
-    
-    const optCorrect = makeOption(correctAreaCoeff);          // 2 triangles: s^2/2
-    const optOneTri = makeOption(correctAreaCoeff / 2);       // forgot to double: s^2/4
-    const optThreeTri = makeOption(correctAreaCoeff * 1.5);   // used all 3 triangles: 3s^2/4
-
-    // Distractor 4: dropped the 4 in the triangle-area denominator
-    // (used A = s^2*sqrt(3)/2 per triangle, then doubled) -> coefficient s^2.
-    // Since correct = s^2/2, one = s^2/4, three = 3s^2/4, the value s^2 is
-    // strictly greater than all three for every s in [8,24], so no collision.
-    const optForgotDenom = makeOption(sSquared);
+    const correctCoeff = k * quarter;
+    const unshadedCoeff = (3 - k) * quarter;
+    const wholeCoeff = 3 * quarter;
+    const noQuarterCoeff = k * sSquared;
+    const makeOption = (val: number) => `$${val}\\sqrt{3}$`;
 
     const optionsData = [
-      { text: optCorrect, isCorrect: true },
-      { text: optOneTri, isCorrect: false },
-      { text: optThreeTri, isCorrect: false },
-      { text: optForgotDenom, isCorrect: false }
+      { text: makeOption(correctCoeff), isCorrect: true, reason: '' },
+      {
+        text: makeOption(unshadedCoeff),
+        isCorrect: false,
+        reason: `$${unshadedCoeff}\\sqrt{3}$ is the area of the unshaded region, made of ${3 - k === 1 ? 'one triangle' : 'two triangles'}, not the shaded region`
+      },
+      {
+        text: makeOption(wholeCoeff),
+        isCorrect: false,
+        reason: `$${wholeCoeff}\\sqrt{3}$ is the area of the whole figure, all three triangles, not only the shaded region`
+      },
+      {
+        text: makeOption(noQuarterCoeff),
+        isCorrect: false,
+        reason: `$${noQuarterCoeff}\\sqrt{3}$ results from using $s^2\\sqrt{3}$ for the area of each triangle, forgetting to divide by $4$`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const shadedStep = k === 1
+      ? `The shaded region is one of the triangles, so its area is $${correctCoeff}\\sqrt{3}$.`
+      : `The shaded region is made of two of the triangles, so its area is $2(${quarter}\\sqrt{3}) = ${correctCoeff}\\sqrt{3}$.`;
 
     return {
       questionText: `The figure shown is composed of three congruent equilateral triangles. If the perimeter of the figure is ${perimeter}, what is the area of the shaded region?`,
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. 
-      
-1. **Find the side length ($s$):**
-   The perimeter of the composite figure consists of 5 equal sides of the equilateral triangles (the top side, the two bottom sides, and the two slanted outer sides).
-   $Perimeter = 5s = ${perimeter}$
-   $s = ${side}$
-
-2. **Calculate the area of one triangle:**
-   The area of an equilateral triangle is given by $A = \\frac{s^2\\sqrt{3}}{4}$.
-   $A_{triangle} = \\frac{${side}^2\\sqrt{3}}{4} = \\frac{${sSquared}\\sqrt{3}}{4} = ${sSquared/4}\\sqrt{3}$
-
-3. **Calculate the shaded area:**
-   The shaded region consists of 2 triangles.
-   $A_{shaded} = 2 \\times ${sSquared/4}\\sqrt{3} = ${correctAreaCoeff}\\sqrt{3}$`
+      explanation: `Choice ${correctOption.letter} is correct. Let $s$ be the side length of each triangle. The boundary of the figure is made of 5 sides of the triangles: two along the bottom, one along the top, and the two slanted outer sides. So $5s = ${perimeter}$, which gives $s = ${side}$. The area of an equilateral triangle with side length $s$ is $\\frac{\\sqrt{3}}{4}s^2$, so each triangle has area $\\frac{\\sqrt{3}}{4}(${side})^2 = \\frac{${sSquared}\\sqrt{3}}{4} = ${quarter}\\sqrt{3}$. ${shadedStep} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
