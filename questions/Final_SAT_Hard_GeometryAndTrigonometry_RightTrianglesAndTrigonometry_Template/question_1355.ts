@@ -42,8 +42,10 @@ export const generator_1355 = {
     // Hypotenuse h = x√2 = (base/√2)·√2 = base.
     // So the hypotenuse equals `base` exactly (an integer) for every draw.
 
-    const base = getRandomInt(5, 15);
+    // Even base so the "divided the leg by sqrt 2" distractor base/2 is whole.
+    const base = getRandomInt(3, 15) * 2;
     const hypotenuse = base;          // proven above
+    const halfBase = base / 2;
 
     // ── Figure: proportional isosceles right triangle, right angle at B ──────
     // B bottom-left (right-angle vertex), C bottom-right (horizontal leg = x),
@@ -74,11 +76,15 @@ export const generator_1355 = {
     // base√2 vs 2·base√2 — a rational never equals an irrational).
     // Radical options are wrapped in $...$ so the option renderer displays
     // them as math (bare strings render as literal text).
+    // Old distractors 2b and 2b·sqrt2 were not real slips ("doubles the
+    // hypotenuse", "both doubles and keeps a factor"). Now: the leg itself,
+    // the leg divided by sqrt2, and treating b as a leg. Values b, b/2, b·sqrt2,
+    // (b/2)·sqrt2 are always distinct.
     const optionsData = [
-      { text: hypotenuse.toString(), isCorrect: true, reason: "correct hypotenuse length" },
-      { text: (base * 2).toString(), isCorrect: false, reason: "doubles the hypotenuse, as if the perimeter were the given expression's coefficient times two" },
-      { text: `$${base}\\sqrt{2}$`, isCorrect: false, reason: "multiplies the hypotenuse by an extra factor of $\\sqrt{2}$" },
-      { text: `$${base * 2}\\sqrt{2}$`, isCorrect: false, reason: "both doubles the length and keeps an extra $\\sqrt{2}$ factor" }
+      { text: hypotenuse.toString(), isCorrect: true, reason: '' },
+      { text: `$${halfBase}\\sqrt{2}$`, isCorrect: false, reason: `$${halfBase}\\sqrt{2}$ is the length of each leg, $x$, not the hypotenuse` },
+      { text: halfBase.toString(), isCorrect: false, reason: `${halfBase} comes from dividing the leg $${halfBase}\\sqrt{2}$ by $\\sqrt{2}$ instead of multiplying by $\\sqrt{2}$` },
+      { text: `$${base}\\sqrt{2}$`, isCorrect: false, reason: `$${base}\\sqrt{2}$ comes from treating ${base} as a leg, as if the perimeter were one leg plus the hypotenuse, $${base} + ${base}\\sqrt{2}$, which leaves out the second leg` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -89,7 +95,7 @@ export const generator_1355 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. Let each leg be $x$; then the hypotenuse is $x\\sqrt{2}$ and the perimeter is $P = 2x + x\\sqrt{2} = x(2 + \\sqrt{2})$. We are given $P = ${base} + ${base}\\sqrt{2} = ${base}(1 + \\sqrt{2})$, so $x(2 + \\sqrt{2}) = ${base}(1 + \\sqrt{2})$. Solving, $x = \\dfrac{${base}(1 + \\sqrt{2})}{2 + \\sqrt{2}} = \\dfrac{${base}(1 + \\sqrt{2})(2 - \\sqrt{2})}{(2 + \\sqrt{2})(2 - \\sqrt{2})} = \\dfrac{${base}\\sqrt{2}}{2}$. The hypotenuse is $x\\sqrt{2} = \\dfrac{${base}\\sqrt{2}}{2}\\cdot\\sqrt{2} = ${hypotenuse}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. Let each leg be $x$; then the hypotenuse is $x\\sqrt{2}$ and the perimeter is $P = 2x + x\\sqrt{2} = x(2 + \\sqrt{2})$. We are given $P = ${base} + ${base}\\sqrt{2} = ${base}(1 + \\sqrt{2})$, so $x(2 + \\sqrt{2}) = ${base}(1 + \\sqrt{2})$. Solving, $x = \\dfrac{${base}(1 + \\sqrt{2})}{2 + \\sqrt{2}} = \\dfrac{${base}(1 + \\sqrt{2})(2 - \\sqrt{2})}{(2 + \\sqrt{2})(2 - \\sqrt{2})} = \\dfrac{${base}\\sqrt{2}}{2} = ${halfBase}\\sqrt{2}$. The hypotenuse is $x\\sqrt{2} = ${halfBase}\\sqrt{2} \\cdot \\sqrt{2} = ${halfBase} \\cdot 2 = ${hypotenuse}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `The perimeter of an isosceles right triangle is $${base} + ${base}\\sqrt{2}$ inches. What is the length, in inches, of the hypotenuse of this triangle?`,
