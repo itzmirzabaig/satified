@@ -3,13 +3,25 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1456
- * 
+ *
  * ANALYSIS:
  * - Geometry: Intersecting lines (Hourglass/Bowtie shape).
  * - Concept: Similar Triangles (AA similarity due to parallel lines).
  * - Given: MR, LR, RP.
  * - Find: LQ = LR + RQ.
  * - Logic: MR/RP = LR/RQ => RQ = LR * (RP/MR).
+ *
+ * FIXED (review of site question 867):
+ * - Two wrong choices were the answer's numerator plus MR and minus 2 * MR (random
+ *   offsets, one could even be 0), and no wrong choice had a reason. Now the wrong
+ *   choices are real slips: RQ alone (forgot to add LR), the inverted proportion
+ *   RQ / LR = MR / RP, and that inverted RQ alone. All four values are always
+ *   distinct (see the comment at STEP 2).
+ * - Stem said "figure above"; explanation was broken over many lines and used
+ *   the hyphenated "Angle-Angle"; choices were plain a/b text.
+ * - Figure was a fixed 250 px high SVG with no width wrapper and the R label sat on
+ *   the crossing lines; now a scaled SVG in the standard wrapper, drawn to true
+ *   proportions (triangle PRQ is the triangle MRL scaled by RP / MR).
  */
 export const generator_1456 = {
   metadata: {
@@ -21,136 +33,95 @@ export const generator_1456 = {
   },
 
   generate: (): QuestionData => {
-    // 1. Generate integer values
-    // Ensure MR and RP don't divide cleanly to force fraction arithmetic often seen in SAT
-    const MR = getRandomInt(5, 8);
-    const RP = getRandomInt(9, 13);
-    const LR = getRandomInt(6, 9);
-    
-    // Calculate RQ based on similarity ratio k = RP/MR
-    // RQ / LR = RP / MR  =>  RQ = LR * RP / MR
-    const numRQ = LR * RP;
-    const denRQ = MR;
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const frac = (n: number, d: number) => {
+      const g = gcd(n, d);
+      return { n: n / g, d: d / g };
+    };
+    const tex = (f: { n: number; d: number }) => (f.d === 1 ? `${f.n}` : `\\frac{${f.n}}{${f.d}}`);
+    const showFrac = (n: number, d: number) => {
+      const r = frac(n, d);
+      return r.n === n ? `\\frac{${n}}{${d}}` : `\\frac{${n}}{${d}} = ${tex(r)}`;
+    };
 
-    // Calculate total length LQ = LR + RQ
-    // LQ = LR + (LR * RP / MR) = LR * (1 + RP/MR) = LR * (MR + RP) / MR
-    const numerator = LR * (MR + RP);
-    const denominator = MR;
+    // STEP 1: values. RP > MR, so triangle PRQ is the larger one.
+    let MR = 0, RP = 0, LR = 0;
+    for (;;) {
+      MR = getRandomInt(5, 8);
+      RP = getRandomInt(9, 13);
+      LR = getRandomInt(6, 9);
+      // Every choice must be a true fraction (no whole numbers), so redraw if any
+      // of them reduces to an integer.
+      if ((LR * RP) % MR === 0) continue;   // RQ (and so LQ) would be whole
+      if ((LR * MR) % RP === 0) continue;   // inverted RQ would be whole
+      if ((LR * (RP + MR)) % RP === 0) continue;
+      break;
+    }
 
-    // Simplify fraction for the answer
-    const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
-    const common = gcd(numerator, denominator);
-    const ansNum = numerator / common;
-    const ansDen = denominator / common;
-    
-    const correctVal = `${ansNum}/${ansDen}`;
-
-    // 2. Generate SVG Figure (Hourglass shape)
-    const width = 300;
-    const height = 200;
-    const cx = width / 2;
-    const cy = height / 2;
-    
-    // Define geometric points relative to center R
-    // Triangle RLM (Left/Top) and Triangle RPQ (Right/Bottom)
-    // Actually, visually usually L and M are on top, P and Q on bottom for parallel lines
-    // Let's place horizontal lines LM (top) and PQ (bottom)
-    
-    const scale = 8;
-    // R is at (cx, cy)
-    // L is top-left, M is top-right? Or crossed?
-    // "MP and LQ intersect at R". So M-R-P is a line. L-R-Q is a line.
-    // If LM || PQ:
-    // M (top left) -> R -> P (bottom right)
-    // L (top right) -> R -> Q (bottom left)
-    // Let's set coordinates
-    const dyTop = 50;
-    const dyBot = 50 * (RP/MR); // Scale vertical height by ratio
-    
-    // Coordinates
-    const mx = cx - 40; 
-    const my = cy - dyTop;
-    const lx = cx + 40;
-    const ly = cy - dyTop;
-    
-    const px = cx + 40 * (RP/MR); // P is on line MRP (extends from M through R)
-    const py = cy + dyBot;
-    
-    const qx = cx - 40 * (RP/MR); // Q is on line LRQ (extends from L through R)
-    const qy = cy + dyBot;
-
-    // 3. SVG Template
-    const svgCode = `
-      <svg viewBox="0 0 ${width} ${height}" width="100%" height="250" preserveAspectRatio="xMidYMid meet" style="font-family: serif;">
-        <!-- Lines -->
-        <line x1="${mx}" y1="${my}" x2="${px}" y2="${py}" stroke="currentColor" stroke-width="2" />
-        <line x1="${lx}" y1="${ly}" x2="${qx}" y2="${qy}" stroke="currentColor" stroke-width="2" />
-        <line x1="${mx}" y1="${my}" x2="${lx}" y2="${ly}" stroke="currentColor" stroke-width="2" />
-        <line x1="${qx}" y1="${qy}" x2="${px}" y2="${py}" stroke="currentColor" stroke-width="2" />
-
-        <!-- Points Labels -->
-        <text x="${mx-10}" y="${my}" fill="currentColor" font-size="16">M</text>
-        <text x="${lx+5}" y="${my}" fill="currentColor" font-size="16">L</text>
-        <text x="${cx}" y="${cy-10}" fill="currentColor" font-size="16" text-anchor="middle">R</text>
-        <text x="${qx-10}" y="${qy+10}" fill="currentColor" font-size="16">Q</text>
-        <text x="${px+5}" y="${py+10}" fill="currentColor" font-size="16">P</text>
-      </svg>
-    `;
-
-    // 4. Options Generation
-    // Distractors:
-    // 1. Just RQ (not total LQ) -> numRQ / denRQ
-    // 2. Calculation error: swap ratios
-    // 3. Calculation error: subtract instead of add
-    
-    // Distractor 1: RQ
-    const g1 = gcd(numRQ, denRQ);
-    const d1 = `${numRQ/g1}/${denRQ/g1}`;
-    
-    // Distractor 2: Cross multiply error (LR * MR / RP) + LR
-    const wrongNum = LR * (RP + MR); // Wait, this is correct numerator logic? 
-    // Let's just make random plausible fractions close to answer
-    const d2Num = ansNum + MR; 
-    const d2 = `${d2Num}/${ansDen}`;
-
-    const d3Num = Math.abs(ansNum - MR * 2);
-    const d3 = `${d3Num}/${ansDen}`;
+    // STEP 2: answer and slips.
+    // correct: LQ = LR + LR * RP / MR = LR (MR + RP) / MR
+    // d1: RQ only, LR * RP / MR (forgot to add LR)
+    // d2: inverted proportion RQ / LR = MR / RP, then LQ = LR + LR * MR / RP
+    // d3: the inverted RQ alone, LR * MR / RP
+    // Since RP > MR: d3 < LR < d2 < 2 LR, and d1 > LR, correct = LR + d1 > d1 and
+    // > d2. d1 = d2 would need RP^2 = MR (RP + MR), whose ratio is irrational, so
+    // all four values are always distinct.
+    const correct = frac(LR * (MR + RP), MR);
+    const d1 = frac(LR * RP, MR);
+    const d2 = frac(LR * (RP + MR), RP);
+    const d3 = frac(LR * MR, RP);
+    const rqTex = showFrac(LR * RP, MR);
+    const invRq = showFrac(LR * MR, RP);
 
     const optionsData = [
-      { text: correctVal, isCorrect: true },
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false }
+      { text: `$${tex(correct)}$`, isCorrect: true, reason: '' },
+      { text: `$${tex(d1)}$`, isCorrect: false, reason: `$${tex(d1)}$ is the length of $RQ$ only; the length of $LR$, ${LR}, still has to be added to get $LQ$` },
+      { text: `$${tex(d2)}$`, isCorrect: false, reason: `$${tex(d2)}$ comes from the inverted proportion $\\frac{RQ}{LR} = \\frac{MR}{RP}$, which pairs sides that do not correspond and gives $RQ = ${invRq}$ before adding $LR$` },
+      { text: `$${tex(d3)}$`, isCorrect: false, reason: `$${tex(d3)}$ is the value of $RQ$ from the inverted proportion $\\frac{RQ}{LR} = \\frac{MR}{RP}$, and $LR$ was never added` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
 
+    // STEP 3: figure, true proportions. R at the origin (math coords, y up);
+    // M and L on the top line, P and Q on the bottom line, P = -k M and Q = -k L.
+    const k = RP / MR;
+    const a = 1, h = 1.25;
+    const M = { x: -a, y: h }, L = { x: a, y: h };
+    const P = { x: k * a, y: -k * h }, Q = { x: -k * a, y: -k * h };
+    const W = 360, PAD = 34;
+    const xmin = -k * a, xmax = k * a, ymin = -k * h, ymax = h;
+    // One uniform scale; the drawing is at most 240 px tall so near equal
+    // triangles do not make a very tall figure.
+    const sc = Math.min((W - 2 * PAD) / (xmax - xmin), 240 / (ymax - ymin));
+    const H = Math.round((ymax - ymin) * sc + 2 * PAD);
+    const ox = (W - (xmax - xmin) * sc) / 2;
+    const mx = (x: number) => (ox + (x - xmin) * sc).toFixed(1);
+    const my = (y: number) => (PAD + (ymax - y) * sc).toFixed(1);
+    const seg = (A: { x: number; y: number }, B: { x: number; y: number }) =>
+      `<line x1="${mx(A.x)}" y1="${my(A.y)}" x2="${mx(B.x)}" y2="${my(B.y)}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`;
+    const lbl = (A: { x: number; y: number }, t: string, dx: number, dy: number) =>
+      `<text x="${(Number(mx(A.x)) + dx).toFixed(1)}" y="${(Number(my(A.y)) + dy).toFixed(1)}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">${t}</text>`;
+    const R = { x: 0, y: 0 };
+    const figureCode =
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
+      `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      seg(M, L) + seg(Q, P) + seg(M, P) + seg(L, Q) +
+      lbl(M, 'M', -14, -6) + lbl(L, 'L', 14, -6) +
+      lbl(Q, 'Q', -14, 16) + lbl(P, 'P', 14, 16) +
+      lbl(R, 'R', 18, 6) +
+      `</svg></div>`;
+
+    const lq = tex(correct);
     return {
-      questionText: `In the figure above, $\\overline{MP}$ and $\\overline{LQ}$ intersect at point $R$, and $\\overline{LM}$ is parallel to $\\overline{PQ}$. If $MR = ${MR}$, $LR = ${LR}$, and $RP = ${RP}$, what is the length of $\\overline{LQ}$?`,
-      figureCode: svgCode,
+      questionText: `In the figure, $\\overline{MP}$ and $\\overline{LQ}$ intersect at point $R$, and $\\overline{LM}$ is parallel to $\\overline{PQ}$. If $MR = ${MR}$, $LR = ${LR}$, and $RP = ${RP}$, what is the length of $\\overline{LQ}$?`,
+      figureCode,
       options: shuffledOptions.map(o => o.text),
-      correctAnswer: correctVal,
-      explanation: `Choice ${correctOption.letter} is correct. Since $\\overline{LM} \\parallel \\overline{PQ}$, the alternate interior angles are congruent ($\\angle LMR \\cong \\angle QPR$ and $\\angle MLR \\cong \\angle PQR$). Thus, triangle $LMR$ is similar to triangle $QPR$ by the Angle-Angle criterion.
-
-Because the triangles are similar, the lengths of their corresponding sides are proportional:
-$\\frac{RQ}{LR} = \\frac{RP}{MR}$
-
-Substitute the given values:
-$\\frac{RQ}{${LR}} = \\frac{${RP}}{${MR}}$
-
-Solve for $RQ$:
-$RQ = ${LR} \\cdot \\frac{${RP}}{${MR}} = \\frac{${numRQ}}{${denRQ}}$
-
-The question asks for the length of segment $\\overline{LQ}$, which is the sum of $LR$ and $RQ$:
-$LQ = LR + RQ = ${LR} + \\frac{${numRQ}}{${denRQ}}$
-$LQ = \\frac{${LR * MR}}{${MR}} + \\frac{${numRQ}}{${denRQ}} = \\frac{${numerator}}{${denominator}}$
-
-Simplifying the fraction gives ${correctVal}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Since $\\overline{LM}$ is parallel to $\\overline{PQ}$, alternate interior angles are congruent: $\\angle LMR \\cong \\angle QPR$ and $\\angle MLR \\cong \\angle PQR$. So triangle $MRL$ is similar to triangle $PRQ$ by angle angle similarity, with $M$, $R$, and $L$ matching $P$, $R$, and $Q$. Corresponding sides are proportional, so $\\frac{RQ}{LR} = \\frac{RP}{MR}$, which gives $\\frac{RQ}{${LR}} = \\frac{${RP}}{${MR}}$ and $RQ = \\frac{${RP} \\cdot ${LR}}{${MR}} = ${rqTex}$. Point $R$ lies on $\\overline{LQ}$, so $LQ = LR + RQ = ${LR} + ${tex(d1)} = ${lq}$. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
