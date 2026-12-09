@@ -65,31 +65,36 @@ export const generator_1350 = {
     const cx = P + legX, cy = by;         // C
     const ax = P, ay = by - legY;         // A
     const rm = 15;                        // right-angle square size
-    const mafsCode = `<div style="width:100%;max-width:420px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<polygon points="${bx},${by} ${cx},${cy} ${ax},${ay}" fill="#3b82f6" fill-opacity="0.10" stroke="#3b82f6" stroke-width="2"/>` +
-      `<path d="M ${bx + rm} ${by} L ${bx + rm} ${by - rm} L ${bx} ${by - rm}" fill="none" stroke="#3b82f6" stroke-width="1.5"/>` +
-      `<circle cx="${bx}" cy="${by}" r="3.5" fill="#3b82f6"/>` +
-      `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#3b82f6"/>` +
-      `<circle cx="${ax}" cy="${ay}" r="3.5" fill="#3b82f6"/>` +
+    const vbTop = Math.floor(ay - 28);   // crop the empty space above a flat triangle
+    const mafsCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 ${vbTop} ${W} ${H - vbTop}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+      `<polygon points="${bx},${by} ${cx},${cy} ${ax},${ay}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>` +
+      `<path d="M ${bx + rm} ${by} L ${bx + rm} ${by - rm} L ${bx} ${by - rm}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
       `<text x="${bx - 12}" y="${by + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">B</text>` +
       `<text x="${cx + 12}" y="${cy + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">C</text>` +
       `<text x="${ax - 12}" y="${ay - 6}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">A</text>` +
-      `<text x="${ax - 16}" y="${(by + ay) / 2}" text-anchor="middle" font-size="12" fill="currentColor">${leg1}√${radicand}</text>` +
+      `<text x="${ax - 6}" y="${(by + ay) / 2 + 4}" text-anchor="end" font-size="13" fill="currentColor">${leg1}√${radicand}</text>` +
       `<text x="${(bx + cx) / 2}" y="${by + 20}" text-anchor="middle" font-size="12" fill="currentColor">${leg2}√${radicand}</text>` +
       `</svg></div>`;
 
     // Generate options — each wrapped in $...$ so the option renderer
     // displays them as math (bare strings render as literal text).
-    const correctAnswer = `$${hypotenuse}\\sqrt{${radicand}}$`;
-    const optionA = `$${Math.abs(leg2 - leg1)}\\sqrt{${radicand}}$`;
-    const optionC = `$${leg1 + leg2}\\sqrt{${radicand}}$`;
-    const optionD = `$\\sqrt{${leg1 + leg2} \\cdot ${radicand}}$`;
+    // FIXED (review of site question 877): one wrong choice subtracted the legs, which
+    // showed "1\sqrt{r}" for the 3, 4, 5 triple; reasons were generic ("incorrect radical
+    // manipulation") and named no values; 8² + 15² sat outside math; the figure used a
+    // blue fill. Now the wrong choices are real slips with their values: adding the
+    // legs, squaring a\sqrt{r} as a times r (forgetting to square the coefficient), and
+    // squaring \sqrt{r} as r squared; the figure uses currentColor.
+    const r = radicand;
+    const correctAnswer = `$${hypotenuse}\\sqrt{${r}}$`;
+    const optAdd = `$${leg1 + leg2}\\sqrt{${r}}$`;
+    const optNoSquare = `$\\sqrt{${leg1 + leg2} \\cdot ${r}}$`;
+    const optRSquared = `$${hypotenuse * r}$`;
 
     const optionsData = [
-      { text: optionA, isCorrect: false, reason: "subtracts legs instead of using Pythagorean theorem" },
-      { text: correctAnswer, isCorrect: true, reason: "correct: AC = √[(leg1√r)² + (leg2√r)²] = hypotenuse√r" },
-      { text: optionC, isCorrect: false, reason: "adds legs directly instead of using Pythagorean theorem" },
-      { text: optionD, isCorrect: false, reason: "incorrect radical manipulation" }
+      { text: correctAnswer, isCorrect: true, reason: '' },
+      { text: optAdd, isCorrect: false, reason: `$${leg1 + leg2}\\sqrt{${r}}$ is the sum of the two legs, $${leg1}\\sqrt{${r}} + ${leg2}\\sqrt{${r}}$; the hypotenuse is found with the Pythagorean theorem, not by adding the legs` },
+      { text: optNoSquare, isCorrect: false, reason: `$\\sqrt{${leg1 + leg2} \\cdot ${r}}$ comes from squaring $${leg1}\\sqrt{${r}}$ as $${leg1}(${r})$ and $${leg2}\\sqrt{${r}}$ as $${leg2}(${r})$, squaring only the radical and not the coefficients ${leg1} and ${leg2}` },
+      { text: optRSquared, isCorrect: false, reason: `$${hypotenuse * r}$ comes from squaring $\\sqrt{${r}}$ as $${r}^2$ instead of ${r}, which gives $AC^2 = ${hypotenuse * hypotenuse}(${r})^2$ and $AC = ${hypotenuse}(${r}) = ${hypotenuse * r}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -100,7 +105,7 @@ export const generator_1350 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. Using the Pythagorean theorem: $AC^2 = (${leg1}\\sqrt{${radicand}})^2 + (${leg2}\\sqrt{${radicand}})^2 = ${leg1 * leg1}(${radicand}) + ${leg2 * leg2}(${radicand}) = ${radicand}(${leg1 * leg1 + leg2 * leg2})$. Since ${leg1}² + ${leg2}² = ${hypotenuse}² = ${hypotenuse * hypotenuse}, we have $AC^2 = ${radicand}(${hypotenuse * hypotenuse})$, so $AC = ${hypotenuse}\\sqrt{${radicand}}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. Since angle $B$ is a right angle, $AC$ is the hypotenuse, and by the Pythagorean theorem $AC^2 = AB^2 + BC^2 = (${leg1}\\sqrt{${r}})^2 + (${leg2}\\sqrt{${r}})^2 = ${leg1 * leg1}(${r}) + ${leg2 * leg2}(${r}) = ${leg1 * leg1 + leg2 * leg2}(${r})$. Since $${leg1 * leg1 + leg2 * leg2} = ${hypotenuse}^2$, it follows that $AC^2 = ${hypotenuse}^2(${r})$, so $AC = ${hypotenuse}\\sqrt{${r}}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `In triangle $ABC$, angle $B$ is a right angle. The length of side $AB$ is $${leg1}\\sqrt{${radicand}}$ and the length of side $BC$ is $${leg2}\\sqrt{${radicand}}$. What is the length of side $AC$?`,
