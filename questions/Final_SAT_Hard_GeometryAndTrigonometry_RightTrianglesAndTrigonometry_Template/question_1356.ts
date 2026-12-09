@@ -91,12 +91,39 @@ export const generator_1356 = {
       text(R, 'R', -15, -9) +
       `</svg></div>`;
 
+    // Was "In triangle RST above" with the letters outside math, the answer was
+    // always 0, and the explanation did not start with the answer. Now four
+    // expression forms (answers 0 or 1), all valid for any W on RT.
+    const variants = [
+      {
+        expr: `\\cos(\\angle RSW) - \\sin(\\angle WST)`,
+        answer: '0',
+        finish: `$\\sin(\\angle WST) = \\sin(90^{\\circ} - \\angle RSW) = \\cos(\\angle RSW)$. So $\\cos(\\angle RSW) - \\sin(\\angle WST) = \\cos(\\angle RSW) - \\cos(\\angle RSW) = 0$.`
+      },
+      {
+        expr: `\\sin(\\angle RSW) - \\cos(\\angle WST)`,
+        answer: '0',
+        finish: `$\\cos(\\angle WST) = \\cos(90^{\\circ} - \\angle RSW) = \\sin(\\angle RSW)$. So $\\sin(\\angle RSW) - \\cos(\\angle WST) = \\sin(\\angle RSW) - \\sin(\\angle RSW) = 0$.`
+      },
+      {
+        expr: `\\sin^2(\\angle RSW) + \\sin^2(\\angle WST)`,
+        answer: '1',
+        finish: `$\\sin(\\angle WST) = \\sin(90^{\\circ} - \\angle RSW) = \\cos(\\angle RSW)$. So $\\sin^2(\\angle RSW) + \\sin^2(\\angle WST) = \\sin^2(\\angle RSW) + \\cos^2(\\angle RSW) = 1$.`
+      },
+      {
+        expr: `\\cos^2(\\angle RSW) + \\cos^2(\\angle WST)`,
+        answer: '1',
+        finish: `$\\cos(\\angle WST) = \\cos(90^{\\circ} - \\angle RSW) = \\sin(\\angle RSW)$. So $\\cos^2(\\angle RSW) + \\cos^2(\\angle WST) = \\cos^2(\\angle RSW) + \\sin^2(\\angle RSW) = 1$.`
+      }
+    ];
+    const v = getRandomElement(variants);
+
     return {
-      questionText: `In triangle RST above, point W (not shown) lies on RT. What is the value of $\\cos (\\angle RSW) - \\sin (\\angle WST)$?`,
+      questionText: `In the figure, triangle $RST$ has a right angle at $S$, and point $W$ (not shown) lies on $\\overline{RT}$. What is the value of $${v.expr}$?`,
       figureCode,
       options: [], // Fill in the blank
-      correctAnswer: "0",
-      explanation: `Angle $RSW$ and $WST$ sum to $90^{\\circ}$ (angle $RST$). Complementary angles have $\\cos A = \\sin B$ when $A + B = 90^{\\circ}$. Thus, $\\cos(RSW) - \\sin(WST) = 0$ because $\\sin(WST) = \\sin(90^{\\circ} - RSW) = \\cos(RSW)$.`
+      correctAnswer: v.answer,
+      explanation: `The correct answer is ${v.answer}. Segment $SW$ splits right angle $RST$ into angles $RSW$ and $WST$, so $\\angle RSW + \\angle WST = 90^{\\circ}$ and $\\angle WST = 90^{\\circ} - \\angle RSW$. The sine of an angle equals the cosine of its complement, and the cosine of an angle equals the sine of its complement, so ${v.finish}`
     };
   }
 };
