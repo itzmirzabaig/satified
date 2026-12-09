@@ -36,99 +36,113 @@ export const generator_1333 = {
   },
 
   generate: (): QuestionData => {
+    // Review fix: before, choices were plain text like 119/4 (or 14/1 when the fraction
+    // was whole), wrong choices were described as "Choice D is RQ alone" instead of saying
+    // why they are incorrect, lengths were written with overlines ($\overline{MR} = 6$),
+    // and the figure was a fixed bow tie with two nearly congruent triangles that
+    // contradicted the lengths. Now choices are typeset fractions, each wrong choice has a
+    // reason with its value, lengths are written MR = 6, and the figure is drawn to scale.
     const gcd = (a: number, b: number): number => {
       a = Math.abs(a); b = Math.abs(b);
       return b === 0 ? a : gcd(b, a % b);
     };
-    const frac = (num: number, den: number): string => {
-      const g = gcd(num, den) || 1;
-      return `${num / g}/${den / g}`;
-    };
-    const val = (s: string): number => {
-      const [n, d] = s.split('/').map(Number);
-      return n / d;
-    };
+    type Frac = { n: number; d: number };
+    const fr = (n: number, d: number): Frac => { const g = gcd(n, d) || 1; return { n: n / g, d: d / g }; };
+    const tex = (f: Frac) => (f.d === 1 ? `${f.n}` : `\\frac{${f.n}}{${f.d}}`);
+    const same = (f: Frac, g: Frac) => f.n * g.d === g.n * f.d;
 
-    // STEP 1: pick segment lengths; redraw until the four options are all
-    // numerically distinct (bounded retry, per house style).
-    let MR = 0, LR = 0, RP = 0;
-    let correct = '', d1 = '', d2 = '', d3 = '';
-    let tries = 0;
-    do {
+    // STEP 1: pick segment lengths; redraw until the four options are distinct
+    // and the answer is not a whole number (so it does not stand out).
+    let MR = 6, LR = 7, RP = 11;
+    let correct = fr(119, 6), d1 = fr(77, 6), d2 = fr(119, 11), d3 = fr(143, 6);
+    let found = false;
+    for (let tries = 0; tries < 200 && !found; tries++) {
       MR = getRandomInt(4, 8);
       LR = getRandomInt(5, 10);
       RP = getRandomInt(8, 14);
-
+      if (MR === LR || LR === RP) continue;
       // Correct: LQ = LR + RQ, with RQ = LR*RP/MR.
-      correct = frac(LR * MR + LR * RP, MR);
+      correct = fr(LR * MR + LR * RP, MR);
       // D1: computed RQ but forgot to add LR.
-      d1 = frac(LR * RP, MR);
+      d1 = fr(LR * RP, MR);
       // D2: inverted the ratio (RQ = LR*MR/RP) then added LR.
-      d2 = frac(LR * RP + LR * MR, RP);
+      d2 = fr(LR * RP + LR * MR, RP);
       // D3: added RP instead of LR to RQ.
-      d3 = frac(RP * MR + LR * RP, MR);
+      d3 = fr(RP * MR + LR * RP, MR);
+      const all = [correct, d1, d2, d3];
+      let ok = correct.d !== 1;
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (same(all[i], all[j])) ok = false;
+      if (ok) found = true;
+    }
+    if (!found) { // deterministic fallback, consistent with its own lengths
+      MR = 6; LR = 7; RP = 11;
+      correct = fr(119, 6); d1 = fr(77, 6); d2 = fr(119, 11); d3 = fr(143, 6);
+    }
+    const RQ = fr(LR * RP, MR);
+    const RQinv = fr(LR * MR, RP);
 
-      const vals = [val(correct), val(d1), val(d2), val(d3)];
-      var distinct = vals.every((v, i) =>
-        vals.every((w, j) => i === j || Math.abs(v - w) > 1e-9));
-    } while (!distinct && ++tries < 50);
-
-    // STEP 2: package options and shuffle; letters come from the shuffled array.
     const optionsData = [
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false },
-      { text: correct, isCorrect: true }
+      { text: `$${tex(correct)}$`, isCorrect: true, reason: '' },
+      { text: `$${tex(d1)}$`, isCorrect: false, reason: `$${tex(d1)}$ is the length of $RQ$ alone; it leaves out $LR = ${LR}$, which is also part of $\\overline{LQ}$` },
+      { text: `$${tex(d2)}$`, isCorrect: false, reason: `$${tex(d2)}$ comes from inverting the ratio as $\\frac{RQ}{LR} = \\frac{MR}{RP}$, which gives $RQ = ${tex(RQinv)}$ and then $${LR} + ${tex(RQinv)}$` },
+      { text: `$${tex(d3)}$`, isCorrect: false, reason: `$${tex(d3)}$ is $RQ + RP$, which adds $RP = ${RP}$ instead of $LR = ${LR}$, but $\\overline{RP}$ is not part of $\\overline{LQ}$` }
     ];
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOf = (text: string) =>
-      shuffledOptions.find(o => o.text === text)!.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const RQ = frac(LR * RP, MR);
-
-    // STEP 3: schematic figure — two lines LQ and MP crossing at their true
-    // intersection R, with LM parallel to PQ (an hourglass of similar
-    // triangles). Fixed layout; the figure is illustrative and not to scale.
-    const W = 400, H = 320, P = 45;
-    const xmin = -6, xmax = 6, ymin = -5, ymax = 5;
-    const mx = (x: number) => P + (x - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - ymin) / (ymax - ymin) * (H - 2 * P);
-    // Coordinates: R at origin; L,M on top (triangle LMR), P,Q on bottom.
-    const L = { x: -4, y: 3 }, M = { x: 3, y: 3 };
-    const Q = { x: 4, y: -3 }, Rp = { x: -3, y: -3 };
-    const seg = (a: {x:number;y:number}, b: {x:number;y:number}) =>
-      `<line x1="${mx(a.x).toFixed(1)}" y1="${my(a.y).toFixed(1)}" x2="${mx(b.x).toFixed(1)}" y2="${my(b.y).toFixed(1)}" stroke="currentColor" stroke-width="2.2"/>`;
-    const dot = (p: {x:number;y:number}) =>
-      `<circle cx="${mx(p.x).toFixed(1)}" cy="${my(p.y).toFixed(1)}" r="3" fill="#3b82f6"/>`;
-    const label = (p: {x:number;y:number}, t: string, dx = 0, dy = 0) =>
-      `<text x="${(mx(p.x) + dx).toFixed(1)}" y="${(my(p.y) + dy).toFixed(1)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">${t}</text>`;
-    const R = { x: 0, y: 0 };
+    // STEP 2: figure drawn to scale. R at the origin; L and M above, Q and P below.
+    // L is LR from R, M is MR from R; Q is RQ from R opposite L, P is RP from R
+    // opposite M, so LM is parallel to PQ exactly.
+    const alpha = (getRandomInt(50, 62) * Math.PI) / 180;
+    const rq = (LR * RP) / MR;
+    const dL = [Math.cos(Math.PI - alpha), Math.sin(Math.PI - alpha)];
+    const dM = [Math.cos(alpha), Math.sin(alpha)];
+    const pts: Record<string, number[]> = {
+      R: [0, 0],
+      L: [dL[0] * LR, dL[1] * LR],
+      M: [dM[0] * MR, dM[1] * MR],
+      Q: [-dL[0] * rq, -dL[1] * rq],
+      P: [-dM[0] * RP, -dM[1] * RP]
+    };
+    const xs = Object.values(pts).map(p => p[0]), ys = Object.values(pts).map(p => p[1]);
+    const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+    const W = 400, H = 340, PAD = 34;
+    const sc = Math.min((W - 2 * PAD) / (xmax - xmin), (H - 2 * PAD) / (ymax - ymin));
+    const ox = (W - (xmax - xmin) * sc) / 2, oy = (H - (ymax - ymin) * sc) / 2;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    const mx = (x: number) => r1(ox + (x - xmin) * sc);
+    const my = (y: number) => r1(H - oy - (y - ymin) * sc);
+    const seg = (a: string, b: string) =>
+      `<line x1="${mx(pts[a][0])}" y1="${my(pts[a][1])}" x2="${mx(pts[b][0])}" y2="${my(pts[b][1])}" stroke="currentColor" stroke-width="2.2"/>`;
+    const dot = (p: string) => `<circle cx="${mx(pts[p][0])}" cy="${my(pts[p][1])}" r="3" fill="currentColor"/>`;
+    const label = (p: string) => {
+      const [x, y] = pts[p];
+      const L = Math.hypot(x, y);
+      const ux = L ? x / L : 1, uy = L ? y / L : 0; // R label goes to the right, into the open gap
+      return `<text x="${r1(mx(x) + ux * 15)}" y="${r1(my(y) - uy * 15 + 5)}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">${p}</text>`;
+    };
     const figureCode =
-      `<div style="width:100%;max-width:400px;margin:0 auto;">` +
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
       `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      seg(L, Q) +          // line LQ through R
-      seg(M, Rp) +         // line MP through R
-      seg(L, M) +          // LM
-      seg(Rp, Q) +         // PQ (parallel to LM)
-      dot(R) + dot(L) + dot(M) + dot(Q) + dot(Rp) +
-      label(L, 'L', -12, 0) +
-      label(M, 'M', 12, 0) +
-      label(R, 'R', 12, -6) +
-      label(Q, 'Q', 12, 6) +
-      label(Rp, 'P', -12, 6) +
+      seg('L', 'Q') + seg('M', 'P') + seg('L', 'M') + seg('P', 'Q') +
+      dot('R') + dot('L') + dot('M') + dot('Q') + dot('P') +
+      label('L') + label('M') + label('R') + label('Q') + label('P') +
       `</svg></div>`;
 
     return {
-      questionText: `In the figure, $\\overline{LQ}$ intersects $\\overline{MP}$ at point $R$, and $\\overline{LM}$ is parallel to $\\overline{PQ}$. Given that $\\overline{MR} = ${MR}$, $\\overline{LR} = ${LR}$, and $\\overline{RP} = ${RP}$, what is the length of $\\overline{LQ}$?`,
+      questionText: `In the figure shown, $\\overline{LQ}$ intersects $\\overline{MP}$ at point $R$, and $\\overline{LM}$ is parallel to $\\overline{PQ}$. Given that $MR = ${MR}$, $LR = ${LR}$, and $RP = ${RP}$, what is the length of $\\overline{LQ}$?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Because $\\overline{LM}$ is parallel to $\\overline{PQ}$, triangles $LMR$ and $QPR$ are similar by AA, so $\\frac{RQ}{LR} = \\frac{RP}{MR}$. Then $RQ = \\frac{LR \\cdot RP}{MR} = \\frac{${LR} \\cdot ${RP}}{${MR}} = ${RQ}$, and $LQ = LR + RQ = ${LR} + ${RQ} = ${correct}$. Choice ${letterOf(d1)} is $RQ$ alone (it forgets to add $LR$). Choice ${letterOf(d2)} inverts the ratio, using $\\frac{RQ}{LR} = \\frac{MR}{RP}$. Choice ${letterOf(d3)} adds $RP$ instead of $LR$ to $RQ$.`
+      explanation:
+        `Choice ${correctOption.letter} is correct. Angles $LRM$ and $QRP$ are vertical angles, so they are congruent, and since $\\overline{LM}$ is parallel to $\\overline{PQ}$, alternate interior angles $MLR$ and $PQR$ are congruent. So triangles $LMR$ and $QPR$ are similar by AA, with $L$ corresponding to $Q$ and $M$ corresponding to $P$. ` +
+        `Then $\\frac{RQ}{LR} = \\frac{RP}{MR}$, so $RQ = \\frac{LR \\cdot RP}{MR} = \\frac{${LR} \\cdot ${RP}}{${MR}} = ${tex(RQ)}$. ` +
+        `Since $R$ lies on $\\overline{LQ}$, $LQ = LR + RQ = ${LR} + ${tex(RQ)} = ${tex(correct)}$. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
     };
   }
 };
