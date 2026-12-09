@@ -67,7 +67,8 @@ export const generator_1361 = {
       figureCode,
       options: [], // Fill in the blank
       correctAnswer: k.toString(),
-      explanation: `An equilateral triangle has three equal sides, so each side is $s = \\frac{${perimeter}}{3} = ${side}$ centimeters. The height of an equilateral triangle with side $s$ is $\\frac{s}{2}\\sqrt{3}$. Substituting the side length, the height is $\\frac{${side}}{2}\\sqrt{3} = ${k}\\sqrt{3}$ centimeters. Since the height is given as $k\\sqrt{3}$, it follows that $k = ${k}$.`
+      // Explanation now opens with the answer (it did not state it first before).
+      explanation: `The correct answer is ${k}. An equilateral triangle has three equal sides, so each side is $s = \\frac{${perimeter}}{3} = ${side}$ centimeters. The height of an equilateral triangle with side $s$ is $\\frac{s}{2}\\sqrt{3}$. Substituting the side length, the height is $\\frac{${side}}{2}\\sqrt{3} = ${k}\\sqrt{3}$ centimeters. Since the height is given as $k\\sqrt{3}$, it follows that $k = ${k}$.`
     };
   }
 };
