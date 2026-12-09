@@ -55,30 +55,29 @@ export const generator_1342 = {
     // Three distractors are REAL achievable sums; the correct answer is an
     // expression with slope -2a but a constant too large to equal A+3O (= 2b + 540),
     // so it can never be a valid sum for any x.
-    const correctConst = 2 * b + getRandomInt(1400, 1600); // > 2b + 540, so unachievable
-    // Constants of the achievable four-angle sums (in ax-form):
-    const sumA3O = 2 * b + 540; // A + 3O = -2a x + (2b + 540) — the only sum with slope -2a
+    // Before: the correct constant was 2b plus a random 1400 to 1600 (an offset,
+    // not a slip), the three wrong choices were always the same three sums (so
+    // the only choice with x coefficient -2a was always the answer), and their
+    // reasons were not in the explanation. Now the correct choice is the sum
+    // of one acute and three obtuse angles with the sign of b slipped
+    // (3(-ax + 180 - b) gives 4b + 540 instead of 2b + 540), the true sum
+    // A + 3O = -2ax + (2b + 540) is always a wrong choice, and two more true
+    // sums are picked at random. All five sums have different x coefficients
+    // except A + 3O and the answer, whose constants differ by 2b, so all four
+    // choices are always distinct.
+    const correctConst = 4 * b + 540;
+    const sumA3O = 2 * b + 540; // A + 3O = -2a x + (2b + 540)
+    const neg = (n: number) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+    const others = [
+      { text: `$${4 * a}x - ${4 * b}$`, isCorrect: false, reason: `$${4 * a}x - ${4 * b}$ is the sum of the four acute angles, $4(${a}x - ${b})$` },
+      { text: `$${2 * a}x ${neg(-(2 * b - 180))}$`, isCorrect: false, reason: `$${2 * a}x ${neg(-(2 * b - 180))}$ is the sum of three acute angles and one obtuse angle, $3(${a}x - ${b}) + (-${a}x + ${b + 180})$` },
+      { text: `$360$`, isCorrect: false, reason: `360 is the sum of two acute angles and two obtuse angles, since each acute angle and obtuse angle add to $180$` },
+      { text: `$${-4 * a}x + ${4 * b + 720}$`, isCorrect: false, reason: `$${-4 * a}x + ${4 * b + 720}$ is the sum of the four obtuse angles, $4(-${a}x + ${b + 180})$` }
+    ];
     const optionsData = [
-      {
-        text: `$${-2 * a}x + ${correctConst}$`,
-        isCorrect: true,
-        reason: "does not correspond to any valid sum of four of the angles"
-      },
-      {
-        text: `$${4 * a}x - ${4 * b}$`, // 4A: sum of the four acute angles
-        isCorrect: false,
-        reason: "is the sum of the four acute angles"
-      },
-      {
-        text: `$${-4 * a}x + ${4 * b + 720}$`, // 4O: sum of the four obtuse angles
-        isCorrect: false,
-        reason: "is the sum of the four obtuse angles"
-      },
-      {
-        text: `$360$`, // 2A + 2O
-        isCorrect: false,
-        reason: "is the sum of two acute and two obtuse angles"
-      }
+      { text: `$${-2 * a}x + ${correctConst}$`, isCorrect: true, reason: '' },
+      { text: `$${-2 * a}x + ${sumA3O}$`, isCorrect: false, reason: `$${-2 * a}x + ${sumA3O}$ is the sum of one acute angle and three obtuse angles, $(${a}x - ${b}) + 3(-${a}x + ${b + 180})$` },
+      ...shuffle(others).slice(0, 2)
     ];
     
     // STEP 4: Shuffle and assign letters
@@ -159,11 +158,13 @@ export const generator_1342 = {
       `</svg></div>`;
     
     return {
-      questionText: `A line intersects two parallel lines, forming four acute angles and four obtuse angles. The measure of one of these eight angles is $(${a}x - ${b})^\\circ$. The sum of the measures of four of the eight angles is $k^\\circ$. Which of the following could NOT be equivalent to $k$, for all values of $x$?`,
+      questionText: `A line intersects two parallel lines, forming four acute angles and four obtuse angles. The measure of one of the acute angles is $(${a}x - ${b})^\\circ$. The sum of the measures of four of the eight angles is $k^\\circ$. Which of the following could NOT be equivalent to $k$, for all values of $x$?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Each acute angle measures $(${a}x - ${b})^\\circ$ and each obtuse angle measures $(180 - (${a}x - ${b}))^\\circ = (${-a}x + ${b + 180})^\\circ$. The sum of four of the eight angles is one of five values: four acute ($${4*a}x - ${4*b}$), four obtuse ($${-4*a}x + ${4*b + 720}$), two acute and two obtuse ($360$), one acute and three obtuse ($${-2*a}x + ${sumA3O}$), or three acute and one obtuse ($${2*a}x - ${2*b - 180}$). The only one of these with an $x$-coefficient of $${-2*a}$ is $${-2*a}x + ${sumA3O}$, and $${correctConst} \\ne ${sumA3O}$, so $${-2*a}x + ${correctConst}$ ${correctOption.reason}. The other three choices are the four-acute, four-obtuse, and two-acute-two-obtuse sums.`
+      // Before: hyphenated phrasing (four-acute, two-acute-two-obtuse) and no
+      // "Choice X is incorrect because" reasons.
+      explanation: `Choice ${correctLetter} is correct. The four acute angles are congruent, so each measures $(${a}x - ${b})^\\circ$, and each obtuse angle is supplementary to an acute angle, so each measures $180 - (${a}x - ${b}) = (-${a}x + ${b + 180})^\\circ$. Any four of the eight angles are some number of acute angles and the rest obtuse, so $k$ is one of five sums: four acute angles give $${4 * a}x - ${4 * b}$, three acute and one obtuse give $${2 * a}x ${neg(-(2 * b - 180))}$, two of each give $360$, one acute and three obtuse give $${-2 * a}x + ${sumA3O}$, and four obtuse give $${-4 * a}x + ${4 * b + 720}$. The only sum with an $x$ coefficient of $${-2 * a}$ is $${-2 * a}x + ${sumA3O}$, and $${correctConst} \\ne ${sumA3O}$, so $${-2 * a}x + ${correctConst}$ cannot be equivalent to $k$. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
