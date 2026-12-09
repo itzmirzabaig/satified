@@ -66,7 +66,7 @@ export const generator_1362 = {
     const yx = ox,            yy = oy - yz * sc;   // Y (end of opposite leg YZ)
     const rm = 14;                     // right-angle marker size (px)
     const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">`
-      + `<polygon points="${zx},${zy} ${xx},${xy_} ${yx},${yy}" fill="#3b82f6" fill-opacity="0.08" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>`
+      + `<polygon points="${zx},${zy} ${xx},${xy_} ${yx},${yy}" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`
       + `<path d="M ${zx + rm},${zy} L ${zx + rm},${zy - rm} L ${zx},${zy - rm}" fill="none" stroke="currentColor" stroke-width="1.2"/>`
       + `<circle cx="${zx}" cy="${zy}" r="3" fill="currentColor"/>`
       + `<circle cx="${xx}" cy="${xy_}" r="3" fill="currentColor"/>`
@@ -78,14 +78,20 @@ export const generator_1362 = {
       + `</svg></div>`;
 
     const correctText = perimeter.toString();
-    
-    // Create distractors based on SAT error patterns
+
+    // Distractors were perimeter + 20 and half the perimeter (not real slips) with
+    // vague reasons. Each wrong choice is now a real slip, and each reason names its value.
+    const legsOnly = yz + xz;                              // forgot the hypotenuse
+    const noGiven = xz + xy;                               // added only the two sides found, forgot YZ
+    const ratioSum = oppositeLeg + adjacentLeg + hypotenuse; // used the ratio terms as the side lengths
     const optionsData = [
-      { text: (perimeter + 20).toString(), isCorrect: false, reason: "overestimates a side" },
-      { text: correctText, isCorrect: true, reason: "correct answer" },
-      { text: Math.floor(perimeter / 2).toString(), isCorrect: false, reason: "sums only two sides or makes arithmetic error" },
-      { text: (xy + xz).toString(), isCorrect: false, reason: "forgets one side of triangle" }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: legsOnly.toString(), isCorrect: false, reason: `${legsOnly} is $YZ + XZ = ${yz} + ${xz}$, the sum of the two legs only, which leaves out the hypotenuse $XY$` },
+      { text: noGiven.toString(), isCorrect: false, reason: `${noGiven} is $XZ + XY = ${xz} + ${xy}$, the sum of the two sides that were found, which leaves out the given side $YZ$` },
+      { text: ratioSum.toString(), isCorrect: false, reason: `${ratioSum} is $${oppositeLeg} + ${adjacentLeg} + ${hypotenuse}$, the perimeter of a triangle whose legs are the numbers in the ratio, not the triangle with $YZ = ${yz}$` }
     ];
+    // Guard: all four choices distinct by value (redraw if not).
+    if (new Set(optionsData.map(o => o.text)).size < 4) return generator_1362.generate();
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -95,7 +101,7 @@ export const generator_1362 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. In right triangle $XYZ$ with right angle $Z$, $\\tan X = \\frac{YZ}{XZ}$. Given $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$ and $YZ = ${yz}$, we have $\\frac{${oppositeLeg}}{${adjacentLeg}} = \\frac{${yz}}{XZ}$, yielding $XZ = ${xz}$. Using the Pythagorean theorem, $XY = \\sqrt{${yz}^2 + ${xz}^2} = ${xy}$. The perimeter is ${yz} + ${xz} + ${xy} = ${perimeter}. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. In right triangle $XYZ$ with right angle $Z$, side $YZ$ is opposite angle $X$ and side $XZ$ is adjacent to angle $X$, so $\\tan X = \\frac{YZ}{XZ}$. Since $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$ and $YZ = ${yz}$, it follows that $\\frac{${yz}}{XZ} = \\frac{${oppositeLeg}}{${adjacentLeg}}$, so $XZ = \\frac{${yz} \\cdot ${adjacentLeg}}{${oppositeLeg}} = ${xz}$. By the Pythagorean theorem, $XY = \\sqrt{${yz}^2 + ${xz}^2} = \\sqrt{${yz * yz + xz * xz}} = ${xy}$. The perimeter is $${yz} + ${xz} + ${xy} = ${perimeter}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `In triangle $XYZ$, angle $Z$ is a right angle and the length of $\\overline{YZ}$ is ${yz} units. If $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$, what is the perimeter, in units, of triangle $XYZ$?`,
