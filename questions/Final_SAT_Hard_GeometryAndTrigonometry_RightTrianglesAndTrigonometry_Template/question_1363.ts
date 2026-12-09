@@ -63,7 +63,7 @@ export const generator_1363 = {
 
     const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">`
       // Triangle RST
-      + `<polygon points="${mx(Rx)},${my(Ry)} ${mx(Sx)},${my(Sy)} ${mx(Tx)},${my(Ty)}" fill="#3b82f6" fill-opacity="0.08" stroke="currentColor" stroke-width="2"/>`
+      + `<polygon points="${mx(Rx)},${my(Ry)} ${mx(Sx)},${my(Sy)} ${mx(Tx)},${my(Ty)}" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="2"/>`
       // Right-angle marker at S
       + rightMark
       // Vertex dots
@@ -76,12 +76,40 @@ export const generator_1363 = {
       + `<text x="${mx(Tx) + 12}" y="${my(Ty) + 16}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">T</text>`
       + `</svg></div>`;
 
+    // Before: the stem said "triangle RST above", the explanation did not open with
+    // the answer, and every draw asked the same expression with answer 0. Now one of
+    // four cofunction expressions is asked (answer 0 or 1), W lies strictly between
+    // R and T so every angle is acute and the quotient is defined.
+    const common = `No matter where point $W$ lies between $R$ and $T$, the measures of $\\angle RSW$ and $\\angle WST$ add to the measure of $\\angle RST$, which is $90^{\\circ}$. So $\\angle RSW$ and $\\angle WST$ are complementary angles, and the sine of an angle equals the cosine of its complement.`;
+    const variant = getRandomElement([
+      {
+        expr: `\\cos(\\angle RSW) - \\sin(\\angle WST)`,
+        ans: '0',
+        steps: `Therefore $\\cos(\\angle RSW) = \\sin(\\angle WST)$, so $\\cos(\\angle RSW) - \\sin(\\angle WST) = 0$.`
+      },
+      {
+        expr: `\\sin(\\angle RSW) - \\cos(\\angle WST)`,
+        ans: '0',
+        steps: `Therefore $\\sin(\\angle RSW) = \\cos(\\angle WST)$, so $\\sin(\\angle RSW) - \\cos(\\angle WST) = 0$.`
+      },
+      {
+        expr: `\\frac{\\sin(\\angle RSW)}{\\cos(\\angle WST)}`,
+        ans: '1',
+        steps: `Therefore $\\sin(\\angle RSW) = \\cos(\\angle WST)$. Since $\\angle WST$ is acute, $\\cos(\\angle WST)$ is not $0$, so the quotient of these equal values is $1$.`
+      },
+      {
+        expr: `\\cos^2(\\angle RSW) + \\cos^2(\\angle WST)`,
+        ans: '1',
+        steps: `Therefore $\\cos(\\angle WST) = \\sin(\\angle RSW)$, so the expression equals $\\cos^2(\\angle RSW) + \\sin^2(\\angle RSW)$, which is $1$ for every angle.`
+      }
+    ]);
+
     return {
-      questionText: `In right triangle $RST$ above, the right angle is at $S$, and point $W$ (not shown) lies on $\\overline{RT}$. What is the value of $\\cos(\\angle RSW) - \\sin(\\angle WST)$?`,
+      questionText: `In the figure shown, triangle $RST$ has a right angle at $S$, and point $W$ (not shown) lies on $\\overline{RT}$ between $R$ and $T$. What is the value of $${variant.expr}$?`,
       figureCode,
       options: [],
-      correctAnswer: "0",
-      explanation: `No matter where point $W$ lies on $\\overline{RT}$, the measures of $\\angle RSW$ and $\\angle WST$ add to the measure of $\\angle RST$, which is $90^{\\circ}$. So $\\angle RSW$ and $\\angle WST$ are complementary angles. Because the cosine of an angle equals the sine of its complement, $\\cos(\\angle RSW) = \\sin(\\angle WST)$, and their difference is $0$.`
+      correctAnswer: variant.ans,
+      explanation: `The correct answer is ${variant.ans}. ${common} ${variant.steps}`
     };
   }
 };
