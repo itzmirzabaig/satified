@@ -3,16 +3,18 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1460
- * 
+ *
  * ANALYSIS:
  * - Context: Square inscribed in a circle.
- * - Given: Radius r.
+ * - Given: Radius r = k*sqrt(2).
  * - Find: Perimeter of the square.
- * - Logic: 
- *   The diagonal of the square is the diameter of the circle (2r).
- *   Let side of square be s. Diagonal = s√2.
- *   s√2 = 2r => s = (2r)/√2 = r√2.
- *   Perimeter = 4s = 4r√2.
+ * - Logic: diagonal of the square = diameter = 2k*sqrt(2), so s = 2k and P = 8k.
+ *
+ * Fix (review): the explanation used markdown bold and numbered lines with
+ * \times, the wrong choices had no reasons, and the square was filled blue.
+ * Now the explanation is plain sentences with a reason per wrong choice (each a
+ * real slip: radius used as the diagonal, radius used as the side, diameter used
+ * as the side), and the figure uses currentColor only.
  */
 
 export const generator_1460 = {
@@ -25,100 +27,63 @@ export const generator_1460 = {
   },
 
   generate: (): QuestionData => {
-    // 1. Generate Values
-    // Make radius a multiple of sqrt(2) or just an integer? 
-    // Let's make r a "something sqrt(2)" value so the side length comes out as an integer, 
-    // which is common in SAT non-calculator style problems (though calc is allowed now).
-    // Let r = k * sqrt(2).
-    // Diameter = 2 * k * sqrt(2).
-    // Diagonal of square = s * sqrt(2) = 2 * k * sqrt(2)
-    // s = 2k.
-    // Perimeter = 8k.
-    
     const k = getRandomInt(5, 12);
-    const radiusDisplay = `${k}\\sqrt{2}`; 
+    const radiusDisplay = `${k}\\sqrt{2}`;
     const sideLength = 2 * k;
     const perimeter = 4 * sideLength;
 
-    // 2. SVG Configuration
-    const size = 300;
+    // Figure: circle with inscribed square and a dashed radius to a vertex.
+    const size = 240;
     const cx = size / 2;
     const cy = size / 2;
-    const rDraw = 100; // Visual radius
-    
-    // Square coordinates inscribed in circle
-    // Corners at 45, 135, 225, 315 degrees
-    // x = cx + r*cos(theta), y = cy + r*sin(theta)
+    const rDraw = 100;
     const corners = [45, 135, 225, 315].map(deg => {
       const rad = deg * Math.PI / 180;
       return {
-        x: cx + rDraw * Math.cos(rad),
-        y: cy + rDraw * Math.sin(rad)
+        x: Math.round((cx + rDraw * Math.cos(rad)) * 100) / 100,
+        y: Math.round((cy - rDraw * Math.sin(rad)) * 100) / 100
       };
     });
+    const svgCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${size} ${size}" style="width:100%;max-width:280px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">
+<circle cx="${cx}" cy="${cy}" r="${rDraw}" fill="none" stroke="currentColor" stroke-width="2" />
+<polygon points="${corners.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" />
+<line x1="${cx}" y1="${cy}" x2="${corners[0].x}" y2="${corners[0].y}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4" />
+<text x="${cx + 8}" y="${cy - 30}" fill="currentColor" font-size="16" font-style="italic">r</text>
+<circle cx="${cx}" cy="${cy}" r="3" fill="currentColor" />
+</svg></div>`;
 
-    const svgCode = `
-      <svg viewBox="0 0 ${size} ${size}" style="width: 100%; max-width: 300px; height: auto; display: block; margin: 0 auto;">
-        <!-- Circle -->
-        <circle cx="${cx}" cy="${cy}" r="${rDraw}" fill="none" stroke="currentColor" stroke-width="2" />
-        
-        <!-- Inscribed Square -->
-        <polygon points="${corners.map(p => `${p.x},${p.y}`).join(' ')}" 
-          fill="#3b82f6" fill-opacity="0.2" stroke="currentColor" stroke-width="2" />
-          
-        <!-- Radius Line -->
-        <line x1="${cx}" y1="${cy}" x2="${corners[0].x}" y2="${corners[0].y}" 
-          stroke="currentColor" stroke-width="1.5" stroke-dasharray="4" />
-          
-        <!-- Radius Label -->
-        <text x="${cx + 20}" y="${cy - 10}" fill="currentColor" font-size="16">r</text>
-        
-        <!-- Center Point -->
-        <circle cx="${cx}" cy="${cy}" r="3" fill="currentColor" />
-      </svg>
-    `;
-
-    // 3. Options
-    // Correct: 8k
-    // Distractor 1: 4k (using radius as side)
-    // Distractor 2: 4k * sqrt(2) (forgetting to multiply/divide correctly)
-    // Distractor 3: 2k * sqrt(2)
-    
     const optionsData = [
-      { text: `${perimeter}`, isCorrect: true },
-      { text: `${4 * k}`, isCorrect: false },
-      { text: `${4 * k}\\sqrt{2}`, isCorrect: false },
-      { text: `${8 * k}\\sqrt{2}`, isCorrect: false }
+      { text: `$${perimeter}$`, isCorrect: true, reason: '' },
+      {
+        text: `$${4 * k}$`,
+        isCorrect: false,
+        reason: `$${4 * k}$ results from using the radius $${radiusDisplay}$ as the diagonal of the square instead of the diameter, which gives a side length of $${k}$`
+      },
+      {
+        text: `$${4 * k}\\sqrt{2}$`,
+        isCorrect: false,
+        reason: `$${4 * k}\\sqrt{2}$ results from using the radius $${radiusDisplay}$ as the side length of the square, giving $4(${radiusDisplay})$`
+      },
+      {
+        text: `$${8 * k}\\sqrt{2}$`,
+        isCorrect: false,
+        reason: `$${8 * k}\\sqrt{2}$ results from using the diameter $${2 * k}\\sqrt{2}$ as the side length of the square instead of as its diagonal`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `A square is inscribed in a circle with radius $${radiusDisplay}$ inches. What is the perimeter of the square in inches?`,
+      questionText: `A square is inscribed in a circle with radius $${radiusDisplay}$ inches. What is the perimeter of the square, in inches?`,
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. 
-      
-1. **Identify the relationship:**
-   When a square is inscribed in a circle, the diagonal of the square is equal to the diameter of the circle.
-
-2. **Calculate the diameter:**
-   Given radius $r = ${radiusDisplay}$.
-   Diameter $d = 2 \\times r = 2 \\times ${radiusDisplay} = ${2 * k}\\sqrt{2}$.
-
-3. **Calculate the side length ($s$):**
-   For a square with side $s$, the diagonal is $s\\sqrt{2}$.
-   $s\\sqrt{2} = ${2 * k}\\sqrt{2}$
-   $s = ${2 * k}$
-
-4. **Calculate the perimeter:**
-   Perimeter $P = 4s = 4(${2 * k}) = ${perimeter}$.`
+      explanation: `Choice ${correctOption.letter} is correct. When a square is inscribed in a circle, a diagonal of the square is a diameter of the circle. The diameter is $2(${radiusDisplay}) = ${2 * k}\\sqrt{2}$ inches. A square with side length $s$ has a diagonal of length $s\\sqrt{2}$, so $s\\sqrt{2} = ${2 * k}\\sqrt{2}$, which gives $s = ${sideLength}$. The perimeter of the square is $4s = 4(${sideLength}) = ${perimeter}$ inches. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
