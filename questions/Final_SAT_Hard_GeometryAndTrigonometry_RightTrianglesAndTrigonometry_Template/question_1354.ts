@@ -36,11 +36,13 @@ export const generator_1354 = {
     const optWrong2 = `${base}\\sqrt{2}`;      // forgot to divide by 2
     const optWrong3 = `${base}`;               // just echoed the base coefficient
 
+    // Reasons were vague ("just the perimeter coefficient", "drops the factor")
+    // and had no choice letters; each now names its value and a real slip.
     const optionsData = [
-      { text: optCorrect, isCorrect: true },
-      { text: optWrong1, isCorrect: false },
-      { text: optWrong2, isCorrect: false },
-      { text: optWrong3, isCorrect: false }
+      { text: optCorrect, isCorrect: true, reason: '' },
+      { text: optWrong1, isCorrect: false, reason: `$${optWrong1}$ comes from matching only the whole number parts, $2\\ell = ${base}$, but a leg of $${halfBase}$ would give a hypotenuse of $${halfBase}\\sqrt{2}$, not the remaining $${base}\\sqrt{2}$ of the perimeter` },
+      { text: optWrong2, isCorrect: false, reason: `$${optWrong2}$ comes from multiplying the hypotenuse, $${base}$, by $\\sqrt{2}$ instead of dividing by $\\sqrt{2}$` },
+      { text: optWrong3, isCorrect: false, reason: `$${optWrong3}$ is the length of the hypotenuse, not a leg` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -79,22 +81,9 @@ export const generator_1354 = {
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct.
-
-1. **Set up the Perimeter Formula:**
-   Let the length of a leg be $\\ell$. Since the triangle is an isosceles right triangle, the hypotenuse is $\\ell\\sqrt{2}$.
-   Perimeter $P = \\ell + \\ell + \\ell\\sqrt{2} = 2\\ell + \\ell\\sqrt{2} = \\ell(2 + \\sqrt{2})$.
-
-2. **Equate to the Given Value:**
-   The given perimeter factors as $\\left(${base} + ${base}\\sqrt{2}\\right) = ${base}\\left(1 + \\sqrt{2}\\right)$, so $\\ell\\left(2 + \\sqrt{2}\\right) = ${base}\\left(1 + \\sqrt{2}\\right)$.
-
-3. **Solve for $\\ell$:**
-   $\\ell = \\frac{${base}\\left(1 + \\sqrt{2}\\right)}{2 + \\sqrt{2}}$.
-   Rationalize by multiplying the numerator and denominator by $\\left(2 - \\sqrt{2}\\right)$:
-   $\\ell = \\frac{${base}\\left(1 + \\sqrt{2}\\right)\\left(2 - \\sqrt{2}\\right)}{\\left(2 + \\sqrt{2}\\right)\\left(2 - \\sqrt{2}\\right)}$.
-   The numerator simplifies to $\\ell = \\frac{${base}\\sqrt{2}}{2} = ${halfBase}\\sqrt{2}$, since the denominator equals $\\left(4 - 2\\right) = 2$.
-
-The distractor $\\ell = ${halfBase}$ drops the $\\sqrt{2}$ factor, $\\ell = ${base}\\sqrt{2}$ skips dividing by 2, and $\\ell = ${base}$ is just the perimeter coefficient.`
+      // Explanation was a markdown list with bold headings and a muddled
+      // "numerator simplifies to" step; now plain sentences with per choice reasons.
+      explanation: `Choice ${correctOption.letter} is correct. Let $\\ell$ be the length of each leg. In an isosceles right triangle the hypotenuse is $\\ell\\sqrt{2}$, so the perimeter is $\\ell + \\ell + \\ell\\sqrt{2} = \\ell\\left(2 + \\sqrt{2}\\right)$. Setting this equal to the given perimeter gives $\\ell\\left(2 + \\sqrt{2}\\right) = ${base} + ${base}\\sqrt{2} = ${base}\\left(1 + \\sqrt{2}\\right)$. Since $2 + \\sqrt{2} = \\sqrt{2}\\left(\\sqrt{2} + 1\\right)$, dividing both sides by $\\sqrt{2}\\left(1 + \\sqrt{2}\\right)$ gives $\\ell = \\frac{${base}}{\\sqrt{2}} = \\frac{${base}\\sqrt{2}}{2} = ${halfBase}\\sqrt{2}$ inches. As a check, the hypotenuse is $${halfBase}\\sqrt{2} \\cdot \\sqrt{2} = ${base}$, and the perimeter is $${halfBase}\\sqrt{2} + ${halfBase}\\sqrt{2} + ${base} = ${base} + ${base}\\sqrt{2}$. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
