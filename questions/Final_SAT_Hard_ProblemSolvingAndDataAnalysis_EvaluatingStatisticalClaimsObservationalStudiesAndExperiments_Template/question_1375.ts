@@ -5,7 +5,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1375
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [hours: 3-5 vs >5, points: 6-13 vs 14+, counts: 6,4,10,4,26,30,10,30,40]
  * - Difficulty factors: [Table interpretation, understanding sampling scope vs subset shown]
@@ -23,112 +23,111 @@ export const generator_1375 = {
     skill: "Evaluating Statistical Claims Observational Studies And Experiments",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
     // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Generate table data - need values that create a 2x2 contingency table with totals
-    // Original structure: 3-5 hours vs >5 hours, and 6-13 points vs 14+ points
-    
-    const lowHoursMin = getRandomInt(2, 4); // "at least X" threshold
-    const midHours = getRandomInt(lowHoursMin + 1, lowHoursMin + 3); // 3-5 range start
-    
+    // Fixed: the points column used the HOURS threshold as its lower end ("4 to 17 problem
+    // scores"), and the hour rows started above the stated "at least X hours" cut, so teams
+    // with exactly X hours were missing. The rows now start at X and the point columns cover
+    // every score. Contexts like "match ratings a team scores" did not make sense; all
+    // contexts now count points.
+    const minHours = getRandomInt(2, 4); // the table shows teams with at least this many hours
+    const scoreThreshold = getRandomInt(10, 18);
+
     // Cell counts for the table
     const cell1 = getRandomInt(4, 8); // low hours, low points
     const cell2 = getRandomInt(2, 6); // low hours, high points
     const row1Total = cell1 + cell2;
-    
+
     const cell3 = getRandomInt(2, 6); // high hours, low points
     const cell4 = getRandomInt(20, 32); // high hours, high points (larger to show trend)
     const row2Total = cell3 + cell4;
-    
+
     const col1Total = cell1 + cell3;
     const col2Total = cell2 + cell4;
-    const grandTotal = row1Total + row2Total;
-    
-    // Randomize context
-    const contexts = [
-      { event: "trivia tournament", variable1: "points scored", variable2: "hours practiced" },
-      { event: "debate competition", variable1: "round scores", variable2: "weekly preparation hours" },
-      { event: "chess tournament", variable1: "match ratings", variable2: "study hours" },
-      { event: "coding competition", variable1: "problem scores", variable2: "practice hours" }
-    ];
-    const context = getRandomElement(contexts);
-    
-    const scoreThreshold = getRandomInt(10, 18); // threshold for point categories
-    
+    const shownTotal = row1Total + row2Total;
+    // The whole sample also has teams that practiced fewer than minHours hours.
+    const sampleSize = shownTotal + getRandomInt(8, 20);
+
+    const events = ["trivia tournament", "quiz bowl tournament", "math competition", "coding competition"];
+    const event = getRandomElement(events);
+
     // STEP 2: Build HTML table string
+    const cell = 'style="border: 1px solid currentColor; padding: 8px;"';
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto; text-align: center;">
       <thead>
         <tr>
-          <th style="border: 1px solid currentColor; padding: 8px;">${context.variable2}</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">${lowHoursMin} to ${scoreThreshold - 1} ${context.variable1}</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">${scoreThreshold} or more ${context.variable1}</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">Total</th>
+          <th ${cell}>Weekly practice</th>
+          <th ${cell}>Fewer than ${scoreThreshold} points</th>
+          <th ${cell}>${scoreThreshold} or more points</th>
+          <th ${cell}>Total</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td style="border: 1px solid currentColor; padding: 8px;">${midHours} to ${midHours + 2} hours</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${cell1}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${cell2}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${row1Total}</td>
+          <td ${cell}>${minHours} to ${minHours + 2} hours</td>
+          <td ${cell}>${cell1}</td>
+          <td ${cell}>${cell2}</td>
+          <td ${cell}>${row1Total}</td>
         </tr>
         <tr>
-          <td style="border: 1px solid currentColor; padding: 8px;">More than ${midHours + 2} hours</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${cell3}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${cell4}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${row2Total}</td>
+          <td ${cell}>More than ${minHours + 2} hours</td>
+          <td ${cell}>${cell3}</td>
+          <td ${cell}>${cell4}</td>
+          <td ${cell}>${row2Total}</td>
         </tr>
         <tr>
-          <td style="border: 1px solid currentColor; padding: 8px;">Total</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${col1Total}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${col2Total}</td>
-          <td style="border: 1px solid currentColor; padding: 8px;">${grandTotal}</td>
+          <td ${cell}>Total</td>
+          <td ${cell}>${col1Total}</td>
+          <td ${cell}>${col2Total}</td>
+          <td ${cell}>${shownTotal}</td>
         </tr>
       </tbody>
     </table>`;
-    
+
     // STEP 3: Create options with tracking
+    // Fixed: "The N teams in the sample" used the table total, which is only part of the sample;
+    // the sample size is now stated in the stem. Reasons were generic and now name each group.
     const optionsData = [
-      { 
-        text: `All teams in the ${context.event} that scored ${scoreThreshold} or more ${context.variable1} in the round`, 
+      {
+        text: `All teams in the ${event} that scored ${scoreThreshold} or more points in the round`,
         isCorrect: false,
-        reason: "the sample was selected from all teams, not just high-scoring teams"
+        reason: `the teams that scored ${scoreThreshold} or more points are only one column of the table, and the sample was chosen at random from all teams in the ${event}, not only from high scoring teams`
       },
-      { 
-        text: `The ${grandTotal} teams in the sample`, 
+      {
+        text: `The ${sampleSize} teams in the sample`,
         isCorrect: false,
-        reason: "results from a random sample can be generalized to the population, not just the sample itself"
+        reason: `the ${sampleSize} teams in the sample are only the teams that were studied, and because they were chosen at random, the results can be generalized beyond them to the whole population they were chosen from`
       },
-      { 
-        text: `The teams in the sample that practiced for at least ${lowHoursMin} hours per week`, 
+      {
+        text: `The ${shownTotal} teams in the sample that practiced for at least ${minHours} hours per week`,
         isCorrect: false,
-        reason: "results can be generalized to the full population, not just a subset of the sample"
+        reason: `the ${shownTotal} teams that practiced for at least ${minHours} hours per week are only the part of the sample shown in the table, which is even smaller than the whole sample of ${sampleSize} teams`
       },
-      { 
-        text: `All teams in the ${context.event}`, 
+      {
+        text: `All teams in the ${event}`,
         isCorrect: true,
-        reason: "since teams were selected at random from all teams in the tournament, results apply to all teams"
+        reason: ""
       }
     ];
-    
+
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
+
     // STEP 5: Return question data
     return {
-      questionText: `A ${context.event} organizer wanted to study the relationship between the number of ${context.variable1} a team scores in a round and the number of hours that a team practices each week. For the study, the organizer selected teams at random from all teams in a certain ${context.event}. The table displays the information for the teams in the sample that practiced for at least ${lowHoursMin} hours per week. Which of the following is the largest population to which the results of the study can be generalized?`,
+      questionText: `A ${event} organizer wanted to study the relationship between the number of points a team scores in a round and the number of hours that a team practices each week. For the study, the organizer selected ${sampleSize} teams at random from all teams in a certain ${event}. The table displays the information for the ${shownTotal} teams in the sample that practiced for at least ${minHours} hours per week. Which of the following is the largest population to which the results of the study can be generalized?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. ${correctOption.reason}. Choice ${incorrectOptions[0].letter} is incorrect because ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The results of a study that uses a random sample can be generalized to the population from which the sample was selected. The organizer selected the ${sampleSize} teams at random from all teams in the ${event}, so every team in the ${event} had a chance of being chosen. The table shows only the ${shownTotal} sampled teams that practiced for at least ${minHours} hours per week, but that is a choice about which data to display, not a limit on how the sample was chosen. Therefore, the largest population to which the results can be generalized is all teams in the ${event}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
