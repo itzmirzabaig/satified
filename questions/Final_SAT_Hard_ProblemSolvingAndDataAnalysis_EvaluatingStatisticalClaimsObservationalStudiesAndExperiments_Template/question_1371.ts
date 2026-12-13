@@ -5,7 +5,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1371
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [sample size: 40, positive responses: 32 (80%)]
  * - Difficulty factors: [Understanding sampling vs population, generalization limits]
@@ -13,6 +13,13 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Random sample from specific grade at specific school]
  * - Question type: [Conceptual - No figure needed]
  * - Figure generation: [None]
+ *
+ * Fix (review): the sample-only reason read "because represents the sample
+ * only" (no subject); grades were hyphenated ("sixth-grade students") and one
+ * topic was "after-school programs"; "technology use in classrooms were" broke
+ * subject verb agreement; the explanation quoted fragments of the stem. Now each
+ * topic carries its own verb and adjective, grades read "students in the sixth
+ * grade", and every reason is a full clause naming the group involved.
  */
 
 export const generator_1371 = {
@@ -23,72 +30,61 @@ export const generator_1371 = {
     skill: "Evaluating Statistical Claims Observational Studies And Experiments",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: 40 students, 32 said helpful (80%)
-    // We'll randomize sample size (30-60) and percentage (60-90%)
     const sampleSize = getRandomInt(30, 60);
     const percentPositive = getRandomInt(60, 90);
     const positiveResponses = Math.round(sampleSize * percentPositive / 100);
-    
-    // Randomize context elements
-    const grades = ["fourth-grade", "fifth-grade", "sixth-grade", "seventh-grade", "eighth-grade"];
-    const grade = getRandomElement(grades);
-    
-    const surveyTopics = [
-      "morning announcements",
-      "lunch menu options", 
-      "school library services",
-      "after-school programs",
-      "technology use in classrooms"
-    ];
-    const topic = getRandomElement(surveyTopics);
-    
-    const positiveAdjectives = ["helpful", "satisfactory", "useful", "beneficial", "enjoyable"];
-    const adjective = getRandomElement(positiveAdjectives);
-    
-    // STEP 2: Create options with tracking
+
+    const grade = getRandomElement(["fourth", "fifth", "sixth", "seventh", "eighth"]);
+    const gradeGroup = `students in the ${grade} grade`;
+
+    const topicData = getRandomElement([
+      { topic: "morning announcements", verb: "were", adjs: ["helpful", "useful", "informative"] },
+      { topic: "lunch menu options", verb: "were", adjs: ["satisfactory", "appealing", "healthy"] },
+      { topic: "school library services", verb: "were", adjs: ["helpful", "useful", "satisfactory"] },
+      { topic: "programs offered after school", verb: "were", adjs: ["enjoyable", "beneficial", "worthwhile"] },
+      { topic: "use of tablets in classrooms", verb: "was", adjs: ["helpful", "beneficial", "useful"] }
+    ]);
+    const adjective = getRandomElement(topicData.adjs);
+
     const optionsData = [
-      { 
-        text: `The ${sampleSize} students who were surveyed`, 
+      {
+        text: `The ${sampleSize} students who were surveyed`,
         isCorrect: false,
-        reason: "represents the sample only, not the largest applicable population"
+        reason: `the ${sampleSize} students who were surveyed are only the sample, and since they were selected at random, the results can be applied to the larger group they were drawn from`
       },
-      { 
-        text: `All ${grade} students at the school`, 
+      {
+        text: `All ${gradeGroup} at the school`,
         isCorrect: true,
-        reason: "this is the population from which the random sample was drawn"
+        reason: ''
       },
-      { 
-        text: "All students at the school", 
+      {
+        text: "All students at the school",
         isCorrect: false,
-        reason: "the sample only included one specific grade, so results cannot generalize to all grades"
+        reason: `the sample included only ${gradeGroup}, so students in other grades at the school had no chance of being selected`
       },
-      { 
-        text: `All ${grade} students in the county in which the school is located`, 
+      {
+        text: `All ${gradeGroup} in the county in which the school is located`,
         isCorrect: false,
-        reason: "the sample was taken from only one school, not all schools in the county"
+        reason: `the sample was drawn from only one school, so ${gradeGroup} at other schools in the county had no chance of being selected`
       }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
+
     return {
-      questionText: `A sample of ${sampleSize} ${grade} students was selected at random from a certain school. The ${sampleSize} students completed a survey about the ${topic}, and ${positiveResponses} thought the ${topic} were ${adjective}. Which of the following is the largest population to which the results of the survey can be applied?`,
+      questionText: `A sample of ${sampleSize} ${gradeGroup} was selected at random from a certain school. The ${sampleSize} students completed a survey about the ${topicData.topic}, and ${positiveResponses} of them said the ${topicData.topic} ${topicData.verb} ${adjective}. Which of the following is the largest population to which the results of the survey can be applied?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The question asks to identify the largest population to which the survey results can be generalized. The sample was drawn specifically from "${grade} students" at "a certain school". Since the sample was randomly selected from this specific group, the results can be generalized to all ${grade} students at that school. Choice ${incorrectOptions[0].letter} is incorrect because ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. Results from a random sample can be applied to the population the sample was selected from, but not to any larger group. The ${sampleSize} students were selected at random from the ${gradeGroup} at one school, so the largest population to which the results can be applied is all ${gradeGroup} at that school. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
