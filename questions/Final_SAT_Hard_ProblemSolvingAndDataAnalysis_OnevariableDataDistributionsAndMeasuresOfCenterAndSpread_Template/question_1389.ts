@@ -39,7 +39,7 @@ export const generator_1389 = {
 
     let tries = 0;
     let ready = false;
-    while (!ready && tries++ < 50) {
+    while (!ready && tries++ < 200) {
       count = getRandomInt(15, 25);
       originalMean10 = getRandomInt(50, 100);        // 5.0 – 10.0 years
       const drop10 = getRandomInt(2, 5);             // mean falls by 0.2 – 0.5
@@ -52,7 +52,11 @@ export const generator_1389 = {
       // Distractors (integer tenths):
       dA10 = drop10;                                             // just the change in mean
       dB10 = drop10 * count;                                     // used original count for the reduced group
-      dC10 = years10 + getRandomInt(1, 5) * 10;                 // a few whole years too high
+      // Review fix: this used to be the answer plus a random number of whole years (not a real
+      // slip, and its reason was false). Now it is the direction slip: the correct value is
+      // originalMean + (count - 1) * drop, and a student who thinks the employee who left was
+      // BELOW the mean subtracts the total drop instead.
+      dC10 = originalMean10 - drop10 * (count - 1);
 
       const vals = [years10, dA10, dB10, dC10];
       const distinct = new Set(vals).size === 4;
@@ -61,22 +65,25 @@ export const generator_1389 = {
     }
 
     if (!ready) {
-      count = 20; originalMean10 = 67; newMean10 = 63;
-      years10 = originalMean10 * count - newMean10 * (count - 1); // 152 -> 15.2
-      dA10 = 4;                                                   // 0.4
-      dB10 = 4 * count;                                           // 8.0
-      dC10 = years10 + 30;                                        // 18.2
+      count = 15; originalMean10 = 80; newMean10 = 78;
+      years10 = originalMean10 * count - newMean10 * (count - 1); // 108 -> 10.8
+      dA10 = 2;                                                   // 0.2
+      dB10 = 2 * count;                                           // 3.0
+      dC10 = originalMean10 - 2 * (count - 1);                    // 5.2
     }
 
     const originalTotal10 = originalMean10 * count;
     const newTotal10 = newMean10 * (count - 1);
 
     const answerText = fmt(years10);
+    // Review fix: reasons named no values and were joined with semicolons; the multiplications
+    // and subtraction in the explanation were plain text. Each reason now shows how its value arises.
+    const o = fmt(originalMean10), nm = fmt(newMean10), dr = fmt(originalMean10 - newMean10);
     const optionsData = [
-      { text: fmt(dA10), isCorrect: false, reason: "this is only the change in the mean, not the years worked by the employee who left" },
-      { text: fmt(dB10), isCorrect: false, reason: "this assumes there were still the original number of employees after one left" },
-      { text: fmt(dC10), isCorrect: false, reason: "this also comes from using the wrong employee count in the subtraction" },
-      { text: answerText, isCorrect: true }
+      { text: fmt(dA10), isCorrect: false, reason: `${fmt(dA10)} is only the drop in the mean, $${o} - ${nm}$, not the number of years worked by the employee who left` },
+      { text: fmt(dB10), isCorrect: false, reason: `${fmt(dB10)} is $${count}(${o}) - ${count}(${nm})$, which uses ${count} employees for the new total as well, but only ${count - 1} employees remain` },
+      { text: fmt(dC10), isCorrect: false, reason: `${fmt(dC10)} is $${o} - ${count - 1}(${dr})$, which subtracts the total drop instead of adding it, but since the mean went down, the employee who left had worked more than ${o} years, not fewer` },
+      { text: answerText, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -93,7 +100,7 @@ export const generator_1389 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: answerText,
-      explanation: `Choice ${correctLetter} is correct. The total years worked by all ${count} employees is ${fmt(originalMean10)} × ${count} = ${fmt(originalTotal10)} years. After the employee left, the remaining ${count - 1} employees have worked ${fmt(newMean10)} × ${count - 1} = ${fmt(newTotal10)} years in total. Therefore, the employee who left had worked ${fmt(originalTotal10)} − ${fmt(newTotal10)} = ${answerText} years. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The total number of years worked by all ${count} employees is $${o} \\times ${count} = ${fmt(originalTotal10)}$ years. After the employee left, the remaining ${count - 1} employees have worked a total of $${nm} \\times ${count - 1} = ${fmt(newTotal10)}$ years. So the employee who left had worked $${fmt(originalTotal10)} - ${fmt(newTotal10)} = ${answerText}$ years. ${incorrectOptions.map(x => `Choice ${x.letter} is incorrect because ${x.reason}.`).join(' ')}`
     };
   }
 };
