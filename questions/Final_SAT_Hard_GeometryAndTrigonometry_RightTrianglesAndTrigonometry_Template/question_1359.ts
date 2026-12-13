@@ -52,19 +52,10 @@ export const generator_1359 = {
       figureCode: null,
       options: [], // Fill in the blank
       correctAnswer: `${oppositeToK}/${hypotenuse}`,
-      explanation: `It is given that angle $J$ is the right angle in triangle $JKL$. Therefore, the angles $K$ and $L$ are the acute angles of the triangle and are complementary ($K + L = 90^{\\circ}$).
-      
-For complementary angles, the cosine of one angle is equal to the sine of the other, but simpler:
-$\\cos(K) = \\frac{\\text{Adjacent to } K}{\\text{Hypotenuse}} = \\frac{JK}{KL} = \\frac{${adjacentToK}}{${hypotenuse}}$.
-
-To find $\\cos(L)$, we need the side adjacent to $L$, which is $JL$.
-By the Pythagorean theorem: $JK^2 + JL^2 = KL^2$.
-Using the ratio values: $(${adjacentToK})^2 + JL^2 = (${hypotenuse})^2$
-$${adjacentToK*adjacentToK} + JL^2 = ${hypotenuse*hypotenuse}$
-$JL^2 = ${hypotenuse*hypotenuse} - ${adjacentToK*adjacentToK} = ${oppositeToK*oppositeToK}$
-$JL = ${oppositeToK}$.
-
-Therefore, $\\cos(L) = \\frac{\\text{Adjacent to } L}{\\text{Hypotenuse}} = \\frac{JL}{KL} = \\frac{${oppositeToK}}{${hypotenuse}}$.`
+      // Was broken over many lines, did not start with the answer, said "but
+      // simpler:", and treated the ratio values as the actual side lengths.
+      // Now plain sentences with a scale factor k.
+      explanation: `The correct answer is $\\frac{${oppositeToK}}{${hypotenuse}}$. Since angle $J$ is the right angle, $\\overline{KL}$ is the hypotenuse, $\\overline{JK}$ is the leg adjacent to angle $K$, and $\\overline{JL}$ is the leg adjacent to angle $L$. Since $\\cos(K) = \\frac{JK}{KL} = \\frac{${adjacentToK}}{${hypotenuse}}$, the sides can be written as $JK = ${adjacentToK}k$ and $KL = ${hypotenuse}k$ for some positive number $k$. By the Pythagorean theorem, $JL^2 = KL^2 - JK^2 = ${hypotenuse * hypotenuse}k^2 - ${adjacentToK * adjacentToK}k^2 = ${oppositeToK * oppositeToK}k^2$, so $JL = ${oppositeToK}k$. Therefore $\\cos(L) = \\frac{JL}{KL} = \\frac{${oppositeToK}k}{${hypotenuse}k} = \\frac{${oppositeToK}}{${hypotenuse}}$.`
     };
   }
 };
