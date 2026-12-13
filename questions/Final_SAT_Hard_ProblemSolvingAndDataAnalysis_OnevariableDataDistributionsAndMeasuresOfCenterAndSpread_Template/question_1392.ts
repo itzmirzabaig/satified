@@ -1,15 +1,15 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1392
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [scores 2-10, different frequencies for groups A and B]
- * - Difficulty factors: [Calculating medians from frequency tables, finding difference]
+ * - Number ranges: [7 consecutive scores starting at 1-4, frequencies for groups A and B]
+ * - Difficulty factors: [Finding medians from a frequency table, finding the difference]
  * - Distractor patterns: [N/A - fill in blank]
- * - Constraints: [Group A has 9 values (median is 5th), Group B has 11 values (median is 6th)]
- * - Question type: [Table→Fill in the blank]
+ * - Constraints: [Odd totals so each median is one score; median of B greater than median of A]
+ * - Question type: [Table -> Fill in the blank]
  */
 
 export const generator_1392 = {
@@ -20,75 +20,84 @@ export const generator_1392 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate score values
+    // STEP 1: Score values
     const minScore = getRandomInt(1, 4);
-    const scores = Array.from({length: 7}, (_, i) => minScore + i);
-    
-    // STEP 2: Generate frequencies for Group A (9 total, median at position 5)
-    // Ensure median is one of the lower values
-    let valid = false;
+    const scores = Array.from({ length: 7 }, (_, i) => minScore + i);
+
+    // STEP 2: Frequencies for groups A and B.
+    // Review fix: frequencies were drawn independently and kept only when group A totaled exactly 9
+    // and group B exactly 11, which failed about 70 percent of the time, so most draws showed the
+    // same fallback table with answer 2. The explanation also wrote every position with "th" and
+    // used a plain text minus sign. Now each group's odd total (A: 9 to 15, B: 11 to 17) is spread
+    // over the scores directly, redrawn until B's median is greater, and the explanation counts up
+    // to each median with correct ordinals and math for the subtraction.
+    const ordinal = (k: number): string => {
+      const t = k % 100;
+      if (t >= 11 && t <= 13) return `${k}th`;
+      const u = k % 10;
+      return `${k}${u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'}`;
+    };
+    const spread = (total: number, shift: number): number[] => {
+      // weights favor the middle scores, shifted up for group B
+      const w = scores.map((_, i) => Math.max(0.3, 3 - Math.abs(i - 3 - shift)));
+      const sumW = w.reduce((a, b) => a + b, 0);
+      const f = scores.map(() => 0);
+      for (let k = 0; k < total; k++) {
+        let r = Math.random() * sumW;
+        let i = 0;
+        while (r > w[i] && i < w.length - 1) { r -= w[i]; i++; }
+        f[i]++;
+      }
+      return f;
+    };
+    const medianOf = (f: number[], total: number): { value: number; idx: number } => {
+      const pos = (total + 1) / 2;
+      let cum = 0;
+      for (let i = 0; i < f.length; i++) {
+        cum += f[i];
+        if (cum >= pos) return { value: scores[i], idx: i };
+      }
+      return { value: scores[scores.length - 1], idx: scores.length - 1 };
+    };
+
     let freqA: number[] = [];
     let freqB: number[] = [];
-    let totalA = 0;
-    let totalB = 0;
-    let medianA = 0;
-    let medianB = 0;
-    let difference = 0;
-    let attempts = 0;
-    
-    while (!valid && attempts < 100) {
-      freqA = scores.map(() => getRandomInt(0, 3));
-      totalA = freqA.reduce((a, b) => a + b, 0);
-      
-      if (totalA === 9) {
-        // Find median of A
-        let cumA = 0;
-        for (let i = 0; i < freqA.length; i++) {
-          cumA += freqA[i];
-          if (cumA >= 5) {
-            medianA = scores[i];
-            break;
-          }
-        }
-        
-        // STEP 3: Generate frequencies for Group B (11 total, median at position 6)
-        // Ensure median is higher than A's median
-        freqB = scores.map(() => getRandomInt(0, 4));
-        totalB = freqB.reduce((a, b) => a + b, 0);
-        
-        if (totalB === 11) {
-          let cumB = 0;
-          for (let i = 0; i < freqB.length; i++) {
-            cumB += freqB[i];
-            if (cumB >= 6) {
-              medianB = scores[i];
-              break;
-            }
-          }
-          
-          if (medianB > medianA) {
-            difference = medianB - medianA;
-            valid = true;
-          }
-        }
-      }
-      attempts++;
+    let totalA = 9;
+    let totalB = 11;
+    let mA = { value: 0, idx: 0 };
+    let mB = { value: 0, idx: 0 };
+    for (let attempts = 0; attempts < 500; attempts++) {
+      totalA = 2 * getRandomInt(4, 7) + 1;
+      totalB = 2 * getRandomInt(5, 8) + 1;
+      freqA = spread(totalA, getRandomInt(-1, 0));
+      freqB = spread(totalB, getRandomInt(0, 1));
+      mA = medianOf(freqA, totalA);
+      mB = medianOf(freqB, totalB);
+      if (mB.value > mA.value) break;
     }
-    
-    // Fallback if no valid configuration found
-    if (!valid) {
-      freqA = [0, 2, 3, 2, 1, 1, 0]; // Sum = 9, median at score 4
-      freqB = [0, 0, 2, 3, 3, 2, 1]; // Sum = 11, median at score 6
+    if (!(mB.value > mA.value)) {
+      freqA = [0, 2, 3, 2, 1, 1, 0]; // 9 values, 5th is minScore + 2
+      freqB = [0, 0, 2, 3, 3, 2, 1]; // 11 values, 6th is minScore + 4
       totalA = 9;
       totalB = 11;
-      medianA = minScore + 2;
-      medianB = minScore + 4;
-      difference = 2;
+      mA = medianOf(freqA, totalA);
+      mB = medianOf(freqB, totalB);
     }
-    
-    // STEP 4: Build table HTML
+    const medianA = mA.value;
+    const medianB = mB.value;
+    const difference = medianB - medianA;
+
+    const countUp = (f: number[], total: number, m: { value: number; idx: number }, name: string): string => {
+      const below = f.slice(0, m.idx).reduce((a, b) => a + b, 0);
+      const upTo = below + f[m.idx];
+      const pos = (total + 1) / 2;
+      const belowText = below === 0 ? 'no scores are' : below === 1 ? 'there is 1 score' : `there are ${below} scores`;
+      return `Group ${name} has $${f.filter(x => x > 0).join(' + ')} = ${total}$ scores, so its median is the ${ordinal(pos)} score in order. Counting up from the lowest score, ${belowText} less than ${m.value} and ${upTo} scores are ${m.value} or less, so the ${ordinal(pos)} score is ${m.value}.`;
+    };
+
+    // STEP 3: Table
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
   <thead>
     <tr>
@@ -106,14 +115,13 @@ export const generator_1392 = {
     </tr>`).join('')}
   </tbody>
 </table>`;
-    
-    // STEP 5: Return question data
+
     return {
       questionText: "The table shows the frequency distribution of scores for group A and group B. The median of group B is how much greater than the median of group A?",
       figureCode: tableCode,
       options: [],
       correctAnswer: difference.toString(),
-      explanation: `The correct answer is ${difference}. Group A has ${totalA} values, so the median is the ${Math.ceil(totalA/2)}th value, which is ${medianA}. Group B has ${totalB} values, so the median is the ${Math.ceil(totalB/2)}th value, which is ${medianB}. The difference is ${medianB} - ${medianA} = ${difference}.`
+      explanation: `The correct answer is ${difference}. ${countUp(freqA, totalA, mA, 'A')} ${countUp(freqB, totalB, mB, 'B')} So the median of group B is $${medianB} - ${medianA} = ${difference}$ greater than the median of group A.`
     };
   }
 };
