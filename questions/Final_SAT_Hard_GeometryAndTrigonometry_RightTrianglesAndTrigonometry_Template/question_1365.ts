@@ -38,25 +38,31 @@ export const generator_1365 = {
     const triple = getRandomElement(primitiveTriples) as [number, number, number];
     const scaleFactor = getRandomInt(2, 5);
     
-    const shorterLeg = triple[0] * scaleFactor;
-    const longerLeg = triple[1] * scaleFactor;
+    // Before: sin(B) always used the shorter leg (BC was always the longer leg),
+    // the explanation did not open with the answer, and the figure was blue.
+    // Now the opposite leg AC is the shorter or the longer leg at random.
+    const oppIsShort = Math.random() < 0.5;
+    const oppPrim = oppIsShort ? triple[0] : triple[1];
+    const acLen = oppPrim * scaleFactor;                                   // AC, opposite angle B
+    const bcLen = (oppIsShort ? triple[1] : triple[0]) * scaleFactor;      // BC, adjacent to angle B (the answer)
     const hypotenuse = triple[2] * scaleFactor;
-    
-    // Use shorter leg as opposite side in sin ratio
-    const numerator = triple[0];
+
+    // Numbers of 1,000 or more inside math get a {,} thousands separator.
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const numerator = oppPrim;
     const denominator = triple[2];
-    
+
     // Right triangle ABC: right angle at C. B at bottom-left, C at bottom-right
-    // (end of the longer horizontal leg BC), A directly above C (shorter vertical
-    // leg CA). Hypotenuse AB is labeled with its length. Plain SVG, pixel space.
+    // (horizontal leg BC), A directly above C (vertical leg CA), drawn to scale
+    // and fitted inside the viewBox. Hypotenuse AB is labeled with its length.
     const W = 450, H = 300;
-    const bx = 70,  by = 240;                 // B (bottom-left)
-    const sc = 300 / hypotenuse;              // scale so hypotenuse spans ~300px horizontally worth of legs
-    const cx = bx + longerLeg * sc, cy = by;  // C (right angle, end of BC)
-    const ax = cx,                  ay = by - shorterLeg * sc; // A (top)
+    const sc = Math.min(320 / bcLen, 220 / acLen);
+    const bx = (W - bcLen * sc) / 2, by = 260; // B (bottom-left)
+    const cx = bx + bcLen * sc, cy = by;       // C (right angle, end of BC)
+    const ax = cx,              ay = by - acLen * sc; // A (top)
     const rm = 14;                            // right-angle marker (px)
     const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">`
-      + `<polygon points="${bx},${by} ${cx},${cy} ${ax},${ay}" fill="#3b82f6" fill-opacity="0.08" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>`
+      + `<polygon points="${bx},${by} ${cx},${cy} ${ax},${ay}" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`
       + `<path d="M ${cx - rm},${cy} L ${cx - rm},${cy - rm} L ${cx},${cy - rm}" fill="none" stroke="currentColor" stroke-width="1.2"/>`
       + `<circle cx="${bx}" cy="${by}" r="3" fill="currentColor"/>`
       + `<circle cx="${cx}" cy="${cy}" r="3" fill="currentColor"/>`
@@ -71,8 +77,8 @@ export const generator_1365 = {
       questionText: `In the right triangle $ABC$ shown, the right angle is at $C$ and $\\sin(B) = \\frac{${numerator}}{${denominator}}$. What is the length of side $\\overline{BC}$?`,
       figureCode: mafsCode,
       options: [], // Fill in the blank
-      correctAnswer: longerLeg.toString(),
-      explanation: `The sine of angle $B$ is the ratio of the opposite side ($AC$) to the hypotenuse ($AB$). Given $\\sin(B) = \\frac{${numerator}}{${denominator}}$ and $AB = ${hypotenuse}$, then $\\frac{AC}{${hypotenuse}} = \\frac{${numerator}}{${denominator}} \\implies AC = ${shorterLeg}$. By the Pythagorean theorem, $BC = \\sqrt{${hypotenuse}^2 - ${shorterLeg}^2} = \\sqrt{${hypotenuse * hypotenuse} - ${shorterLeg * shorterLeg}} = \\sqrt{${longerLeg * longerLeg}} = ${longerLeg}$.`
+      correctAnswer: bcLen.toString(),
+      explanation: `The correct answer is ${bcLen}. The sine of angle $B$ is the ratio of the side opposite angle $B$, which is $AC$, to the hypotenuse $AB$. The figure shows $AB = ${hypotenuse}$, so $\\frac{AC}{${hypotenuse}} = \\frac{${numerator}}{${denominator}}$, which gives $AC = ${acLen}$. By the Pythagorean theorem, $BC = \\sqrt{${hypotenuse}^2 - ${acLen}^2} = \\sqrt{${m(hypotenuse * hypotenuse)} - ${m(acLen * acLen)}} = \\sqrt{${m(bcLen * bcLen)}} = ${bcLen}$.`
     };
   }
 };
