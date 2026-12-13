@@ -26,9 +26,17 @@ export const generator_1408 = {
   
   generate: (): QuestionData => {
     // STEP 1: Generate random values
-    const wholesalePrice = getRandomInt(4, 15);
-    const markupPct = getRandomInt(220, 350);
-    const discountOff = getRandomInt(70, 90);
+    // Before, the discounted price was usually a fraction of a cent (31.60 x 0.19 = 6.004)
+    // and the explanation showed it rounded as if exact ("= 6.00 dollars (rounded to the
+    // nearest cent)") although the stem never asks for rounding; its prose also read "so the
+    // retail price = ... dollars". Now draws repeat until the discounted price is a whole
+    // number of cents, so the answer is exact, and the explanation is written in sentences.
+    let wholesalePrice = 0, markupPct = 0, discountOff = 0;
+    do {
+      wholesalePrice = getRandomInt(4, 15);
+      markupPct = getRandomInt(220, 350);
+      discountOff = getRandomInt(70, 90);
+    } while ((wholesalePrice * markupPct * (100 - discountOff)) % 100 !== 0);
     const keepPct = 100 - discountOff; // percent of retail the customer pays
 
     // STEP 2: Calculate prices with EXACT integer-cent arithmetic.
@@ -49,8 +57,8 @@ export const generator_1408 = {
       questionText: `A gift shop buys souvenirs at a wholesale price of \\$${wholesalePrice.toFixed(2)} each and resells them each at a retail price that is ${markupPct}% of the wholesale price. At the end of the season, any remaining souvenirs are marked at a discounted price that is ${discountOff}% off the retail price. What is the discounted price of each remaining souvenir, in dollars?`,
       figureCode: null,
       options: [], // Fill-in-the-blank
-      correctAnswer: discountedPrice.toString(),
-      explanation: `The retail price is ${markupPct}% of \\$${wholesalePrice.toFixed(2)}, so the retail price $= ${wholesalePrice.toFixed(2)} \\times ${markupPct / 100} = ${retailStr}$ dollars. A discount of ${discountOff}% off means the customer pays $(100 - ${discountOff})\\% = ${keepPct}\\%$ of the retail price, so the discounted price $= ${retailStr} \\times ${keepFactor} = ${discountedStr}$ dollars (rounded to the nearest cent).`
+      correctAnswer: discountedStr,
+      explanation: `The correct answer is ${discountedStr}. The retail price is ${markupPct}% of the wholesale price of \\$${wholesalePrice.toFixed(2)}, which is $${markupPct / 100} \\times ${wholesalePrice.toFixed(2)} = ${retailStr}$, or \\$${retailStr}. A discount of ${discountOff}% off the retail price means the customer pays $100\\% - ${discountOff}\\% = ${keepPct}\\%$ of the retail price. So the discounted price is $${keepFactor} \\times ${retailStr} = ${discountedStr}$, or \\$${discountedStr}.`
     };
   }
 };
