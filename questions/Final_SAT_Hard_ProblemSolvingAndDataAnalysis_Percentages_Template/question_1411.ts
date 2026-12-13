@@ -44,32 +44,36 @@ export const generator_1411 = {
     // Wrong: reported the amount of the increase (result - x) instead of x.
     let increaseAmount = 0;
 
-    let tries = 0;
+    // Before, one wrong choice was Math.round(result / (p/100)) (50 / 4 = 12.5 shown as 13)
+    // while its reason claimed it was p% of the result (which would be 200); the reasons began
+    // with "it" instead of the value, "50 - 10" sat in plain text, and the redraw loop could
+    // give up after 50 tries. Now x is a multiple of m - 1 so that slip is a whole number,
+    // every reason names its value, and the loop always ends with four distinct choices
+    // (they can never coincide: x, xm/(m - 1), xm^2 and x(m - 1) differ for m = 3 to 6).
     do {
       multiplier = getRandomElement([3, 4, 5, 6]); // p = 200%, 300%, 400%, 500%
       increasePct = (multiplier - 1) * 100;
       x = getRandomInt(6, 30);
       result = x * multiplier;
 
-      forgotOriginal = Math.round(result / (increasePct / 100)); // = result*100/p
-      multiplied = result * multiplier;                          // result * growth factor
-      increaseAmount = result - x;                               // = x*(m-1)
-      tries++;
+      forgotOriginal = result / (multiplier - 1);   // = result*100/p, treats result as p% of x
+      multiplied = result * multiplier;             // result * growth factor
+      increaseAmount = result - x;                  // = x*(m-1)
     } while (
-      tries < 50 &&
+      !Number.isInteger(forgotOriginal) ||
       new Set([x, forgotOriginal, multiplied, increaseAmount]).size !== 4
     );
 
     const optionsData = [
       { value: x, isCorrect: true, reason: "" },
-      { value: forgotOriginal, isCorrect: false, reason: `results from finding ${increasePct}% of ${result} instead of dividing by $\\left(1 + \\frac{${increasePct}}{100}\\right)$` },
-      { value: multiplied, isCorrect: false, reason: "results from multiplying by the growth factor instead of dividing by it" },
-      { value: increaseAmount, isCorrect: false, reason: `is the amount of the increase, ${result} - ${x}, rather than the original quantity $x$` },
+      { value: forgotOriginal, isCorrect: false, reason: `${forgotOriginal} is the solution of $\\frac{${increasePct}}{100}x = ${result}$, which treats ${result} as ${increasePct}% of $x$ and leaves out the original $x$ that the increase is added to` },
+      { value: multiplied, isCorrect: false, reason: `${multiplied.toLocaleString('en-US')} is $${result} \\cdot ${multiplier}$, which multiplies ${result} by the growth factor ${multiplier} instead of dividing by it` },
+      { value: increaseAmount, isCorrect: false, reason: `${increaseAmount} is the amount of the increase, $${result} - ${x}$, rather than the original quantity $x$` },
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
-      text: opt.value.toString(),
+      text: opt.value.toLocaleString('en-US'), // result times the growth factor can pass 1,000
       letter: String.fromCharCode(65 + index),
     }));
 
@@ -82,7 +86,7 @@ export const generator_1411 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Increasing $x$ by ${increasePct}% means $x + \\frac{${increasePct}}{100}x = ${result}$, which is $\\left(1 + \\frac{${increasePct}}{100}\\right)x = ${result}$, or $x \\cdot ${multiplier} = ${result}$. Dividing both sides by ${multiplier} gives $x = \\frac{${result}}{${multiplier}} = ${x}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Increasing $x$ by ${increasePct}% means $x + \\frac{${increasePct}}{100}x = ${result}$, which is $\\left(1 + \\frac{${increasePct}}{100}\\right)x = ${result}$, or $x \\cdot ${multiplier} = ${result}$. Dividing both sides by ${multiplier} gives $x = \\frac{${result}}{${multiplier}} = ${x}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
