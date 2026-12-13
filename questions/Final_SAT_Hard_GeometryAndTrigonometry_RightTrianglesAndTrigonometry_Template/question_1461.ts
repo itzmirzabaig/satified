@@ -82,16 +82,10 @@ export const generator_1461 = {
       figureCode: svgCode,
       options: [], // Fill in the blank
       correctAnswer: perimeter.toString(),
-      explanation: `
-1. **Recall Formula:**
-   The height $h$ of an equilateral triangle with side length $s$ is given by $h = \\frac{s\\sqrt{3}}{2}$.
-
-2. **Solve for Side Length ($s$):**
-   We are given $h = ${k}\\sqrt{3}$.
-   $\\frac{s\\sqrt{3}}{2} = ${k}\\sqrt{3}$    $\\frac{s}{2} = ${k}$    $s = ${2 * k}$ 
-3. **Calculate Perimeter:**
-   The perimeter of an equilateral triangle is $3s$.
-   $Perimeter = 3(${2 * k}) = ${perimeter}$.`
+      // Fix (review): the explanation did not start with the answer and used
+      // markdown bold, numbered lines and the word Perimeter typeset as italic
+      // math. Now plain sentences opening with The correct answer is N.
+      explanation: `The correct answer is ${perimeter}. The height $h$ of an equilateral triangle with side length $s$ is $h = \\frac{s\\sqrt{3}}{2}$. The height is $${k}\\sqrt{3}$, so $\\frac{s\\sqrt{3}}{2} = ${k}\\sqrt{3}$. Dividing both sides by $\\sqrt{3}$ gives $\\frac{s}{2} = ${k}$, so $s = ${2 * k}$. The perimeter of an equilateral triangle is $3s$, so the perimeter is $3(${2 * k}) = ${perimeter}$.`
     };
   }
 };
