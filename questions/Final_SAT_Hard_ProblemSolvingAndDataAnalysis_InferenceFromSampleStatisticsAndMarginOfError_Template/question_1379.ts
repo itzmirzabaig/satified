@@ -60,28 +60,37 @@ export const generator_1379 = {
     
     // STEP 4: Generate answer choices with clear reasoning
     // D: Claims value outside interval is "doubtful" - CORRECT interpretation
-    const outsideValue = upperBound + getRandomInt(2, 4); // Value outside upper bound
-    
+    // Fixed: the doubtful value was always above the interval and the "is exactly" choice was
+    // always the upper bound; both are now randomized. The reason for the "not possible" choice
+    // said values in the interval are possible, but that choice is about values BELOW the
+    // interval; the reasons now name the values and the real slip.
+    const outsideAbove = getRandomElement([true, false]);
+    const outsideValue = outsideAbove ? upperBound + getRandomInt(2, 4) : lowerBound - getRandomInt(2, 4);
+    const exactValue = getRandomElement([upperBound, heavyTexterPercent]);
+    const exactReason = exactValue === heavyTexterPercent
+      ? `${exactValue}% is only the estimate from the sample, and the margin of error of ${marginOfError}% means the percent of all US teens is likely somewhere from ${lowerBound}% to ${upperBound}%, not known exactly`
+      : `${exactValue}% is only the upper end of the likely interval from ${lowerBound}% to ${upperBound}%, and the margin of error does not say which value in that interval is the true percent`;
+
     const optionsData = [
-      { 
-        text: `Approximately ${marginOfError}% of the teens in the study who are classified as heavy texters are not really heavy texters.`, 
+      {
+        text: `Approximately ${marginOfError}% of the teens in the study who are classified as heavy texters are not really heavy texters.`,
         isCorrect: false,
-        reason: "the margin of error doesn't provide information about misclassification in the study"
-      },
-      { 
-        text: `It is not possible that the percent of all US teens who are heavy texters is less than ${lowerBound}%.`, 
-        isCorrect: false,
-        reason: "values within the margin of error interval are possible, not impossible"
+        reason: `the margin of error of ${marginOfError}% describes how far the sample estimate of ${heavyTexterPercent}% is likely to be from the percent for all US teens, not how many teens in the study were classified incorrectly`
       },
       {
-        text: `The percent of all US teens who are heavy texters is ${upperBound}%.`,
+        text: `It is not possible that the percent of all US teens who are heavy texters is less than ${lowerBound}%.`,
         isCorrect: false,
-        reason: `while ${upperBound}% is within the confidence interval, any value in the interval is plausible and the exact population value is not determined`
+        reason: `a percent less than ${lowerBound}% is outside the likely interval and so is unlikely, but a margin of error does not rule it out completely, so "not possible" is too strong`
       },
-      { 
-        text: `It is doubtful that the percent of all US teens who are heavy texters is ${outsideValue}%.`, 
+      {
+        text: `The percent of all US teens who are heavy texters is ${exactValue}%.`,
+        isCorrect: false,
+        reason: exactReason
+      },
+      {
+        text: `It is doubtful that the percent of all US teens who are heavy texters is ${outsideValue}%.`,
         isCorrect: true,
-        reason: `${outsideValue}% is outside the confidence interval of ${lowerBound}% to ${upperBound}%`
+        reason: ""
       }
     ];
     
@@ -98,7 +107,7 @@ export const generator_1379 = {
     // STEP 6: Build HTML table
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto; text-align: center;">
       <thead>
-        <tr style="border-bottom: 2px solid #333;">
+        <tr>
           <th style="border: 1px solid currentColor; padding: 8px;">Texting behavior</th>
           <th style="border: 1px solid currentColor; padding: 8px;">Talks on cell phone daily</th>
           <th style="border: 1px solid currentColor; padding: 8px;">Does not talk on cell phone daily</th>
@@ -124,7 +133,7 @@ export const generator_1379 = {
           <td style="border: 1px solid currentColor; padding: 8px;">${heavyNotDaily}</td>
           <td style="border: 1px solid currentColor; padding: 8px;">${heavyTextersTotal}</td>
         </tr>
-        <tr style="border-top: 2px solid #333; font-weight: bold;">
+        <tr style="font-weight: bold;">
           <td style="border: 1px solid currentColor; padding: 8px;">Total</td>
           <td style="border: 1px solid currentColor; padding: 8px;">${totalDailyTalkers}</td>
           <td style="border: 1px solid currentColor; padding: 8px;">${totalNotDaily}</td>
@@ -134,10 +143,12 @@ export const generator_1379 = {
     </table>`;
     
     // STEP 7: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. The given margin of error of ${marginOfError}% indicates that the actual percent of all US teens who are heavy texters is likely within ${marginOfError}% of the estimate of ${heavyTexterPercent}%, or between ${lowerBound}% and ${upperBound}%. Therefore, it is unlikely, or doubtful, that the percent of all US teens who are heavy texters would be ${outsideValue}%. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
-    
+    // Fixed: reasons were joined with semicolons; now "Choice X is incorrect because ...".
+    const explanation = `Choice ${correctLetter} is correct. The given margin of error of ${marginOfError}% indicates that the actual percent of all US teens who are heavy texters is likely within ${marginOfError} percentage points of the estimate of ${heavyTexterPercent}%, that is, between $${heavyTexterPercent}\\% - ${marginOfError}\\% = ${lowerBound}\\%$ and $${heavyTexterPercent}\\% + ${marginOfError}\\% = ${upperBound}\\%$. Since ${outsideValue}% is ${outsideAbove ? 'greater than' : 'less than'} ${outsideAbove ? upperBound : lowerBound}%, it is outside this interval, so it is unlikely, or doubtful, that the percent of all US teens who are heavy texters is ${outsideValue}%. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
+    // Fixed: stem said "the table above".
     return {
-      questionText: `In a study of cell phone use, ${totalSampleSize} randomly selected US teens were asked how often they talked on a cell phone and about their texting behavior. The data are summarized in the table above. Based on the data from the study, an estimate of the percent of US teens who are heavy texters is ${heavyTexterPercent}% and the associated margin of error is ${marginOfError}%. Which of the following is a correct statement based on the given margin of error?`,
+      questionText: `In a study of cell phone use, ${totalSampleSize} randomly selected US teens were asked how often they talked on a cell phone and about their texting behavior. The data are summarized in the table. Based on the data from the study, an estimate of the percent of US teens who are heavy texters is ${heavyTexterPercent}% and the associated margin of error is ${marginOfError}%. Which of the following is a correct statement based on the given margin of error?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: `It is doubtful that the percent of all US teens who are heavy texters is ${outsideValue}%.`,
