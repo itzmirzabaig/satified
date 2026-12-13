@@ -56,7 +56,10 @@ export const generator_1414 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: difference.toString(),
-      explanation: `The four groups together account for everyone invited, so the students make up 100% − ${parentPct}% − ${teacherPct}% − ${adminPct}% = ${remainingPct}% of the committee. If $x$ is the total number of people invited, then $\\frac{${remainingPct}}{100}x = ${studentCount}$, so $x = \\frac{100 \\times ${studentCount}}{${remainingPct}} = ${totalPeople}$. The number of teachers is $\\frac{${teacherPct}}{100} \\times ${totalPeople} = ${teacherCount}$, and the number of administrators is $\\frac{${adminPct}}{100} \\times ${totalPeople} = ${adminCount}$. Therefore, there were ${teacherCount} − ${adminCount} = ${difference} more teachers than school and district administrators invited to join the committee.`
+      // Before: explanation did not open with the answer, and the subtractions were
+      // plain text with unicode minus signs; now it opens "The correct answer is N."
+      // and every subtraction is inside $...$.
+      explanation: `The correct answer is ${difference}. The four groups together account for everyone invited, so the students make up $100\\% - ${parentPct}\\% - ${teacherPct}\\% - ${adminPct}\\% = ${remainingPct}\\%$ of the committee. If $x$ is the total number of people invited, then $\\frac{${remainingPct}}{100}x = ${studentCount}$, so $x = \\frac{100 \\times ${studentCount}}{${remainingPct}} = ${totalPeople}$. The number of teachers is $\\frac{${teacherPct}}{100} \\times ${totalPeople} = ${teacherCount}$, and the number of administrators is $\\frac{${adminPct}}{100} \\times ${totalPeople} = ${adminCount}$. Therefore, there were $${teacherCount} - ${adminCount} = ${difference}$ more teachers than school and district administrators invited to join the committee.`
     };
   }
 };
