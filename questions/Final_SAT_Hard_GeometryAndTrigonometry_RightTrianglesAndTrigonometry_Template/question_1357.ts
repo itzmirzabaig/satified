@@ -61,29 +61,33 @@ export const generator_1357 = {
     // Distractors, defined explicitly per angle so every option is well-formed
     // LaTeX and none equals the correct value. Chosen from classic errors
     // (using sine, using tangent, multiplying/dividing by √3, halving).
+    // Reasons were plain text with unicode math (tan 30°, √3) outside $...$
+    // and never named the value; each now names its value and slip in math.
     let distractors: { text: string; reason: string }[];
     if (angleData.angle === 60) {
       distractors = [
-        { text: `\\frac{${2 * df}}{\\sqrt{3}}`, reason: "divides by sin 60° instead of cos 60°" },
-        { text: `${df}\\sqrt{3}`, reason: "multiplies by tan 60° instead of dividing by cos 60°" },
-        { text: `\\frac{${df}}{2}`, reason: "multiplies by cos 60° instead of dividing by it" }
+        { text: `\\frac{${2 * df}}{\\sqrt{3}}`, reason: `$\\frac{${2 * df}}{\\sqrt{3}}$ comes from dividing $DF$ by $\\sin 60^{\\circ} = \\frac{\\sqrt{3}}{2}$ instead of by $\\cos 60^{\\circ}$` },
+        { text: `${df}\\sqrt{3}`, reason: `$${df}\\sqrt{3}$ is $DF \\cdot \\tan 60^{\\circ}$, which is the length of leg $EF$, not the hypotenuse $DE$` },
+        { text: `\\frac{${df}}{2}`, reason: `$\\frac{${df}}{2}$ comes from multiplying $DF$ by $\\cos 60^{\\circ} = \\frac{1}{2}$ instead of dividing by it` }
       ];
     } else {
       distractors = [
-        { text: `${2 * df}`, reason: "divides by sin 30° instead of cos 30°" },
-        { text: `\\frac{${df}}{\\sqrt{3}}`, reason: "multiplies by tan 30° instead of dividing by cos 30°" },
-        { text: `${df}\\sqrt{3}`, reason: "multiplies by √3 instead of dividing by cos 30°" }
+        { text: `${2 * df}`, reason: `$${2 * df}$ comes from dividing $DF$ by $\\sin 30^{\\circ} = \\frac{1}{2}$ instead of by $\\cos 30^{\\circ}$` },
+        { text: `\\frac{${df}}{\\sqrt{3}}`, reason: `$\\frac{${df}}{\\sqrt{3}}$ is $DF \\cdot \\tan 30^{\\circ}$, which is the length of leg $EF$, not the hypotenuse $DE$` },
+        { text: `${df}\\sqrt{3}`, reason: `$${df}\\sqrt{3}$ comes from dividing $DF$ by $\\tan 30^{\\circ} = \\frac{1}{\\sqrt{3}}$ instead of by $\\cos 30^{\\circ}$` }
       ];
     }
 
-    // Figure: an actual right triangle DEF with the right angle at F. Screen
-    // coordinates only need to be schematic (not to scale) and match the labels.
-    const W = 420, H = 300;
-    const Dx = 60, Dy = 250;          // acute angle D (bottom-left)
-    const Fx = 340, Fy = 250;         // right angle F (bottom-right)
-    const Ex = 340, Ey = 70;          // E (top-right), so EF ⟂ DF at F
+    // Figure: right triangle DEF with the right angle at F, drawn to the true
+    // angle D (the old fixed shape had angle D near 33 degrees even when the
+    // question made it 60 degrees). EF = DF * tan D.
+    const dfPx = angleData.angle === 30 ? 280 : 140;
+    const efPx = Math.round(dfPx * Math.tan(angleData.angle * Math.PI / 180));
+    const Dx = 60, Fx = Dx + dfPx;
+    const Ey = 40, Fy = Ey + efPx, Dy = Fy, Ex = Fx;
+    const W = Fx + 60, H = Fy + 40;
     const figureCode = `
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:420px;height:auto;display:block;margin:0 auto;font-family:sans-serif;">
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:420px;max-height:320px;height:auto;display:block;margin:0 auto;font-family:sans-serif;">
         <polygon points="${Dx},${Dy} ${Fx},${Fy} ${Ex},${Ey}"
           fill="#3b82f6" fill-opacity="0.08" stroke="currentColor" stroke-width="2" />
         <polyline points="${Fx - 16},${Fy} ${Fx - 16},${Fy - 16} ${Fx},${Fy - 16}"
@@ -99,7 +103,7 @@ export const generator_1357 = {
       { text: distractors[0].text, isCorrect: false, reason: distractors[0].reason },
       { text: distractors[1].text, isCorrect: false, reason: distractors[1].reason },
       { text: distractors[2].text, isCorrect: false, reason: distractors[2].reason },
-      { text: de, isCorrect: true, reason: `correct: cos ${angleData.angle}° = adjacent/hypotenuse, so hypotenuse = adjacent / cos ${angleData.angle}°` }
+      { text: de, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -110,7 +114,7 @@ export const generator_1357 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. Since $\\tan A = ${angleData.tan}$ and $A$ corresponds to $D$, angle $D = ${angleData.angle}^{\\circ}$. In right triangle $DEF$ the right angle is at $F$, so $DF = ${df}$ is the leg adjacent to $D$ and $DE$ is the hypotenuse. Then $\\cos ${angleData.angle}^{\\circ} = \\frac{DF}{DE}$, so $DE = \\frac{DF}{\\cos ${angleData.angle}^{\\circ}} = \\frac{${df}}{${angleData.cos}} = ${de}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. Corresponding angles of similar triangles are congruent, so $\\tan D = \\tan A = ${angleData.tan}$, which means angle $D = ${angleData.angle}^{\\circ}$. In right triangle $DEF$ the right angle is at $F$, so $DF = ${df}$ is the leg adjacent to $D$ and $DE$ is the hypotenuse. Then $\\cos ${angleData.angle}^{\\circ} = \\frac{DF}{DE}$, so $DE = \\frac{DF}{\\cos ${angleData.angle}^{\\circ}} = \\frac{${df}}{${angleData.cos}} = ${de}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `Triangle $ABC$ is similar to triangle $DEF$, where $A$ corresponds to $D$ and $C$ corresponds to $F$. Angles $C$ and $F$ are right angles. If $\\tan(A) = ${angleData.tan}$ and $DF = ${df}$, what is the length of $\\overline{DE}$?`,
