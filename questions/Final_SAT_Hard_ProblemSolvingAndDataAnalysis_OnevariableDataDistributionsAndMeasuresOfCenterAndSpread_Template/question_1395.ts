@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1395
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [values 70, 80, 90, 100 with varying frequencies]
  * - Difficulty factors: [Recognizing symmetry vs skew in frequency tables, calculating weighted means mentally]
@@ -20,118 +20,95 @@ export const generator_1395 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate base values (evenly spaced)
+    // Fixed: the answer was always Table A; the table cells read "74: 5" with no column for
+    // the values; the explanation stated a rounded mean (90.7 for 2448/27) as exact; the
+    // wrong choices had no reasons. Now one table lists the values with a frequency column
+    // per data set, the data set with the greatest mean is a random letter, one other data
+    // set is skewed toward the low values (mean below the center) and two are symmetric
+    // (mean equal to the center), the skewed means are shown as fractions with \approx when
+    // they are not exact, and every wrong choice has a reason.
     const startValue = getRandomInt(60, 80);
     const step = getRandomInt(8, 12);
     const values = [0, 1, 2, 3].map(i => startValue + i * step);
-    const middle = (values[0] + values[3]) / 2; // The "center" value (85 in original)
+    const middle = (values[0] + values[3]) / 2;
 
-    // STEP 2: Generate THREE distinct SYMMETRIC frequency distributions for
-    // tables B, C, D. Pattern [a, b, b, a] is exactly symmetric about the
-    // center, so for evenly spaced values every such table has mean = middle.
-    // Distinct (a, b) pairs keep the three tables visibly different while
-    // sharing the same mean.
-    const makeSymmetric = () => {
-      const a = getRandomInt(4, 8);
-      const b = getRandomInt(4, 8);
-      return [a, b, b, a];
+    const sumOf = (f: number[]) => values.reduce((acc, v, i) => acc + v * f[i], 0);
+    const countOf = (f: number[]) => f.reduce((a, b) => a + b, 0);
+    const key = (f: number[]) => f.join('-');
+
+    // Two distinct symmetric sets [a, b, b, a]: mean exactly equals the middle value.
+    const symmetric: number[][] = [];
+    while (symmetric.length < 2) {
+      const a = getRandomInt(3, 8), b = getRandomInt(3, 8);
+      const f = [a, b, b, a];
+      if (!symmetric.some(s => key(s) === key(f))) symmetric.push(f);
+    }
+
+    // High skew: larger frequencies at the two greatest values (mean above the middle).
+    let high: number[];
+    do {
+      high = [getRandomInt(2, 6), getRandomInt(3, 7), getRandomInt(6, 9), getRandomInt(7, 11)];
+    } while (sumOf(high) / countOf(high) <= middle || high[2] + high[3] <= high[0] + high[1]);
+    // Low skew: larger frequencies at the two least values (mean below the middle).
+    let low: number[];
+    do {
+      low = [getRandomInt(7, 11), getRandomInt(6, 9), getRandomInt(3, 7), getRandomInt(2, 6)];
+    } while (sumOf(low) / countOf(low) >= middle || low[0] + low[1] <= low[2] + low[3] || key(low) === key([...high].reverse()));
+
+    // Assign the four frequency lists to the letters A to D at random.
+    const kinds = shuffle([
+      { kind: 'high', freqs: high },
+      { kind: 'low', freqs: low },
+      { kind: 'sym', freqs: symmetric[0] },
+      { kind: 'sym', freqs: symmetric[1] }
+    ]).map((d, i) => ({ ...d, name: 'ABCD'[i] }));
+
+    const meanTex = (f: number[]) => {
+      const s = sumOf(f), c = countOf(f);
+      const exact = Number.isInteger((s * 10) / c);
+      return `$\\frac{${s}}{${c}} ${exact ? '=' : '\\approx'} ${exact ? String(s / c) : (s / c).toFixed(1)}$`;
     };
-    const symKey = (f: number[]) => `${f[0]}-${f[1]}`;
-    const symmetricSets: number[][] = [];
-    let symTries = 0;
-    while (symmetricSets.length < 3 && symTries++ < 50) {
-      const cand = makeSymmetric();
-      if (!symmetricSets.some(s => symKey(s) === symKey(cand))) {
-        symmetricSets.push(cand);
-      }
-    }
-    // Fallback (only if unlucky): fill any remaining slots deterministically.
-    const symFallbacks = [[4, 6, 6, 4], [5, 7, 7, 5], [6, 8, 8, 6], [7, 5, 5, 7]];
-    for (const fb of symFallbacks) {
-      if (symmetricSets.length >= 3) break;
-      if (!symmetricSets.some(s => symKey(s) === symKey(fb))) symmetricSets.push(fb);
-    }
-    const [freqsB, freqsC, freqsD] = symmetricSets;
 
-    // STEP 3: Table A skews toward higher values (higher frequencies for the
-    // two larger values), so its mean is strictly greater than the middle.
-    // Guard the strict inequality with a bounded retry.
-    const calcMean = (freqs: number[]) => {
-      const sum = values.reduce((acc, val, i) => acc + val * freqs[i], 0);
-      const count = freqs.reduce((a, b) => a + b, 0);
-      return sum / count;
-    };
-    let skewedFreqs = [
-      getRandomInt(3, 6),
-      getRandomInt(4, 7),
-      getRandomInt(6, 9),
-      getRandomInt(7, 11)
-    ];
-    let skewTries = 0;
-    while (calcMean(skewedFreqs) <= middle && skewTries++ < 50) {
-      skewedFreqs = [
-        getRandomInt(3, 6),
-        getRandomInt(4, 7),
-        getRandomInt(6, 9),
-        getRandomInt(7, 11)
-      ];
-    }
-
-    const meanA = calcMean(skewedFreqs);
-    // Tables B, C, D are all symmetric, so each has mean exactly = middle.
-    const meanBCD = middle;
-
-    // STEP 4: Build table HTML (showing all four tables)
+    const th = (t: string) => `<th style="border: 1px solid currentColor; padding: 8px;">${t}</th>`;
+    const td = (t: string | number) => `<td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${t}</td>`;
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
   <thead>
-    <tr>
-      <th style="border: 1px solid currentColor; padding: 8px;">Table A</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Table B</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Table C</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Table D</th>
-    </tr>
+    <tr>${th('Value')}${kinds.map(k => th(`Frequency in data set ${k.name}`)).join('')}</tr>
   </thead>
   <tbody>
-    ${values.map((v, i) => `
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${v}: ${skewedFreqs[i]}</td>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${v}: ${freqsB[i]}</td>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${v}: ${freqsC[i]}</td>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${v}: ${freqsD[i]}</td>
-    </tr>`).join('')}
+    ${values.map((v, i) => `<tr>${td(v)}${kinds.map(k => td(k.freqs[i])).join('')}</tr>`).join('\n    ')}
   </tbody>
 </table>`;
 
-    // STEP 5: Determine the correct answer from the LIVE means (Table A is the
-    // strict maximum by construction, but compute it rather than hardcode).
-    const tables = [
-      { text: "Table A", mean: meanA },
-      { text: "Table B", mean: calcMean(freqsB) },
-      { text: "Table C", mean: calcMean(freqsC) },
-      { text: "Table D", mean: calcMean(freqsD) }
-    ];
-    const correctText = tables.reduce((best, t) => (t.mean > best.mean ? t : best)).text;
+    const highSet = kinds.find(k => k.kind === 'high')!;
+    const lowSet = kinds.find(k => k.kind === 'low')!;
+    const symSets = kinds.filter(k => k.kind === 'sym');
 
-    const optionsData = tables.map(t => ({ text: t.text, isCorrect: t.text === correctText }));
+    const optionsData = kinds.map(k => {
+      let reason = '';
+      if (k.kind === 'low') {
+        reason = `data set ${k.name} has more of its values at ${values[0]} and ${values[1]} (${k.freqs[0] + k.freqs[1]} values) than at ${values[2]} and ${values[3]} (${k.freqs[2] + k.freqs[3]} values), so its mean, ${meanTex(k.freqs)}, is less than ${middle}`;
+      } else if (k.kind === 'sym') {
+        reason = `the frequencies in data set ${k.name} are the same for ${values[0]} and ${values[3]} (${k.freqs[0]} each) and for ${values[1]} and ${values[2]} (${k.freqs[1]} each), so its mean is exactly ${middle}`;
+      }
+      return { text: `Data set ${k.name}`, isCorrect: k.kind === 'high', reason };
+    });
 
-    // STEP 6: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+    const shuffledOptions = optionsData.map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 7: Return question data
     return {
-      questionText: "Each of the following frequency tables represents a data set. Which data set has the greatest mean?",
+      questionText: `The table shows the frequency of each value in four data sets, A, B, C, and D. Which data set has the greatest mean?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Tables B, C, and D each have a symmetric frequency distribution (the frequencies mirror around the center), so their mean equals the center value, ${meanBCD}. Table A is skewed toward the higher values (greater frequencies for ${values[2]} and ${values[3]}), which pulls its mean up to ${meanA.toFixed(1)}, greater than ${meanBCD}. Therefore ${correctText} has the greatest mean.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The four values ${values.join(', ')} are evenly spaced, so they are balanced around ${middle}, the value halfway between ${values[0]} and ${values[3]}. A data set whose frequencies are the same for ${values[0]} and ${values[3]} and the same for ${values[1]} and ${values[2]} has a mean of exactly ${middle}; this is true for data sets ${symSets[0].name} and ${symSets[1].name}. Data set ${lowSet.name} has more of its values at ${values[0]} and ${values[1]}, so its mean is less than ${middle}. Data set ${highSet.name} has more of its values at ${values[2]} and ${values[3]}, so its mean is greater than ${middle}: the sum of its values is $${values.map((v, i) => `${v} \\times ${highSet.freqs[i]}`).join(' + ')} = ${sumOf(highSet.freqs)}$ and it has ${countOf(highSet.freqs)} values, so its mean is ${meanTex(highSet.freqs)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
