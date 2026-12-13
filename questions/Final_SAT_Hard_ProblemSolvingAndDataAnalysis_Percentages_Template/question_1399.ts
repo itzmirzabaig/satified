@@ -1,12 +1,12 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1399
- * 
+ *
  * FIXES:
  * - Replaced broken code with a proper SVG line graph.
- * - Logic: Plots snowfall data over years. 
+ * - Logic: Plots snowfall data over years.
  * - Task: Calculate percent decrease between two specific years (2003 and 2007).
  */
 
@@ -18,115 +18,66 @@ export const generator_1399 = {
     skill: "Percentages",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // 1. Generate Data
-    // Start (2003): High value
-    const val2003 = getRandomInt(40, 60);
-    // End (2007): significantly lower to make percent decrease interesting
-    const decreasePct = getRandomInt(40, 75); 
-    const val2007 = Math.round(val2003 * (1 - decreasePct / 100));
-    
-    // Intermediate years (2004-2006) - random fluctuation generally trending down or random
-    const val2004 = getRandomInt(val2007, val2003);
-    const val2005 = getRandomInt(val2007 - 5, val2004 + 5);
-    const val2006 = getRandomInt(val2007, val2005 + 5);
-    
-    // Other years (2008-2012) just for graph fullness
-    const otherVals = Array.from({ length: 5 }, () => getRandomInt(5, 50));
-    
-    const dataPoints = [
-      { year: 2003, val: val2003 },
-      { year: 2004, val: val2004 },
-      { year: 2005, val: val2005 },
-      { year: 2006, val: val2006 },
-      { year: 2007, val: val2007 },
-      ...otherVals.map((v, i) => ({ year: 2008 + i, val: v }))
-    ];
-
-    // Calculate percent decrease
-    // (Old - New) / Old * 100
-    // Round to nearest whole number as per typical SAT integer answer format, 
-    // though the question asks for value of p.
-    const p = Math.round(((val2003 - val2007) / val2003) * 100);
-
-    // 2. SVG Generation
-    const width = 500;
-    const height = 300;
-    const padding = { left: 50, right: 30, top: 20, bottom: 50 };
-    
-    const xMin = 2002, xMax = 2013; // Pad years slightly
-    const yMin = 0, yMax = Math.max(...dataPoints.map(d => d.val)) + 10;
-    
-    const mapX = (year: number) => padding.left + ((year - xMin) / (xMax - xMin)) * (width - padding.left - padding.right);
-    const mapY = (val: number) => height - padding.bottom - ((val - yMin) / (yMax - yMin)) * (height - padding.top - padding.bottom);
-    
-    // Generate Path
-    const pathD = "M " + dataPoints.map(d => `${mapX(d.year)} ${mapY(d.val)}`).join(" L ");
-    
-    // Generate Points
-    const pointsSvg = dataPoints.map(d => 
-      `<circle cx="${mapX(d.year)}" cy="${mapY(d.val)}" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5" />`
-    ).join('');
-
-    // Axis Ticks
-    const xTicks = [];
-    for (let y = 2003; y <= 2012; y++) {
-      // Only show every other year if crowded, or all if space permits. 
-      // With 10 points, every year is fine if rotated or abbreviated. 
-      // Let's show '03, '04...
-      const label = `'${y.toString().slice(2)}`;
-      xTicks.push(`<text x="${mapX(y)}" y="${height - padding.bottom + 20}" text-anchor="middle" font-size="12" fill="currentColor">${label}</text>`);
-      // Grid line
-      xTicks.push(`<line x1="${mapX(y)}" y1="${height - padding.bottom}" x2="${mapX(y)}" y2="${height - padding.bottom + 5}" stroke="currentColor" />`);
+    // Fixed: random snowfall amounts were attributed to Washington, DC (false real world data);
+    // values were any whole number on a graph with gridlines only every 10 inches, so they could
+    // not be read; the explanation was a markdown numbered list with bold headings and did not
+    // start with the answer; the graph was drawn in a fixed blue; the years were always 2003 and
+    // 2007. Now the city is unnamed, every value is a multiple of 5 on a grid with a line every
+    // 5 inches, the two years vary, the figure uses currentColor, and the explanation is plain
+    // sentences that start with the answer (no exact .5 percent, so rounding is never a tie).
+    const years = Array.from({ length: 10 }, (_, i) => 2003 + i);
+    let vals: number[] = [], i0 = 0, i1 = 0, a = 0, b = 0;
+    for (let tries = 0; tries < 500; tries++) {
+      vals = years.map(() => 5 * getRandomInt(1, 12));
+      i0 = getRandomInt(0, 6);
+      i1 = i0 + getRandomInt(2, Math.min(5, 9 - i0));
+      a = 5 * getRandomInt(7, 12);
+      b = 5 * getRandomInt(1, a / 5 - 3);
+      vals[i0] = a;
+      vals[i1] = b;
+      const twice = (200 * (a - b)) / a;   // twice the percent: odd integer means an exact .5
+      if (Number.isInteger(twice) && twice % 2 === 1) continue;
+      break;
     }
+    const pct = ((a - b) / a) * 100;
+    const p = Math.round(pct);
+    const exact = Number.isInteger(pct);
 
-    const yTicks = [];
-    for (let v = 0; v <= yMax; v += 10) {
-      yTicks.push(`
-        <line x1="${padding.left}" y1="${mapY(v)}" x2="${width - padding.right}" y2="${mapY(v)}" stroke="currentColor" stroke-opacity="0.1" />
-        <text x="${padding.left - 10}" y="${mapY(v) + 4}" text-anchor="end" font-size="12" fill="currentColor">${v}</text>
-      `);
+    const width = 500, height = 300;
+    const pad = { left: 55, right: 20, top: 20, bottom: 55 };
+    const yMax = 65;
+    const mapX = (i: number) => pad.left + ((i + 0.5) / years.length) * (width - pad.left - pad.right);
+    const mapY = (v: number) => height - pad.bottom - (v / yMax) * (height - pad.top - pad.bottom);
+
+    let grid = '';
+    for (let v = 0; v <= 60; v += 5) {
+      const major = v % 10 === 0;
+      grid += `<line x1="${pad.left}" y1="${mapY(v).toFixed(1)}" x2="${width - pad.right}" y2="${mapY(v).toFixed(1)}" stroke="currentColor" stroke-opacity="${major ? 0.35 : 0.15}" stroke-width="1"/>`;
+      if (major) grid += `<text x="${pad.left - 8}" y="${(mapY(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="currentColor">${v}</text>`;
     }
+    let xLabels = '';
+    years.forEach((y, i) => {
+      xLabels += `<line x1="${mapX(i).toFixed(1)}" y1="${height - pad.bottom}" x2="${mapX(i).toFixed(1)}" y2="${height - pad.bottom + 5}" stroke="currentColor"/>`;
+      xLabels += `<text x="${mapX(i).toFixed(1)}" y="${height - pad.bottom + 19}" text-anchor="middle" font-size="11" fill="currentColor">${y}</text>`;
+    });
+    const pathD = 'M ' + vals.map((v, i) => `${mapX(i).toFixed(1)} ${mapY(v).toFixed(1)}`).join(' L ');
+    const dots = vals.map((v, i) => `<circle cx="${mapX(i).toFixed(1)}" cy="${mapY(v).toFixed(1)}" r="4" fill="currentColor"/>`).join('');
 
-    const svgCode = `
-      <div style="width: 100%; max-width: 500px; margin: 0 auto; font-family: sans-serif;">
-        <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; overflow: visible;">
-          <!-- Axes -->
-          <line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="currentColor" stroke-width="2" />
-          <line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height - padding.bottom}" stroke="currentColor" stroke-width="2" />
-          
-          <!-- Grid & Ticks -->
-          <g>${xTicks.join('')}</g>
-          <g>${yTicks.join('')}</g>
-          
-          <!-- Line Graph -->
-          <path d="${pathD}" fill="none" stroke="#3b82f6" stroke-width="2" />
-          ${pointsSvg}
-          
-          <!-- Axis Labels -->
-          <text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="14" font-weight="bold" fill="currentColor">Year</text>
-          <text x="15" y="${height / 2}" text-anchor="middle" transform="rotate(-90, 15, ${height / 2})" font-size="14" font-weight="bold" fill="currentColor">Snowfall (in)</text>
-        </svg>
-      </div>
-    `;
-    
+    const svgCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${grid}<line x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}" stroke="currentColor" stroke-width="2"/><line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${height - pad.bottom}" stroke="currentColor" stroke-width="2"/>${xLabels}<path d="${pathD}" fill="none" stroke="currentColor" stroke-width="2"/>${dots}<text x="${(pad.left + width - pad.right) / 2}" y="${height - 12}" text-anchor="middle" font-size="14" fill="currentColor">Year</text><text x="16" y="${(pad.top + height - pad.bottom) / 2}" text-anchor="middle" transform="rotate(-90, 16, ${(pad.top + height - pad.bottom) / 2})" font-size="14" fill="currentColor">Snowfall (inches)</text></svg></div>`;
+
+    const y0 = years[i0], y1 = years[i1];
+    const result = exact
+      ? `$\\frac{${a} - ${b}}{${a}} \\times 100 = \\frac{${a - b}}{${a}} \\times 100 = ${p}$`
+      : `$\\frac{${a} - ${b}}{${a}} \\times 100 = \\frac{${a - b}}{${a}} \\times 100 \\approx ${pct.toFixed(2)}$, which rounds to ${p}`;
+
     return {
-      questionText: `The line graph shows the total amount of snow, in inches, recorded each year in Washington, DC, from 2003 to 2012. If $p$ is the percent decrease in the annual snowfall from 2003 to 2007, what is the value of $p$ (rounded to the nearest whole number)?`,
+      questionText: `The line graph shows the total amount of snow, in inches, recorded each year in a certain city from 2003 to 2012. If $p$ is the percent decrease in the annual snowfall from ${y0} to ${y1}, what is the value of $p$, to the nearest whole number?`,
       figureCode: svgCode,
-      options: [], // Fill-in-the-blank
+      options: [],
       correctAnswer: p.toString(),
-      explanation: `
-1. **Identify Data Points:**
-   From the graph:
-   - In 2003, snowfall = ${val2003} inches.
-   - In 2007, snowfall = ${val2007} inches.
-
-2. **Calculate Percent Decrease:**
-   Percent Decrease = $\\frac{\\text{Old Value} - \\text{New Value}}{\\text{Old Value}} \\times 100$
-   $p = \\frac{${val2003} - ${val2007}}{${val2003}} \\times 100$
-   $p = \\frac{${val2003 - val2007}}{${val2003}} \\times 100$
-   $p \\approx ${p}$%`
+      explanation: `The correct answer is ${p}. The graph shows that the snowfall was ${a} inches in ${y0} and ${b} inches in ${y1}. The percent decrease is the decrease divided by the original amount, multiplied by 100: ${result}. Therefore $p = ${p}$.`
     };
   }
 };
