@@ -38,9 +38,15 @@ export const generator_1406 = {
     };
 
     // STEP 1: Generate random parameters
-    const P1 = getRandomInt(80, 150); // a is P1% greater than b
-    const P2 = getRandomInt(70, 95);  // b is P2% less than base
-    const baseValue = getRandomInt(30, 80);
+    // Before, the answer was often longer than the 5 character answer box (P1=129, P2=80,
+    // base 66 gives 30.228). Redraw until the exact answer fits in 5 characters.
+    let P1 = 0, P2 = 0, baseValue = 0, aStr = '';
+    do {
+      P1 = getRandomInt(80, 150); // a is P1% greater than b
+      P2 = getRandomInt(70, 95);  // b is P2% less than base
+      baseValue = getRandomInt(30, 80);
+      aStr = fmtScaled(baseValue * (100 - P2) * (100 + P1), 4);
+    } while (aStr.length > 5);
 
     // STEP 2: Compute exactly using integer numerators, then format.
     // b = base * (100 - P2)/100      -> exact to 2 decimals
@@ -48,10 +54,8 @@ export const generator_1406 = {
     const c2 = 100 - P2;              // complement multiplier numerator (percent stayed)
     const c1 = 100 + P1;              // growth multiplier numerator
     const bNum = baseValue * c2;      // value of b, scaled by 100
-    const aNum = baseValue * c2 * c1; // value of a, scaled by 10000
 
-    const bStr = fmtScaled(bNum, 2);              // e.g. "9.3"
-    const aStr = fmtScaled(aNum, 4);              // e.g. "16.74"  (final answer)
+    const bStr = fmtScaled(bNum, 2);              // e.g. "9.3"   (aStr above is the final answer)
     const lessMultStr = fmtScaled(c2, 2);         // e.g. "0.3"  (1 - P2/100)
     const greaterMultStr = fmtScaled(c1, 2);      // e.g. "1.8"  (1 + P1/100)
 
@@ -60,7 +64,7 @@ export const generator_1406 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: aStr,
-      explanation: `It is given that $b$ is ${P2}% less than ${baseValue}. Therefore, $b = \\left(1 - \\frac{${P2}}{100}\\right)(${baseValue}) = ${lessMultStr} \\times ${baseValue} = ${bStr}$. It is also given that $a$ is ${P1}% greater than $b$. Therefore, $a = \\left(1 + \\frac{${P1}}{100}\\right)b = ${greaterMultStr} \\times ${bStr} = ${aStr}$.`
+      explanation: `The correct answer is ${aStr}. It is given that $b$ is ${P2}% less than ${baseValue}. Therefore, $b = \\left(1 - \\frac{${P2}}{100}\\right)(${baseValue}) = ${lessMultStr} \\times ${baseValue} = ${bStr}$. It is also given that $a$ is ${P1}% greater than $b$. Therefore, $a = \\left(1 + \\frac{${P1}}{100}\\right)b = ${greaterMultStr} \\times ${bStr} = ${aStr}$.`
     };
   }
 };
