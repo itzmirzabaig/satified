@@ -1,16 +1,25 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1388
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [values 22-26 for set A, adding constant 56 to create set B]
- * - Difficulty factors: [Understanding effect of adding constant on median vs range]
- * - Distractor patterns: [Student may think range changes or median stays same]
- * - Constraints: [Adding constant shifts median by that constant, range (max-min) unchanged]
- * - Question type: [Figure→Multiple Choice Text]
+ * - Number ranges: [5 consecutive values starting at 15-35, each with 1-5 dots; constant 40-70 or factor 2-3]
+ * - Difficulty factors: [Effect of adding a constant (or multiplying) on the median and the range]
+ * - Distractor patterns: [Student thinks the range changes when a constant is added, or that the median stays]
+ * - Constraints: [Adding shifts the median by the constant and leaves the range; multiplying scales both]
+ * - Question type: [Figure -> Multiple Choice Text]
+ *
+ * Review fix: every value appeared exactly once, so the dot plot was just five single dots and the
+ * stem also listed the values ("Data Set A: 18, 19, 20, 21, 22."); the choices were clipped
+ * fragments ("Median B greater, ranges equal."); no wrong choice had a reason; the explanation wrote
+ * "max - min" in plain text; the answer was the same choice every draw. Now the dot plot has
+ * stacks of 1 to 5 dots, the stem reads like the SAT question, the choices are full sentences with
+ * reasons, and data set B is made by adding a constant or by multiplying by 2 or 3.
  */
+
+const fmt = (x: number): string => (Number.isInteger(x) ? String(x) : x.toFixed(1));
 
 export const generator_1388 = {
   metadata: {
@@ -20,91 +29,105 @@ export const generator_1388 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate data set A (consecutive integers)
-    const startValue = getRandomInt(15, 35);
-    const valuesA = [startValue, startValue + 1, startValue + 2, startValue + 3, startValue + 4];
+    const start = getRandomInt(15, 35);
+    const values = [0, 1, 2, 3, 4].map(i => start + i);
+    let freqs: number[] = [];
+    do {
+      freqs = values.map(() => getRandomInt(1, 5));
+    } while (freqs.every(f => f === freqs[0])); // avoid a flat plot
 
-    // Each value appears exactly once, so the dot plot encodes precisely the
-    // five enumerated values. This keeps the plotted multiset consistent with
-    // the stem and makes the median the middle enumerated value.
-    const frequencies = valuesA.map(() => 1);
+    const sorted: number[] = [];
+    values.forEach((v, i) => { for (let j = 0; j < freqs[i]; j++) sorted.push(v); });
+    const n = sorted.length;
+    const medianA = n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    const minA = values[0];
+    const maxA = values[4];
+    const rangeA = maxA - minA;
 
-    // STEP 2: Calculate statistics for set A
-    const medianA = valuesA[2]; // Middle value
-    const rangeA = valuesA[4] - valuesA[0];
-    
-    // STEP 3: Add constant to create set B
-    const constant = getRandomInt(40, 70);
-    const valuesB = valuesA.map(v => v + constant);
-    const medianB = medianA + constant;
-    const rangeB = rangeA; // Unchanged
-    
-    // STEP 4: Build Mafs code for dot plot of set A
-    const generateDots = (vals: number[], freqs: number[], yBase: number) => {
-      return vals.map((v, i) => {
-        return Array.from({length: freqs[i]}, (_, j) => 
-          `<Point x={${v}} y={${yBase + j * 0.15}} />`
-        ).join('\n    ');
-      }).join('\n    ');
-    };
-    
-    const xMin = startValue - 2;
-    const xMax = startValue + 6;
-    
-    const _svg_0 = xMax; const _svg_1 = xMin;
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 420 180" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${(() => {
-      const xmin=_svg_1, xmax=_svg_0;
-      const W=420, H=180, P=30;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const cy_base=H-P-10;
-      const dotR=6;
-      let s='';
-      // X axis
-      s+='<line x1="'+P+'" y1="'+(H-P)+'" x2="'+(W-P)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
-      // X tick labels
-      const step=Math.max(1,Math.ceil((xmax-xmin)/10));
-      for(let x=Math.ceil(xmin/step)*step;x<=xmax;x+=step){
-        s+='<text x="'+mx(x)+'" y="'+(H-P+15)+'" text-anchor="middle" font-size="10" fill="currentColor">'+x+'</text>';
-        s+='<line x1="'+mx(x)+'" y1="'+(H-P)+'" x2="'+mx(x)+'" y2="'+(H-P+4)+'" stroke="currentColor" stroke-width="1"/>';
+    const multiply = Math.random() < 0.35;
+    const k = multiply ? getRandomInt(2, 3) : getRandomInt(40, 70);
+    const tf = (x: number) => (multiply ? x * k : x + k);
+    const medianB = tf(medianA);
+    const minB = tf(minA);
+    const maxB = tf(maxA);
+    const rangeB = maxB - minB;
+    const opText = multiply ? `multiplying each of the values in data set A by ${k}` : `adding ${k} to each of the values in data set A`;
+
+    // Dot plot of data set A, drawn to scale: one tick per whole number, stacked dots.
+    const W = 420, H = 190, P = 30;
+    const xmin = start - 1, xmax = start + 5;
+    const mx = (x: number) => P + ((x - xmin) / (xmax - xmin)) * (W - 2 * P);
+    const axisY = H - 32;
+    const r = 7, gap = 17;
+    let s = '';
+    s += `<text x="${W / 2}" y="18" text-anchor="middle" font-size="13" fill="currentColor">Data set A</text>`;
+    s += `<line x1="${P - 10}" y1="${axisY}" x2="${W - P + 10}" y2="${axisY}" stroke="currentColor" stroke-width="1.5"/>`;
+    for (let x = xmin; x <= xmax; x++) {
+      s += `<line x1="${mx(x)}" y1="${axisY}" x2="${mx(x)}" y2="${axisY + 5}" stroke="currentColor" stroke-width="1"/>`;
+      s += `<text x="${mx(x)}" y="${axisY + 20}" text-anchor="middle" font-size="13" fill="currentColor">${x}</text>`;
+    }
+    values.forEach((v, i) => {
+      for (let j = 0; j < freqs[i]; j++) {
+        s += `<circle cx="${mx(v)}" cy="${axisY - 11 - j * gap}" r="${r}" fill="currentColor"/>`;
       }
-      // Dots from valuesA and frequencies
-      valuesA.forEach((v,i)=>{
-        for(let j=0;j<frequencies[i];j++){
-          const cx=mx(v), cy=cy_base-j*(dotR*2+2);
-          s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+dotR+'" fill="currentColor" stroke="none" opacity="0.7"/>';
-        }
-      });
-      return s;
-    })()}</svg></div>`;
-    
-    // STEP 5: Create options
-    const correctText = "Median B greater, ranges equal.";
-    
+    });
+    const figure = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${s}</svg></div>`;
+
+    const rangeStep = multiply
+      ? `The smallest value becomes $${minA} \\times ${k} = ${minB}$ and the largest becomes $${maxA} \\times ${k} = ${maxB}$, so the range of data set B is $${maxB} - ${minB} = ${rangeB}$, which is greater than the range of data set A, $${maxA} - ${minA} = ${rangeA}$.`
+      : `The smallest value becomes $${minA} + ${k} = ${minB}$ and the largest becomes $${maxA} + ${k} = ${maxB}$, so the range of data set B is $${maxB} - ${minB} = ${rangeB}$, the same as the range of data set A, $${maxA} - ${minA} = ${rangeA}$.`;
+
+    const medianChange = `the median increases from ${fmt(medianA)} to ${fmt(medianB)}`;
+    const rangeFact = multiply
+      ? `the range increases from ${rangeA} to ${rangeB}, because the distance between the smallest and largest values is also multiplied by ${k}`
+      : `the range stays ${rangeA}, because the smallest and largest values both increase by ${k}`;
+
     const optionsData = [
-      { text: "Medians equal, ranges equal.", isCorrect: false },
-      { text: "Medians equal, range B greater.", isCorrect: false },
-      { text: "Median B greater, ranges equal.", isCorrect: true },
-      { text: "Median B greater, range B greater.", isCorrect: false }
+      {
+        text: "The medians are equal, and the ranges are equal.",
+        isCorrect: false,
+        reason: multiply
+          ? `both measures change: ${medianChange}, and ${rangeFact}`
+          : `the medians are not equal: ${medianChange}, since every value, including the middle one, increases by ${k}`
+      },
+      {
+        text: "The medians are equal, and the range of data set B is greater than the range of data set A.",
+        isCorrect: false,
+        reason: multiply
+          ? `the medians are not equal: ${medianChange}`
+          : `this reverses the two effects: ${medianChange}, while ${rangeFact}`
+      },
+      {
+        text: "The median of data set B is greater than the median of data set A, and the ranges are equal.",
+        isCorrect: !multiply,
+        reason: multiply ? `the ranges are not equal: ${rangeFact}` : ''
+      },
+      {
+        text: "The median of data set B is greater than the median of data set A, and the range of data set B is greater than the range of data set A.",
+        isCorrect: multiply,
+        reason: multiply ? '' : `the range does not increase: ${rangeFact}`
+      }
     ];
-    
-    // STEP 6: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    
-    // STEP 7: Return question data
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const medianWhere = n % 2 === 1
+      ? `so the median is the value in position ${(n + 1) / 2} in order, which is ${fmt(medianA)}`
+      : `so the median is the mean of the values in positions ${n / 2} and ${n / 2 + 1} in order, which is ${fmt(medianA)}`;
+
     return {
-      questionText: `Data Set A: ${valuesA.join(', ')}. The dot plot represents the values in data set A. Data set B is created by adding ${constant} to each of the values in data set A. Which correctly compares medians and ranges?`,
-      figureCode: mafsCode,
+      questionText: `The dot plot represents the values in data set A. Data set B is created by ${opText}. Which of the following correctly compares the medians and the ranges of data sets A and B?`,
+      figureCode: figure,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Adding a constant (${constant}) to every value increases the median from ${medianA} to ${medianB} but leaves the range unchanged (${rangeA} = ${rangeB}). The range is calculated as max - min, and both max and min increase by the same constant, so their difference stays the same.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The dot plot shows ${n} values, ${medianWhere}. ${multiply ? `Multiplying every value by ${k} keeps the order of the values, so the median of data set B is $${fmt(medianA)} \\times ${k} = ${fmt(medianB)}$.` : `Adding ${k} to every value keeps the order of the values, so the median of data set B is $${fmt(medianA)} + ${k} = ${fmt(medianB)}$.`} ${rangeStep} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
