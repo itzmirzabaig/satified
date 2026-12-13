@@ -80,17 +80,17 @@ export const generator_1368 = {
 
     const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">`
       // Large triangle CAE
-      + `<polygon points="${mx(Cx)},${my(Cy)} ${mx(Ax)},${my(Ay)} ${mx(Ex)},${my(Ey)}" fill="#3b82f6" fill-opacity="0.08" stroke="currentColor" stroke-width="2"/>`
+      + `<polygon points="${mx(Cx)},${my(Cy)} ${mx(Ax)},${my(Ay)} ${mx(Ex)},${my(Ey)}" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="2"/>`
       // Segment BD (vertical, parallel to AE)
-      + `<line x1="${mx(Bx)}" y1="${my(By)}" x2="${mx(Dx)}" y2="${my(Dy)}" stroke="#3b82f6" stroke-width="2.5"/>`
+      + `<line x1="${mx(Bx)}" y1="${my(By)}" x2="${mx(Dx)}" y2="${my(Dy)}" stroke="currentColor" stroke-width="2"/>`
       // Right-angle marker at A
       + rightMark
       // Vertex dots
       + `<circle cx="${mx(Cx)}" cy="${my(Cy)}" r="3.2" fill="currentColor"/>`
       + `<circle cx="${mx(Ax)}" cy="${my(Ay)}" r="3.2" fill="currentColor"/>`
       + `<circle cx="${mx(Ex)}" cy="${my(Ey)}" r="3.2" fill="currentColor"/>`
-      + `<circle cx="${mx(Bx)}" cy="${my(By)}" r="3.2" fill="#3b82f6"/>`
-      + `<circle cx="${mx(Dx)}" cy="${my(Dy)}" r="3.2" fill="#3b82f6"/>`
+      + `<circle cx="${mx(Bx)}" cy="${my(By)}" r="3.2" fill="currentColor"/>`
+      + `<circle cx="${mx(Dx)}" cy="${my(Dy)}" r="3.2" fill="currentColor"/>`
       // Labels
       + `<text x="${mx(Cx) - 6}" y="${my(Cy) + 16}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">C</text>`
       + `<text x="${mx(Ax) + 12}" y="${my(Ay) + 16}" text-anchor="middle" font-size="14" font-style="italic" fill="currentColor">A</text>`
@@ -100,11 +100,14 @@ export const generator_1368 = {
       + `</svg></div>`;
 
     return {
-      questionText: `In the figure, right triangle $CAE$ has a right angle at $A$. $AE$ is vertical, $AC$ is horizontal, and $CE$ is the hypotenuse. Point $B$ lies on $AC$ and point $D$ lies on $CE$, with $BD \\parallel AE$. Given $AE = ${largeA}$, $CB = ${smallB}$, and $BD = ${smallA}$, what is the length of $CE$?`,
+      // Before: the stem described the figure as "vertical" and "horizontal", began a
+      // sentence with math, and the explanation did not open with the answer or say
+      // why triangle CBD is a right triangle. BD was drawn in blue.
+      questionText: `In the figure shown, triangle $CAE$ has a right angle at $A$. Point $B$ lies on $\\overline{AC}$, point $D$ lies on $\\overline{CE}$, and $\\overline{BD}$ is parallel to $\\overline{AE}$. If $AE = ${largeA}$, $CB = ${smallB}$, and $BD = ${smallA}$, what is the length of $\\overline{CE}$?`,
       figureCode,
       options: [], // Fill in the blank
       correctAnswer: largeHypotenuse.toString(),
-      explanation: `Since $BD \\parallel AE$, triangle $CBD$ is similar to triangle $CAE$. In right triangle $CBD$, the hypotenuse is $CD = \\sqrt{${smallA}^2 + ${smallB}^2} = ${smallHypotenuse}$. The scale factor from $CBD$ to $CAE$ is $AE/BD = ${largeA}/${smallA} = ${scaleFactor}$. Therefore $CE = ${scaleFactor} \\times CD = ${scaleFactor} \\times ${smallHypotenuse} = ${largeHypotenuse}$.`
+      explanation: `The correct answer is ${largeHypotenuse}. Since $\\overline{BD}$ is parallel to $\\overline{AE}$ and angle $A$ is a right angle, angle $CBD$ is also a right angle, and triangles $CBD$ and $CAE$ share angle $C$. So triangle $CBD$ is similar to triangle $CAE$. In right triangle $CBD$, the hypotenuse is $CD = \\sqrt{${smallA}^2 + ${smallB}^2} = \\sqrt{${smallA * smallA + smallB * smallB}} = ${smallHypotenuse}$. The scale factor from triangle $CBD$ to triangle $CAE$ is $\\frac{AE}{BD} = \\frac{${largeA}}{${smallA}} = ${scaleFactor}$. Therefore $CE = ${scaleFactor} \\cdot CD = ${scaleFactor} \\cdot ${smallHypotenuse} = ${largeHypotenuse}$.`
     };
   }
 };
