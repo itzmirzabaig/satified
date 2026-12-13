@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1396
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [values: 30, 34, 38, 42, 46 - evenly spaced by 4, frequencies vary 2-9]
  * - Difficulty factors: [Weighted mean calculation, comparing two distributions with same values but different weights]
@@ -20,42 +20,43 @@ export const generator_1396 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate base values (evenly spaced)
+    // Fixed: the answer was always "A is greater than B" (A always skewed high, B low); the
+    // explanation gave rounded means such as 43.27 as exact and put × outside math; the wrong
+    // choices said only "is incorrect" with no reason; the stem read "each consist of values".
+    // Now the case is random (A greater, A less, or equal means from two different symmetric
+    // data sets), means are fractions shown with = or \approx, and every wrong choice has a reason.
     const startValue = getRandomInt(10, 40);
-    const step = getRandomInt(3, 6); // Step of 3-6 between values
+    const step = getRandomInt(3, 6);
     const values = [0, 1, 2, 3, 4].map(i => startValue + i * step);
-    
-    // STEP 2: Generate frequencies - make A skew toward higher values, B toward lower
-    // Data set A: higher frequencies for higher values
-    const freqA = [
-      getRandomInt(1, 3),  // low value
-      getRandomInt(2, 4),
-      getRandomInt(3, 5),  // middle
-      getRandomInt(5, 8),  // higher
-      getRandomInt(7, 11)  // highest
-    ];
-    
-    // Data set B: higher frequencies for lower values (inverse pattern)
-    const freqB = [
-      getRandomInt(6, 10), // low value - high freq
-      getRandomInt(5, 8),
-      getRandomInt(3, 5),  // middle - same
-      getRandomInt(2, 4),
-      getRandomInt(1, 3)   // highest - low freq
-    ];
-    
-    // STEP 3: Calculate means
-    const sumA = values.reduce((acc, val, i) => acc + val * freqA[i], 0);
-    const countA = freqA.reduce((a, b) => a + b, 0);
-    const meanA = sumA / countA;
-    
-    const sumB = values.reduce((acc, val, i) => acc + val * freqB[i], 0);
-    const countB = freqB.reduce((a, b) => a + b, 0);
-    const meanB = sumB / countB;
-    
-    // STEP 4: Build table HTML
+    const middle = values[2];
+
+    const sumOf = (f: number[]) => values.reduce((acc, v, i) => acc + v * f[i], 0);
+    const countOf = (f: number[]) => f.reduce((a, b) => a + b, 0);
+    const meanOf = (f: number[]) => sumOf(f) / countOf(f);
+
+    const makeHigh = () => [getRandomInt(1, 3), getRandomInt(2, 4), getRandomInt(3, 5), getRandomInt(5, 8), getRandomInt(7, 11)];
+    const makeSym = () => { const a = getRandomInt(2, 8), b = getRandomInt(2, 8), c = getRandomInt(2, 8); return [a, b, c, b, a]; };
+
+    const kase = getRandomElement(['greater', 'less', 'equal'] as const);
+    let freqA: number[], freqB: number[];
+    if (kase === 'equal') {
+      do { freqA = makeSym(); freqB = makeSym(); } while (freqA.join() === freqB.join());
+    } else {
+      const high = makeHigh();
+      const low = [...makeHigh()].reverse();
+      [freqA, freqB] = kase === 'greater' ? [high, low] : [low, high];
+    }
+    const meanA = meanOf(freqA), meanB = meanOf(freqB);
+
+    const meanTex = (f: number[]) => {
+      const s = sumOf(f), c = countOf(f);
+      const exact = Number.isInteger((s * 10) / c);
+      return `$\\frac{${s}}{${c}} ${exact ? '=' : '\\approx'} ${exact ? String(s / c) : (s / c).toFixed(1)}$`;
+    };
+    const sumTex = (f: number[]) => `$${values.map((v, i) => `${v} \\times ${f[i]}`).join(' + ')} = ${sumOf(f)}$`;
+
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
   <thead>
     <tr>
@@ -73,37 +74,49 @@ export const generator_1396 = {
     </tr>`).join('')}
   </tbody>
 </table>`;
-    
-    // STEP 5: Create options
-    const comparison = meanA > meanB ? "greater than" : "less than";
-    const correctText = meanA > meanB 
-      ? "The mean of data set A is greater than the mean of data set B."
-      : "The mean of data set A is less than the mean of data set B.";
-    
+
+    const both = `the mean of data set A is ${meanTex(freqA)} and the mean of data set B is ${meanTex(freqB)}`;
+    const symBoth = `both data sets have the same frequency for values the same distance above and below ${middle}, so both means are exactly ${middle}`;
     const optionsData = [
-      { text: `The mean of data set A is greater than the mean of data set B.`, isCorrect: meanA > meanB },
-      { text: `The mean of data set A is less than the mean of data set B.`, isCorrect: meanA < meanB },
-      { text: `The mean of data set A is equal to the mean of data set B.`, isCorrect: false },
-      { text: `There is not enough information to compare the means of the data sets.`, isCorrect: false }
+      {
+        text: `The mean of data set A is greater than the mean of data set B.`,
+        isCorrect: kase === 'greater',
+        reason: kase === 'equal' ? `${symBoth}, so neither mean is greater` : `${both}, so the mean of data set A is less, not greater`
+      },
+      {
+        text: `The mean of data set A is less than the mean of data set B.`,
+        isCorrect: kase === 'less',
+        reason: kase === 'equal' ? `${symBoth}, so neither mean is less` : `${both}, so the mean of data set A is greater, not less`
+      },
+      {
+        text: `The mean of data set A is equal to the mean of data set B.`,
+        isCorrect: kase === 'equal',
+        reason: `the two data sets use the same values, but data set ${kase === 'greater' ? 'A' : 'B'} has more of its values at ${values[3]} and ${values[4]}, so its mean is greater; ${both}`
+      },
+      {
+        text: `There is not enough information to compare the means of the data sets.`,
+        isCorrect: false,
+        reason: `the table gives every value and its frequency in each data set, so both means can be found exactly`
+      }
     ];
-    
-    // STEP 6: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 7: Return question data
+
+    const conclusion = kase === 'equal'
+      ? `Both means equal ${middle}, so the means are equal. This also follows from symmetry: in each data set, ${values[0]} and ${values[4]} occur equally often, as do ${values[1]} and ${values[3]}, so each data set is balanced around ${middle}.`
+      : `Since ${meanA > meanB ? `${meanTex(freqA)} is greater than ${meanTex(freqB)}` : `${meanTex(freqA)} is less than ${meanTex(freqB)}`}, the mean of data set A is ${meanA > meanB ? 'greater' : 'less'} than the mean of data set B.`;
+
     return {
-      questionText: "Data set A and data set B each consist of values. The table shows the frequencies of the values for each data set. Which of the following statements best compares the means of the two data sets?",
+      questionText: "The table shows the frequency of each value in data set A and in data set B. Which of the following statements best compares the means of the two data sets?",
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The mean is the sum of products (value × frequency) divided by the total count. Data set A's mean is ${meanA.toFixed(2)} (${sumA}/${countA}), while data set B's mean is ${meanB.toFixed(2)} (${sumB}/${countB}). Therefore, the mean of data set A is ${comparison} the mean of data set B. Choice ${incorrectOptions[0].letter} is incorrect. Choice ${incorrectOptions[1].letter} is incorrect. Choice ${incorrectOptions[2].letter} is incorrect.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The mean of a data set given in a frequency table is the sum of each value multiplied by its frequency, divided by the total frequency. For data set A, the sum is ${sumTex(freqA)} and there are ${countOf(freqA)} values, so the mean is ${meanTex(freqA)}. For data set B, the sum is ${sumTex(freqB)} and there are ${countOf(freqB)} values, so the mean is ${meanTex(freqB)}. ${conclusion} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
