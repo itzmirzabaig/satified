@@ -44,8 +44,14 @@ export const generator_1404 = {
 
   generate: (): QuestionData => {
     // STEP 1: Generate percentages.
-    const P1 = getRandomInt(40, 80); // a is P1% greater than b
-    const P2 = getRandomInt(30, 60); // c is P2% less than a
+    // Before, the answer could need 4 decimals (P1=79, P2=39 gives 1.0919; P1=41, P2=31 gives
+    // 0.9729), longer than the 5 character answer box. Redraw until the answer key itself has
+    // at most 5 characters, so it can be typed exactly as shown.
+    let P1 = 0, P2 = 0;
+    do {
+      P1 = getRandomInt(40, 80); // a is P1% greater than b
+      P2 = getRandomInt(30, 60); // c is P2% less than a
+    } while (exactDecimal((100 + P1) * (100 - P2), 4).length > 5);
 
     // STEP 2: Exact multipliers as decimal strings (2 decimal places each).
     const aMultiplierStr = exactDecimal(100 + P1, 2);       // 1 + P1/100
@@ -60,7 +66,7 @@ export const generator_1404 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: finalRatioStr,
-      explanation: `It's given that $a$ is ${P1}% greater than $b$, so $a = \\left(1 + \\frac{${P1}}{100}\\right)b = ${aMultiplierStr}b$. It's also given that $c$ is ${P2}% less than $a$, so $c = \\left(1 - \\frac{${P2}}{100}\\right)a = ${cMultiplierStr}a$. Substituting the expression for $a$ gives $c = ${cMultiplierStr}\\left(${aMultiplierStr}b\\right) = ${finalRatioStr}b$. Therefore, $c$ is ${finalRatioStr} times $b$.`
+      explanation: `The correct answer is ${finalRatioStr}. It's given that $a$ is ${P1}% greater than $b$, so $a = \\left(1 + \\frac{${P1}}{100}\\right)b = ${aMultiplierStr}b$. It's also given that $c$ is ${P2}% less than $a$, so $c = \\left(1 - \\frac{${P2}}{100}\\right)a = ${cMultiplierStr}a$. Substituting the expression for $a$ gives $c = ${cMultiplierStr}\\left(${aMultiplierStr}b\\right) = ${finalRatioStr}b$. Therefore, $c$ is ${finalRatioStr} times $b$.`
     };
   }
 };
