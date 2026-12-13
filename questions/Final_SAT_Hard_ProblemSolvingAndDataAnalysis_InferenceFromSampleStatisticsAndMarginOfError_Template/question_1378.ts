@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1378
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [class size: 26, percent with 2+ siblings: 34.6%, total classes: 1,800]
  * - Difficulty factors: [Multi-step estimation, complementary percentage, scaling to population]
@@ -21,58 +21,72 @@ export const generator_1378 = {
     skill: "Inference From Sample Statistics And Margin Of Error",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
     // STEP 1: Generate parameters matching original complexity
-    // Class size around 26, percent with 2+ siblings around 30-40%
+    // Fixed: the percent was picked from a fixed list (34.6, 42.9, ...) independently of the
+    // random class size, so it was often impossible (42.9% of 23 students is 9.867 students),
+    // and the explanation then claimed "42.9% of 23 is 10". Now the count k is chosen first and
+    // the percent is k / classSize rounded to the nearest tenth, exactly as a real survey reports
+    // it (like the original 9 of 26 = 34.6%), and the explanation shows the true product.
     const classSize = getRandomInt(22, 30);
-    const percentAtLeastTwo = getRandomElement([32.1, 34.6, 37.5, 40.0, 28.6, 42.9]);
-    const totalClasses = getRandomInt(1500, 2200);
-    
+    const k = getRandomInt(Math.ceil(classSize * 0.25), Math.floor(classSize * 0.45));
+    const tenths = Math.round((1000 * k) / classSize); // percent times 10, an integer
+    // Whole number only when the percent is exactly whole (6 of 24 = 25%); 9 of 29 shows 31.0.
+    const percentText = (100 * k) % classSize === 0 ? `${(100 * k) / classSize}` : (tenths / 10).toFixed(1);
+    // percent of classSize = tenths * classSize / 1000, an exact decimal with at most 3 places
+    const productThousandths = tenths * classSize;
+    const productExact = productThousandths % 1000 === 0;
+    const productText = String(Number((productThousandths / 1000).toFixed(3)));
+
+    // Fixed: an odd number of total students made the "half" choice a rounded value; the
+    // number of classes is now even so half of the total is a whole number.
+    const totalClasses = 2 * getRandomInt(750, 1100);
+
     // STEP 2: Calculate key values
-    const studentsWithAtLeastTwo = Math.round(classSize * percentAtLeastTwo / 100);
-    const studentsWithFewerThanTwo = classSize - studentsWithAtLeastTwo;
-    const percentWithFewerThanTwo = 100 - percentAtLeastTwo;
-    
+    const studentsWithAtLeastTwo = k;
+    const studentsWithFewerThanTwo = classSize - k;
+
     const totalStudents = classSize * totalClasses;
     const estimateFewerThanTwo = studentsWithFewerThanTwo * totalClasses;
     const estimateAtLeastTwo = studentsWithAtLeastTwo * totalClasses;
-    
-    // STEP 3: Generate distractors with clear error patterns
-    const distractorA = estimateAtLeastTwo; // Wrong: "at least" instead of "fewer than"
-    const distractorB = Math.round(totalStudents / 2); // Wrong: half without reason
-    const distractorD = totalStudents; // Wrong: total without adjustment
-    
+
+    // STEP 3: Distractors (all distinct: k < classSize / 2 < classSize - k < classSize)
+    const distractorA = estimateAtLeastTwo; // "at least" instead of "fewer than"
+    const distractorB = totalStudents / 2; // half of all students
+    const distractorD = totalStudents; // total without adjustment
+
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fmtM = (n: number) => fmt(n).replace(/,/g, '{,}');
+
     const optionsData = [
-      { text: `${distractorA.toLocaleString('en-US')}`, isCorrect: false, type: "atLeast" },
-      { text: `${distractorB.toLocaleString('en-US')}`, isCorrect: false, type: "half" },
-      { text: `${estimateFewerThanTwo.toLocaleString('en-US')}`, isCorrect: true, type: "correct" },
-      { text: `${distractorD.toLocaleString('en-US')}`, isCorrect: false, type: "total" }
+      { text: fmt(distractorA), isCorrect: false, reason: `${fmt(distractorA)} is $${k} \\times ${fmtM(totalClasses)}$, the estimate for the number of students in the state who have at least two siblings, not fewer than two siblings` },
+      { text: fmt(distractorB), isCorrect: false, reason: `${fmt(distractorB)} is half of the ${fmt(totalStudents)} students in the state, but only ${k} of the ${classSize} students in the class have at least two siblings, so more than half of the students have fewer than two siblings` },
+      { text: fmt(estimateFewerThanTwo), isCorrect: true, reason: "" },
+      { text: fmt(distractorD), isCorrect: false, reason: `${fmt(distractorD)} is $${classSize} \\times ${fmtM(totalClasses)}$, the estimated total number of students in the state, before removing the students who have at least two siblings` }
     ];
-    
+
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    
-    // Map incorrect options by type for explanation
-    const incorrectByType: Record<string, string> = {};
-    shuffledOptions.filter(opt => !opt.isCorrect).forEach(opt => {
-      incorrectByType[opt.type] = opt.letter;
-    });
-    
-    // STEP 5: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. It is given that ${percentAtLeastTwo}% of ${classSize} students in the class reported that they had at least two siblings. Since ${percentAtLeastTwo}% of ${classSize} is ${studentsWithAtLeastTwo.toFixed(1).replace('.0', '')}, there must have been ${studentsWithAtLeastTwo} students in the class who reported having at least two siblings and ${studentsWithFewerThanTwo} students who reported that they had fewer than two siblings. It is also given that the average class size in the state is ${classSize} and that the class is representative of all classes in the state. This means that in each class in the state there are about ${studentsWithFewerThanTwo} students who have fewer than two siblings. Therefore, the best estimate of the number of students in the state who have fewer than two siblings is ${studentsWithFewerThanTwo} × (number of classes in the state), or ${studentsWithFewerThanTwo} × ${totalClasses.toLocaleString('en-US')} = ${estimateFewerThanTwo.toLocaleString('en-US')}. Choice ${incorrectByType['atLeast']} is incorrect because ${distractorA.toLocaleString('en-US')} is the best estimate for the number of students in the state who have at least, not fewer than, two siblings. Choice ${incorrectByType['half']} is incorrect because ${distractorB.toLocaleString('en-US')} is half of the estimated total number of students in the state; however, since the students in the class are representative of students in the classes in the state and more than half of the students have fewer than two siblings, more than half of the students in each class in the state have fewer than two siblings, too. Choice ${incorrectByType['total']} is incorrect because ${distractorD.toLocaleString('en-US')} is the estimated total number of students in the state.`;
-    
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
+    // STEP 5: Build explanation (multiplications now in math; they were plain text with ×)
+    const productSentence = productExact
+      ? `Since ${percentText}% of ${classSize} is ${k}, there were ${k} students in the class who reported having at least two siblings`
+      : `Since ${percentText}% of ${classSize} is ${productText}, and the number of students must be a whole number, there were ${k} students in the class who reported having at least two siblings`;
+    const explanation = `Choice ${correctLetter} is correct. ${productSentence}, so $${classSize} - ${k} = ${classSize - k}$ students reported having fewer than two siblings. The class is representative of the classes in the state, and the average class size in the state is also ${classSize}, so each class in the state has about ${classSize - k} students who have fewer than two siblings. With ${fmt(totalClasses)} classes in the state, the best estimate is $${classSize - k} \\times ${fmtM(totalClasses)} = ${fmtM(estimateFewerThanTwo)}$ students. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `In State X, a class consisting of ${classSize} students was surveyed and ${percentAtLeastTwo} percent of the students reported that they had at least two siblings. The average class size in the state is ${classSize}. If the students in this class are representative of students in the state's classes and there are ${totalClasses.toLocaleString('en-US')} classes in the state, which of the following best estimates the number of students in the state who have fewer than two siblings?`,
+      questionText: `In State X, a class consisting of ${classSize} students was surveyed and ${percentText} percent of the students reported that they had at least two siblings. The average class size in the state is ${classSize}. If the students in this class are representative of students in the state's classes and there are ${fmt(totalClasses)} classes in the state, which of the following best estimates the number of students in the state who have fewer than two siblings?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `${estimateFewerThanTwo.toLocaleString('en-US')}`,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
