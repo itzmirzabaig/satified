@@ -42,7 +42,9 @@ export const generator_1415 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: finalRatio.toString(),
-      explanation: `Since $a$ is ${P1}% less than $b$, we have $a = \\left(1 - \\frac{${P1}}{100}\\right)b = ${aMultiplier}b$. Since $c$ is ${P2}% greater than $a$, we have $c = \\left(1 + \\frac{${P2}}{100}\\right)a = ${cMultiplier}a$. Substituting the first result into the second gives $c = ${cMultiplier}(${aMultiplier}b) = ${finalRatio}b$. Therefore, $c$ is ${finalRatio} times $b$.`
+      // Before: the explanation did not open with the answer; now it starts
+      // "The correct answer is N." as every student produced response should.
+      explanation: `The correct answer is ${finalRatio}. Since $a$ is ${P1}% less than $b$, we have $a = \\left(1 - \\frac{${P1}}{100}\\right)b = ${aMultiplier}b$. Since $c$ is ${P2}% greater than $a$, we have $c = \\left(1 + \\frac{${P2}}{100}\\right)a = ${cMultiplier}a$. Substituting the first result into the second gives $c = ${cMultiplier}(${aMultiplier}b) = ${finalRatio}b$. Therefore, $c$ is ${finalRatio} times $b$.`
     };
   }
 };
