@@ -101,7 +101,8 @@ export const generator_1362 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctOption.letter} is correct. In right triangle $XYZ$ with right angle $Z$, side $YZ$ is opposite angle $X$ and side $XZ$ is adjacent to angle $X$, so $\\tan X = \\frac{YZ}{XZ}$. Since $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$ and $YZ = ${yz}$, it follows that $\\frac{${yz}}{XZ} = \\frac{${oppositeLeg}}{${adjacentLeg}}$, so $XZ = \\frac{${yz} \\cdot ${adjacentLeg}}{${oppositeLeg}} = ${xz}$. By the Pythagorean theorem, $XY = \\sqrt{${yz}^2 + ${xz}^2} = \\sqrt{${yz * yz + xz * xz}} = ${xy}$. The perimeter is $${yz} + ${xz} + ${xy} = ${perimeter}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+    // The sum of squares under the radical can reach 49,284, so it gets a {,} separator.
+    const explanation = `Choice ${correctOption.letter} is correct. In right triangle $XYZ$ with right angle $Z$, side $YZ$ is opposite angle $X$ and side $XZ$ is adjacent to angle $X$, so $\\tan X = \\frac{YZ}{XZ}$. Since $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$ and $YZ = ${yz}$, it follows that $\\frac{${yz}}{XZ} = \\frac{${oppositeLeg}}{${adjacentLeg}}$, so $XZ = \\frac{${yz} \\cdot ${adjacentLeg}}{${oppositeLeg}} = ${xz}$. By the Pythagorean theorem, $XY = \\sqrt{${yz}^2 + ${xz}^2} = \\sqrt{${(yz * yz + xz * xz).toLocaleString('en-US').replace(/,/g, '{,}')}} = ${xy}$. The perimeter is $${yz} + ${xz} + ${xy} = ${perimeter}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `In triangle $XYZ$, angle $Z$ is a right angle and the length of $\\overline{YZ}$ is ${yz} units. If $\\tan X = \\frac{${oppositeLeg}}{${adjacentLeg}}$, what is the perimeter, in units, of triangle $XYZ$?`,
