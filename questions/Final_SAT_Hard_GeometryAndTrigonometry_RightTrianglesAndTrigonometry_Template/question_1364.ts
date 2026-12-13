@@ -35,16 +35,16 @@ export const generator_1364 = {
     // Radius string for display: (side/2)√2
     const radiusLabel = `${side / 2}\\sqrt{2}`;
     
-    // Distractors
-    const d1 = `${side}\\sqrt{2}`; // Confusing s with diagonal
-    const d2 = `${side / 2}\\sqrt{2}`; // Confusing s with radius
-    const d3 = `${side * 2}`; // Diameter?
+    const k = side / 2;
 
+    // Before: the explanation was a markdown numbered list with bold headings and
+    // gave no reason for any wrong choice, and the choices were bare TeX strings.
+    // Now each choice is typeset math and each wrong choice names its slip.
     const optionsData = [
-      { text: side.toString(), isCorrect: true },
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false }
+      { text: `$${side}$`, isCorrect: true, reason: '' },
+      { text: `$${side}\\sqrt{2}$`, isCorrect: false, reason: `$${side}\\sqrt{2}$ is the diameter of the circle, which is the diagonal of the square, not its side length` },
+      { text: `$${k}\\sqrt{2}$`, isCorrect: false, reason: `$${k}\\sqrt{2}$ is the radius of the circle, which is half the diagonal of the square, not its side length` },
+      { text: `$${side * 2}$`, isCorrect: false, reason: `$${side * 2}$ comes from multiplying the diagonal $${side}\\sqrt{2}$ by $\\sqrt{2}$ instead of dividing it by $\\sqrt{2}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -76,7 +76,7 @@ export const generator_1364 = {
         
         <!-- Square -->
         <polygon points="${corners.map(p => `${p.x},${p.y}`).join(' ')}" 
-          fill="#3b82f6" fill-opacity="0.2" stroke="currentColor" stroke-width="2" />
+          fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-width="2" />
           
         <!-- Radius Line -->
         <line x1="${cx}" y1="${cy}" x2="${corners[0].x}" y2="${corners[0].y}" 
@@ -93,21 +93,9 @@ export const generator_1364 = {
     return {
       questionText: `A square is inscribed in a circle. The radius of the circle is $${radiusLabel}$ inches. What is the side length, in inches, of the square?`,
       figureCode: svgCode,
-      options: shuffledOptions.map(o => o.text),
+      options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. 
-      
-1. **Identify the Relationship:**
-   The diagonal of a square inscribed in a circle is equal to the diameter of the circle.
-
-2. **Calculate Diameter:**
-   Given radius $r = ${radiusLabel}$.
-   Diameter $d = 2r = 2(${side / 2}\\sqrt{2}) = ${side}\\sqrt{2}$.
-
-3. **Calculate Side Length ($s$):**
-   The diagonal of a square is given by $s\\sqrt{2}$.
-   $s\\sqrt{2} = ${side}\\sqrt{2}$
-   $s = ${side}$.`
+      explanation: `Choice ${correctOption.letter} is correct. When a square is inscribed in a circle, each diagonal of the square passes through the center of the circle, so a diagonal of the square is a diameter of the circle. The radius is $${radiusLabel}$ inches, so the diameter is $2(${radiusLabel}) = ${side}\\sqrt{2}$ inches. A diagonal of a square with side length $s$ splits it into two isosceles right triangles, so the diagonal is $s\\sqrt{2}$. Setting $s\\sqrt{2} = ${side}\\sqrt{2}$ gives $s = ${side}$ inches. ${shuffledOptions.filter(o => !o.isCorrect).map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
