@@ -1,16 +1,24 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1385
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [Set A: 75 buildings, mean 32; Set B: 50 buildings, mean 62]
- * - Difficulty factors: [Weighted average calculation, larger numbers than 98958ae8]
- * - Distractor patterns: [Simple average: (32+62)/2 = 47, or wrong weighting]
- * - Constraints: [Combined mean = (75×32 + 50×62) / 125 = 44]
- * - Question type: [Text→Fill in the blank]
+ * - Number ranges: [Set A: 60-90 buildings, mean 25-40; Set B: 40-60 buildings, mean 25-35 higher]
+ * - Difficulty factors: [Weighted average calculation]
+ * - Distractor patterns: [Simple average of the two means, or wrong weighting]
+ * - Constraints: [Combined mean must be a whole number]
+ * - Question type: [Text -> Fill in the blank]
+ *
+ * Review fix: the combined mean was usually not a whole number (6,098/118 = 51.68...), but the
+ * answer was the rounded value with no rounding asked for in the stem, and the explanation showed
+ * "51.68" as if exact, with times signs and large numbers outside math and without commas. Now
+ * the counts and means are redrawn until the combined mean is an exact whole number, and the
+ * work is written in math with {,} separators.
  */
+
+const fmtMath = (n: number): string => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
 export const generator_1385 = {
   metadata: {
@@ -20,50 +28,41 @@ export const generator_1385 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters
-    let valid = false;
-    let countA = 0;
-    let meanA = 0;
-    let countB = 0;
-    let meanB = 0;
-    let combinedMean = 0;
-    let attempts = 0;
-    
-    while (!valid && attempts < 100) {
-      countA = getRandomInt(60, 90);
-      meanA = getRandomInt(25, 40);
-      countB = getRandomInt(40, 60);
-      meanB = meanA + getRandomInt(25, 35); // Ensure B is significantly higher
-      
-      // STEP 2: Calculate combined statistics
-      const sumA = countA * meanA;
-      const sumB = countB * meanB;
-      combinedMean = (sumA + sumB) / (countA + countB);
-      valid = true;
-      attempts++;
+    let countA = 75;
+    let meanA = 32;
+    let countB = 50;
+    let meanB = 62;
+    let found = false;
+
+    for (let attempts = 0; attempts < 20000 && !found; attempts++) {
+      const cA = getRandomInt(60, 90);
+      const mA = getRandomInt(25, 40);
+      const cB = getRandomInt(40, 60);
+      const mB = mA + getRandomInt(25, 35);
+      // Set A must be the larger set, so the explanation's weighting remark holds.
+      if (cA <= cB) continue;
+      const total = cA * mA + cB * mB;
+      // Keep only draws whose combined mean is an exact whole number.
+      if (total % (cA + cB) !== 0) continue;
+      countA = cA; meanA = mA; countB = cB; meanB = mB;
+      found = true;
     }
-    
-    // Fallback
-    if (!valid) {
-      countA = 75;
-      meanA = 32;
-      countB = 50;
-      meanB = 62;
-      combinedMean = 44;
-    }
-    
+    // Fallback (75 x 32 + 50 x 62 = 5,500 and 5,500 / 125 = 44) is used only if no draw works.
+
     const sumA = countA * meanA;
     const sumB = countB * meanB;
-    
-    // STEP 3: Return question data
+    const countC = countA + countB;
+    const sumC = sumA + sumB;
+    const combinedMean = sumC / countC;
+
     return {
-      questionText: `Data set A consists of the heights of ${countA} buildings and has a mean of ${meanA} meters. Data set B consists of the heights of ${countB} buildings and has a mean of ${meanB} meters. Data set C consists of the heights of the ${countA + countB} buildings from data sets A and B. What is the mean, in meters, of data set C?`,
+      questionText: `Data set A consists of the heights of ${countA} buildings and has a mean of ${meanA} meters. Data set B consists of the heights of ${countB} buildings and has a mean of ${meanB} meters. Data set C consists of the heights of the ${countC} buildings from data sets A and B. What is the mean, in meters, of data set C?`,
       figureCode: null,
       options: [],
-      correctAnswer: Math.round(combinedMean).toString(),
-      explanation: `The correct answer is ${Math.round(combinedMean)}. The mean of a data set is computed by dividing the sum of the values by the number of values. The sum of heights in data set A is ${countA} × ${meanA} = ${sumA} meters. The sum of heights in data set B is ${countB} × ${meanB} = ${sumB} meters. Since data set C consists of all ${countA + countB} buildings, the mean of data set C is (${sumA} + ${sumB}) / ${countA + countB} = ${(sumA + sumB)}/${countA + countB} = ${combinedMean.toFixed(2)}, which is ${Math.round(combinedMean)} meters when rounded.`
+      correctAnswer: combinedMean.toString(),
+      explanation: `The correct answer is ${combinedMean}. The mean of a data set is the sum of the values divided by the number of values, so the sum of the values equals the mean multiplied by the number of values. The sum of the heights in data set A is $${countA} \\times ${meanA} = ${fmtMath(sumA)}$ meters. The sum of the heights in data set B is $${countB} \\times ${meanB} = ${fmtMath(sumB)}$ meters. Data set C contains all ${countC} buildings, so the sum of its heights is $${fmtMath(sumA)} + ${fmtMath(sumB)} = ${fmtMath(sumC)}$ meters, and its mean is $\\frac{${fmtMath(sumC)}}{${countC}} = ${combinedMean}$ meters. Averaging the two means, $\\frac{${meanA} + ${meanB}}{2}$, would be wrong here, because data set A has more buildings than data set B, so the combined mean is closer to ${meanA} than to ${meanB}.`
     };
   }
 };
