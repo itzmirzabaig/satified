@@ -22,24 +22,35 @@ export const generator_1391 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate ranges for two classes
-    const classAMin = getRandomInt(0, 3);
-    const classAMax = classAMin + getRandomInt(4, 8);
-    const rangeA = classAMax - classAMin;
-    
-    const classBMin = getRandomInt(1, 5);
-    const classBMax = classBMin + getRandomInt(6, 12);
-    const rangeB = classBMax - classBMin;
-    
-    // STEP 2: Generate quartiles for box plots
-    const classAQ1 = classAMin + Math.floor((classAMax - classAMin) * 0.25);
-    const classAMedian = classAMin + Math.floor((classAMax - classAMin) * 0.5);
-    const classAQ3 = classAMin + Math.floor((classAMax - classAMin) * 0.75);
-    
-    const classBQ1 = classBMin + Math.floor((classBMax - classBMin) * 0.25);
-    const classBMedian = classBMin + Math.floor((classBMax - classBMin) * 0.5);
-    const classBQ3 = classBMin + Math.floor((classBMax - classBMin) * 0.75);
-    
+    // STEP 1: Five number summaries for two classes.
+    // Review fix: the two ranges could be equal, so the "positive difference" was 0; the quartiles
+    // were always at the same fractions of the range, so both boxes had the same shape; the boxes
+    // were filled blue; the explanation used plain text minus signs, absolute value bars and a
+    // semicolon. Now the ranges always differ, the quartiles are drawn at random whole numbers,
+    // the boxes use currentColor, and the explanation writes each subtraction in math.
+    const summary = (lo: number, span: number) => {
+      const mn = lo;
+      const mx = lo + span;
+      // strictly increasing min < Q1 < median < Q3 < max, all whole numbers
+      const inner = [] as number[];
+      while (inner.length < 3) {
+        const v = getRandomInt(mn + 1, mx - 1);
+        if (!inner.includes(v)) inner.push(v);
+      }
+      inner.sort((a, b) => a - b);
+      return { mn, q1: inner[0], med: inner[1], q3: inner[2], mx };
+    };
+    let rangeA = 0;
+    let rangeB = 0;
+    do {
+      rangeA = getRandomInt(4, 9);
+      rangeB = getRandomInt(5, 12);
+    } while (rangeA === rangeB);
+    const A = summary(getRandomInt(1, 3), rangeA); // minimum at least 1, so no "7 - 0" step
+    const B = summary(getRandomInt(1, 5), rangeB);
+    const classAMin = A.mn, classAQ1 = A.q1, classAMedian = A.med, classAQ3 = A.q3, classAMax = A.mx;
+    const classBMin = B.mn, classBQ1 = B.q1, classBMedian = B.med, classBQ3 = B.q3, classBMax = B.mx;
+
     // STEP 3: Build a custom SVG with TWO stacked box plots sharing one
     // numbered horizontal axis. Each box plot renders min/max whisker end-caps,
     // a Q1-Q3 box rectangle, and a median line, so the student can read the
@@ -78,7 +89,7 @@ export const generator_1391 = {
       <line x1="${getX(bMin)}" y1="${cy - 10}" x2="${getX(bMin)}" y2="${cy + 10}" stroke="currentColor" stroke-width="2" />
       <line x1="${getX(bQ3)}" y1="${cy}" x2="${getX(bMax)}" y2="${cy}" stroke="currentColor" stroke-width="2" />
       <line x1="${getX(bMax)}" y1="${cy - 10}" x2="${getX(bMax)}" y2="${cy + 10}" stroke="currentColor" stroke-width="2" />
-      <rect x="${getX(bQ1)}" y="${cy - halfH}" width="${getX(bQ3) - getX(bQ1)}" height="${boxHeight}" fill="#3b82f6" fill-opacity="0.2" stroke="currentColor" stroke-width="2" />
+      <rect x="${getX(bQ1)}" y="${cy - halfH}" width="${getX(bQ3) - getX(bQ1)}" height="${boxHeight}" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2" />
       <line x1="${getX(bMed)}" y1="${cy - halfH}" x2="${getX(bMed)}" y2="${cy + halfH}" stroke="currentColor" stroke-width="3" />
     `;
 
@@ -88,7 +99,7 @@ export const generator_1391 = {
       const x = getX(v);
       axisTicks +=
         `<line x1="${x}" y1="${axisY}" x2="${x}" y2="${axisY + 7}" stroke="currentColor" stroke-width="1" />` +
-        `<text x="${x}" y="${axisY + 22}" text-anchor="middle" font-size="11" fill="currentColor" style="opacity:0.85;">${v}</text>`;
+        `<text x="${x}" y="${axisY + 22}" text-anchor="middle" font-size="13" fill="currentColor">${v}</text>`;
     }
 
     const mafsCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${axisTicks}${boxPlot(rowA, classAMin, classAQ1, classAMedian, classAQ3, classAMax, 'Class A')}${boxPlot(rowB, classBMin, classBQ1, classBMedian, classBQ3, classBMax, 'Class B')}<text x="${width / 2}" y="${height - 12}" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor" style="opacity:0.8;">Number of books read</text></svg></div>`;
@@ -98,11 +109,11 @@ export const generator_1391 = {
     
     // STEP 5: Return question data
     return {
-      questionText: "The two box plots show the distribution of number of books read over the summer by the students in two different English classes. What is the positive difference between the ranges of number of books read over the summer for the two classes?",
+      questionText: "The two box plots show the distribution of the number of books read over the summer by the students in two different English classes. What is the positive difference between the ranges of the number of books read over the summer for the two classes?",
       figureCode: mafsCode,
       options: [],
       correctAnswer: difference.toString(),
-      explanation: `The correct answer is ${difference}. The range is the difference between maximum and minimum values. Class A range is ${classAMax} - ${classAMin} = ${rangeA}; Class B range is ${classBMax} - ${classBMin} = ${rangeB}. The positive difference is |${rangeB} - ${rangeA}| = ${difference}.`
+      explanation: `The correct answer is ${difference}. The range of a data set is its maximum minus its minimum, and in a box plot these are the ends of the whiskers. For class A, the minimum is ${classAMin} and the maximum is ${classAMax}, so the range is $${classAMax} - ${classAMin} = ${rangeA}$. For class B, the minimum is ${classBMin} and the maximum is ${classBMax}, so the range is $${classBMax} - ${classBMin} = ${rangeB}$. The positive difference between the ranges is $${Math.max(rangeA, rangeB)} - ${Math.min(rangeA, rangeB)} = ${difference}$.`
     };
   }
 };
