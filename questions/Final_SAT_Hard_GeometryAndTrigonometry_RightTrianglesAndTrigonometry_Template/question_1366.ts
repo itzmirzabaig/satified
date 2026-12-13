@@ -48,10 +48,17 @@ export const generator_1366 = {
       [13, 84, 85]
     ];
 
+    // Before: the opposite leg was always the shorter leg, the figure labeled DEF
+    // with the triple's numbers (the hypotenuse label gave the answer away, and
+    // DEF's lengths are not given), and the explanation called the ratio numbers
+    // the side lengths. Now either leg can be opposite D, the figure is shape only,
+    // and the explanation works with lengths in that ratio.
     const triple = getRandomElement(triples) as [number, number, number];
-    const opposite = triple[0];
-    const adjacent = triple[1];
+    const swap = Math.random() < 0.5;
+    const opposite = swap ? triple[1] : triple[0];
+    const adjacent = swap ? triple[0] : triple[1];
     const hypotenuse = triple[2];
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
     // Reduce sin(D) = opposite/hypotenuse. (These triples are primitive, so the
     // fraction is already in lowest terms, but reduce defensively.)
@@ -78,25 +85,21 @@ export const generator_1366 = {
     const ra = 14; // right-angle marker size (px)
 
     const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<polygon points="${Dx},${Dy} ${Fx},${Fy} ${Ex},${Ey}" fill="#3b82f6" fill-opacity="0.12" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>` +
+      `<polygon points="${Dx},${Dy} ${Fx},${Fy} ${Ex},${Ey}" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>` +
       // right-angle marker at F
       `<path d="M ${Fx - ra} ${Fy} L ${Fx - ra} ${Fy - ra} L ${Fx} ${Fy - ra}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
       // vertex labels
       `<text x="${Dx - 14}" y="${Dy + 5}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">D</text>` +
       `<text x="${Fx + 14}" y="${Fy + 5}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">F</text>` +
-      `<text x="${Ex + 14}" y="${Ey}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">E</text>` +
-      // side-length labels
-      `<text x="${(Dx + Fx) / 2}" y="${Dy + 22}" text-anchor="middle" font-size="13" fill="currentColor">${adjacent}</text>` +
-      `<text x="${Fx + 20}" y="${(Fy + Ey) / 2 + 4}" text-anchor="middle" font-size="13" fill="currentColor">${opposite}</text>` +
-      `<text x="${(Dx + Ex) / 2 - 12}" y="${(Dy + Ey) / 2 - 6}" text-anchor="middle" font-size="13" fill="currentColor">${hypotenuse}</text>` +
+      `<text x="${Ex + 14}" y="${Ey + 5}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">E</text>` +
       `</svg></div>`;
 
     return {
-      questionText: `Triangle $ABC$ is similar to triangle $DEF$, where $A$ corresponds to $D$ and $C$ corresponds to $F$. Angles $C$ and $F$ are right angles. If $\\tan(A) = \\frac{${opposite}}{${adjacent}}$, what is the value of $\\sin D$? (Enter your answer as a fraction or decimal.)`,
+      questionText: `Triangle $ABC$ is similar to triangle $DEF$, where $A$ corresponds to $D$ and $C$ corresponds to $F$. Angles $C$ and $F$ are right angles. If $\\tan(A) = \\frac{${opposite}}{${adjacent}}$, what is the value of $\\sin(D)$? (Enter your answer as a fraction or decimal.)`,
       figureCode,
       options: [], // Fill in the blank
       correctAnswer: `${reducedNum}/${reducedDen}`,
-      explanation: `Since $\\triangle ABC \\sim \\triangle DEF$, corresponding angles are equal, so $\\angle D = \\angle A$ and $\\tan D = \\tan A = \\frac{${opposite}}{${adjacent}}$. In right triangle $DEF$ (right angle at $F$), the leg opposite $D$ is ${opposite} and the leg adjacent to $D$ is ${adjacent}. The hypotenuse is $DE = \\sqrt{${opposite}^2 + ${adjacent}^2} = \\sqrt{${opposite * opposite + adjacent * adjacent}} = ${hypotenuse}$. Therefore $\\sin D = \\frac{\\text{opposite}}{\\text{hypotenuse}} = \\frac{${opposite}}{${hypotenuse}} = \\frac{${reducedNum}}{${reducedDen}}$.`
+      explanation: `The correct answer is ${reducedNum}/${reducedDen}. Since triangle $ABC$ is similar to triangle $DEF$ and $A$ corresponds to $D$, angles $A$ and $D$ have the same measure, so $\\tan(D) = \\tan(A) = \\frac{${opposite}}{${adjacent}}$. In right triangle $DEF$ with the right angle at $F$, $\\tan(D) = \\frac{EF}{DF}$, so the legs can be written as $EF = ${opposite}k$ and $DF = ${adjacent}k$ for some positive number $k$. By the Pythagorean theorem, $DE = \\sqrt{(${opposite}k)^2 + (${adjacent}k)^2} = \\sqrt{${m(opposite * opposite + adjacent * adjacent)}k^2} = ${hypotenuse}k$. Therefore $\\sin(D) = \\frac{EF}{DE} = \\frac{${opposite}k}{${hypotenuse}k} = \\frac{${reducedNum}}{${reducedDen}}$.`
     };
   }
 };
