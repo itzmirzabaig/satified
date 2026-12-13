@@ -89,12 +89,16 @@ export const generator_1382 = {
     const valuesList = baseValues.join(", ");
 
     // STEP 3: Return question data
+    // Fixed: the stem never said data set A has 10 integers (the explanation assumed it), so the
+    // question was unanswerable as written; it now says "consists of 10 positive integers". The
+    // explanation wrote (378 + x)/10 and 42 < x < 60 as plain text; the math is now in $...$
+    // and shows the sum of the nine values.
     return {
-      questionText: `Data set A consists of positive integers less than 60. The list shown gives 9 of the integers from data set A.\n\n${valuesList}\n\nThe mean of these integers is ${meanOfNine}. If the mean of data set A is an integer that is greater than ${meanOfNine}, what is the value of the largest integer from data set A?`,
+      questionText: `Data set A consists of 10 positive integers less than 60. The list shown gives 9 of the integers from data set A.\n\n${valuesList}\n\nThe mean of these 9 integers is ${meanOfNine}. If the mean of data set A is an integer that is greater than ${meanOfNine}, what is the value of the largest integer from data set A?`,
       figureCode: null,
       options: [],
       correctAnswer: finalX.toString(),
-      explanation: `The correct answer is ${finalX}. The mean of a data set is the sum of the values divided by the number of values. Data set A consists of 10 values, 9 of which are shown. Let x represent the 10th data value. The mean of data set A is (${sumOfNine} + x)/10. The 9 shown values have a mean of ${meanOfNine}, and the mean of all 10 values is greater than ${meanOfNine}, so the 10th value x is greater than ${meanOfNine}. Because every value in data set A is a positive integer less than 60, it follows that ${meanOfNine} < x < 60. The mean of data set A is also an integer, so the sum of all 10 values, ${sumOfNine} + x, is divisible by 10; that is, ${sumOfNine} + x must end in 0. Therefore x must end in the digit ${onesDigit}. The only integer with ${meanOfNine} < x < 60 that ends in ${onesDigit} is ${finalX}. Since ${finalX} is greater than every integer shown, the largest integer in data set A is ${finalX}.`
+      explanation: `The correct answer is ${finalX}. The mean of a data set is the sum of the values divided by the number of values. The 9 shown integers have a mean of ${meanOfNine}, so their sum is $9(${meanOfNine}) = ${sumOfNine}$. Let $x$ represent the 10th integer in data set A. Then the mean of data set A is $\\frac{${sumOfNine} + x}{10}$. Since this mean is greater than ${meanOfNine}, the mean of the other 9 integers, the 10th integer must also be greater than ${meanOfNine}. Because every integer in data set A is less than 60, it follows that $${meanOfNine} < x < 60$. The mean of data set A is an integer, so $${sumOfNine} + x$ is divisible by 10, which means $${sumOfNine} + x$ ends in 0. Therefore, $x$ must end in the digit ${onesDigit}. The only integer greater than ${meanOfNine} and less than 60 that ends in ${onesDigit} is ${finalX}, which gives a mean of $\\frac{${sumOfNine + finalX}}{10} = ${(sumOfNine + finalX) / 10}$. Since ${finalX} is greater than every integer shown, the largest integer in data set A is ${finalX}.`
     };
   }
 };
