@@ -38,7 +38,9 @@ export const generator_1409 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: percentGreater.toString(),
-      explanation: `It's given that ${result} is $p$% greater than ${baseValue}. This means $\\left(1 + \\frac{p}{100}\\right)(${baseValue}) = ${result}$. Dividing both sides by ${baseValue} gives $\\frac{p}{100} + 1 = \\frac{${result}}{${baseValue}}$, which is $\\frac{p}{100} + 1 = ${multiplier}$. Subtracting 1 from both sides gives $\\frac{p}{100} = ${multiplier - 1}$. Multiplying both sides by 100 gives $p = ${percentGreater}$.`
+      // Before, the explanation did not open with the answer, as every student produced
+      // response explanation should, and p of 1,000 or more (1100) was printed without a comma.
+      explanation: `The correct answer is ${percentGreater.toLocaleString('en-US')}. It's given that ${result} is $p$% greater than ${baseValue}. This means $\\left(1 + \\frac{p}{100}\\right)(${baseValue}) = ${result}$. Dividing both sides by ${baseValue} gives $\\frac{p}{100} + 1 = \\frac{${result}}{${baseValue}}$, which is $\\frac{p}{100} + 1 = ${multiplier}$. Subtracting 1 from both sides gives $\\frac{p}{100} = ${multiplier - 1}$. Multiplying both sides by 100 gives $p = ${percentGreater.toLocaleString('en-US').replace(/,/g, '{,}')}$.`
     };
   }
 };
