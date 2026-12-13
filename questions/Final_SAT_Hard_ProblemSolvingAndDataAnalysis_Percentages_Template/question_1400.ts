@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1400
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [11.70, 80%, 30%]
  * - Difficulty factors: [Chained percentage reversals, multi-step]
@@ -35,27 +35,37 @@ export const generator_1400 = {
     skill: "Percentages",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    const regularPrice = Math.round(getRandomInt(80, 200) / 10) / 10; // $8.00 to $20.00
-    const discountPct = getRandomInt(60, 90); // Discount off regular
-    const markupPct = getRandomInt(20, 50); // Sale price is this % greater than cost
-    
-    // STEP 2: Calculate prices
-    const salePrice = Math.round(regularPrice * (1 - discountPct / 100) * 100) / 100;
-    const storeCost = Math.round(salePrice / (1 + markupPct / 100) * 100) / 100;
-    
-    // Format numbers for display to avoid LaTeX issues
-    const discountDecimal = (1 - discountPct / 100).toFixed(2);
-    const markupDecimal = (1 + markupPct / 100).toFixed(2);
-    
+    // Fixed: the regular price was drawn from 0.80 to 2.00 dollars (a shirt for \$0.90) though
+    // the comment meant 8 to 20 dollars; the sale price and the cost were rounded to the cent
+    // but shown as exact ("0.90 × 0.32 = 0.29", "0.29 / 1.39 = 0.21"); the explanation did not
+    // start with the answer. Now the cost, sale price and regular price are whole numbers of
+    // cents by construction (worked in integer cents), the regular price is 8 to 30 dollars,
+    // and the explanation starts with the answer and shows each exact step.
+    let costC = 180, saleC = 234, regC = 1170, d = 80, m = 30;
+    for (let tries = 0; tries < 20000; tries++) {
+      const dd = getRandomInt(50, 85);
+      const mm = getRandomInt(15, 50);
+      const c = getRandomInt(100, 1200);
+      if ((c * (100 + mm)) % 100 !== 0) continue;
+      const s = (c * (100 + mm)) / 100;
+      if ((s * 100) % (100 - dd) !== 0) continue;
+      const r = (s * 100) / (100 - dd);
+      if (r < 800 || r > 3000) continue;
+      costC = c; saleC = s; regC = r; d = dd; m = mm;
+      break;
+    }
+    const money = (cents: number) => (cents / 100).toFixed(2);
+    const keep = ((100 - d) / 100).toFixed(2);
+    const grow = ((100 + m) / 100).toFixed(2);
+
     return {
-      questionText: `The regular price of a shirt at a store is \\$${regularPrice.toFixed(2)}. The sale price of the shirt is ${discountPct}% less than the regular price, and the sale price is ${markupPct}% greater than the store's cost for the shirt. What was the store's cost, in dollars, for the shirt? (Disregard the \\$ sign when entering your answer. For example, if your answer is \\$4.97, enter 4.97)`,
+      questionText: `The regular price of a shirt at a store is \\$${money(regC)}. The sale price of the shirt is ${d}% less than the regular price, and the sale price is ${m}% greater than the store's cost for the shirt. What was the store's cost, in dollars, for the shirt? (Disregard the \\$ sign when entering your answer. For example, if your answer is \\$4.97, enter 4.97.)`,
       figureCode: null,
-      options: [], // Fill-in-the-blank
-      correctAnswer: storeCost.toFixed(2),
-      explanation: `The sale price is ${discountPct}% less than \\$${regularPrice.toFixed(2)}, so sale price $= ${regularPrice.toFixed(2)} \\times ${discountDecimal} = ${salePrice.toFixed(2)}$. This sale price is ${markupPct}% greater than cost, so $${salePrice.toFixed(2)} = ${markupDecimal} \\times \\text{cost}$. Therefore, $\\text{cost} = \\frac{${salePrice.toFixed(2)}}{${markupDecimal}} = ${storeCost.toFixed(2)}$.`
+      options: [],
+      correctAnswer: money(costC),
+      explanation: `The correct answer is ${money(costC)}. Since the sale price is ${d}% less than the regular price, the sale price is ${100 - d}% of the regular price: $${money(regC)} \\times ${keep} = ${money(saleC)}$, so the sale price is \\$${money(saleC)}. Since the sale price is ${m}% greater than the store's cost, the sale price is ${100 + m}% of the cost. If $c$ is the store's cost, in dollars, then $${grow}c = ${money(saleC)}$, so $c = \\frac{${money(saleC)}}{${grow}} = ${money(costC)}$. The store's cost for the shirt was \\$${money(costC)}.`
     };
   }
 };
