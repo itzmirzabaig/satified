@@ -41,7 +41,9 @@ export const generator_1358 = {
     
     // Generate pattern: diagonal = m√(k), shorter side = m, longer side = m√(k-1)
     // Need k-1 to be perfect square
-    const squares = [4, 9, 16, 25, 36, 49, 64];
+    // 49 dropped: it gave a diagonal of m√50, a radical that is not in
+    // simplest form (5√2). k = 5, 10, 17, 26, 37, 65 are all square free.
+    const squares = [4, 9, 16, 25, 36, 64];
     const perfectSquare = getRandomElement(squares);
     const k = perfectSquare + 1;
     const m = getRandomInt(2, 5);
@@ -55,7 +57,9 @@ export const generator_1358 = {
       figureCode: null,
       options: [], // Fill in the blank
       correctAnswer: longerSide.toString(),
-      explanation: `By Pythagoras: $${shorterSide}^2 + x^2 = (${diagonalCoef}\\sqrt{${k}})^2 \\implies ${shorterSide * shorterSide} + x^2 = ${diagonalCoef * diagonalCoef * k} \\implies x^2 = ${diagonalCoef * diagonalCoef * k - shorterSide * shorterSide} \\implies x = ${longerSide}$.`
+      // Was one long math line chained with \implies (rendered as mostly math)
+      // and did not start with the answer; now plain sentences.
+      explanation: `The correct answer is ${longerSide}. The diagonal of a rectangle and two adjacent sides form a right triangle with the diagonal as the hypotenuse. Let $x$ be the length of the longer side. By the Pythagorean theorem, $${shorterSide}^2 + x^2 = \\left(${diagonalCoef}\\sqrt{${k}}\\right)^2$. Since $\\left(${diagonalCoef}\\sqrt{${k}}\\right)^2 = ${diagonalCoef * diagonalCoef} \\cdot ${k} = ${diagonalCoef * diagonalCoef * k}$, this becomes $${shorterSide * shorterSide} + x^2 = ${diagonalCoef * diagonalCoef * k}$, so $x^2 = ${diagonalCoef * diagonalCoef * k - shorterSide * shorterSide}$. Since $x$ is a length, it is positive, so $x = \\sqrt{${diagonalCoef * diagonalCoef * k - shorterSide * shorterSide}} = ${longerSide}$.`
     };
   }
 };
