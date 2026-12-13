@@ -72,7 +72,9 @@ export const generator_1416 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: maxMass.toString(),
-      explanation: `The maximum allowed is ${percentValue}% of the sample by mass. Finding ${percentValue}% of ${sampleMass} grams means multiplying ${sampleMass} by ${percentValue} and dividing by 100: $\\frac{${sampleMass} \\times ${percentValue}}{100} = \\frac{${scaledProduct}}{100} = ${maxMass}$ grams.`
+      // Before: the explanation did not open with the answer and never showed that
+      // the scientific notation in the stem equals the decimal it used; now it does both.
+      explanation: `The correct answer is ${maxMass}. Since $${mantissa} \\times 10^{-${exponent}} = ${percentValue}$, the maximum allowed is ${percentValue}% of the sample by mass. Finding ${percentValue}% of ${sampleMass} grams means multiplying ${sampleMass} by ${percentValue} and dividing by 100: $\\frac{${sampleMass} \\times ${percentValue}}{100} = \\frac{${scaledProduct}}{100} = ${maxMass}$ grams.`
     };
   }
 };
