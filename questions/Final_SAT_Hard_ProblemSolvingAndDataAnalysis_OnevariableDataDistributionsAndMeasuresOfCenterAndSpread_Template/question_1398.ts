@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1398
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [employee ranges 2-31, frequencies 2-7, total 17 restaurants]
  * - Difficulty factors: [Finding median in grouped data, understanding median position in frequency distribution]
@@ -20,54 +20,45 @@ export const generator_1398 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Hard"
   },
-  
-  generate: (): QuestionData => {
-    // STEP 1: Generate range intervals and frequencies
-    const start = getRandomInt(1, 5);
-    const intervalSize = getRandomInt(5, 8);
-    
-    const ranges = [
-      `${start} to ${start + intervalSize - 1}`,
-      `${start + intervalSize} to ${start + 2 * intervalSize - 1}`,
-      `${start + 2 * intervalSize} to ${start + 3 * intervalSize - 1}`,
-      `${start + 3 * intervalSize} to ${start + 4 * intervalSize - 1}`,
-      `${start + 4 * intervalSize} to ${start + 5 * intervalSize - 1}`
-    ];
-    
-    // Frequencies that put median in one of the middle ranges
-    const freq1 = getRandomInt(1, 3);
-    const freq2 = getRandomInt(2, 5);
-    const freq3 = getRandomInt(1, 3);
-    const freq4 = getRandomInt(5, 9); // Median likely here
-    const freq5 = getRandomInt(1, 4);
-    
-    const frequencies = [freq1, freq2, freq3, freq4, freq5];
-    const totalRestaurants = frequencies.reduce((a, b) => a + b, 0);
-    const medianPosition = Math.floor(totalRestaurants / 2) + 1;
-    
-    // STEP 2: Determine which range contains the median
-    let cumulative = 0;
-    let medianRangeIndex = 0;
-    for (let i = 0; i < frequencies.length; i++) {
-      cumulative += frequencies[i];
-      if (cumulative >= medianPosition) {
-        medianRangeIndex = i;
-        break;
-      }
-    }
-    
-    const medianRange = ranges[medianRangeIndex];
-    const [rangeMin, rangeMax] = medianRange.split(' to ').map(Number);
 
-    // Interval midpoints. Because the intervals are disjoint, these five values
-    // are pairwise distinct for every (start, intervalSize).
-    const intervalMid = (i: number) => {
-      const lo = start + i * intervalSize;
-      const hi = start + (i + 1) * intervalSize - 1;
-      return lo + Math.floor((hi - lo) / 2);
+  generate: (): QuestionData => {
+    // Fixed: for an even number of restaurants (18) the explanation called the median the
+    // 10th value instead of the mean of the 9th and 10th; ordinals were built as N + "th"
+    // ("21th", "22th"); the stem read "The table shown summarizes"; the wrong choices shared one
+    // generic sentence. Now an even total is used only when both middle values fall in the same
+    // interval, ordinals are correct, and each wrong choice names the positions its interval
+    // holds (and the slip: middle row of the table, or the interval with the most restaurants).
+    const ord = (n: number) => {
+      const t = n % 100;
+      if (t >= 11 && t <= 13) return `${n}th`;
+      return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] || 'th'}`;
     };
-    
-    // STEP 3: Build table HTML
+
+    let start = 0, size = 0, freqs: number[] = [], total = 0, medIdx = 0;
+    let positions: number[] = [];
+    const idxOf = (pos: number) => {
+      let c = 0;
+      for (let i = 0; i < freqs.length; i++) { c += freqs[i]; if (c >= pos) return i; }
+      return freqs.length - 1;
+    };
+    for (let tries = 0; tries < 500; tries++) {
+      start = getRandomInt(1, 5);
+      size = getRandomInt(5, 8);
+      freqs = [getRandomInt(1, 4), getRandomInt(1, 6), getRandomInt(1, 7), getRandomInt(1, 9), getRandomInt(1, 5)];
+      total = freqs.reduce((a, b) => a + b, 0);
+      positions = total % 2 === 1 ? [(total + 1) / 2] : [total / 2, total / 2 + 1];
+      const idxs = positions.map(idxOf);
+      if (idxs.length === 2 && idxs[0] !== idxs[1]) continue;
+      medIdx = idxs[0];
+      break;
+    }
+
+    const lo = (i: number) => start + i * size;
+    const hi = (i: number) => start + (i + 1) * size - 1;
+    const label = (i: number) => `${lo(i)} to ${hi(i)}`;
+    const mid = (i: number) => lo(i) + Math.floor((hi(i) - lo(i)) / 2);
+    const before = (i: number) => freqs.slice(0, i).reduce((a, b) => a + b, 0);
+
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
   <thead>
     <tr>
@@ -76,58 +67,57 @@ export const generator_1398 = {
     </tr>
   </thead>
   <tbody>
-    ${ranges.map((r, i) => `
+    ${freqs.map((f, i) => `
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${r}</td>
-      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${frequencies[i]}</td>
+      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${label(i)}</td>
+      <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${f}</td>
     </tr>`).join('')}
   </tbody>
 </table>`;
-    
-    // STEP 4: Generate answer options.
-    // The question asks which value COULD be the median. For grouped data we
-    // only know the median lies somewhere in the median interval, so EVERY value
-    // in [rangeMin, rangeMax] is a valid answer. The question is only well-posed
-    // when exactly ONE option lies in that interval. We therefore take the
-    // correct answer to be the midpoint of the median interval and each of the
-    // three distractors to be the midpoint of a DIFFERENT (non-median) interval.
-    // Because the five interval midpoints are pairwise distinct and each lies in
-    // its own disjoint interval, no distractor can fall inside the median
-    // interval or coincide with the correct answer, for any draw.
-    const correctAnswer = intervalMid(medianRangeIndex);
 
-    const otherIndices = shuffle([0, 1, 2, 3, 4].filter(i => i !== medianRangeIndex));
-    const [d1, d2, d3] = otherIndices.slice(0, 3).map(intervalMid);
+    // Wrong choices: midpoints of three other intervals, preferring the middle row of the table
+    // and the interval with the most restaurants, the two intervals students pick by mistake.
+    const maxF = Math.max(...freqs);
+    const modal = freqs.indexOf(maxF);
+    const preferred = [2, modal].filter((i, k, a) => i !== medIdx && a.indexOf(i) === k);
+    const rest = shuffle([0, 1, 2, 3, 4].filter(i => i !== medIdx && !preferred.includes(i)));
+    const wrongIdx = [...preferred, ...rest].slice(0, 3);
+
+    const reasonFor = (i: number) => {
+      const a = before(i) + 1, b = before(i) + freqs[i];
+      const holds = a === b ? `holds only the ${ord(a)} value` : `holds the ${ord(a)} ${b === a + 1 ? 'and' : 'through'} ${ord(b)} values`;
+      let slip = '';
+      if (i === 2) slip = `; it is the middle row of the table, but the rows do not hold equal numbers of restaurants`;
+      else if (i === modal && freqs.filter(f => f === maxF).length === 1) slip = `; that interval has the most restaurants, but the median depends on position, not on the largest count`;
+      return `${mid(i)} lies in the ${label(i)} interval, which ${holds} in order${slip}`;
+    };
 
     const optionsData = [
-      { text: d1.toString(), isCorrect: false },
-      { text: d2.toString(), isCorrect: false },
-      { text: d3.toString(), isCorrect: false },
-      { text: correctAnswer.toString(), isCorrect: true }
+      { text: String(mid(medIdx)), isCorrect: true, reason: '' },
+      ...wrongIdx.map(i => ({ text: String(mid(i)), isCorrect: false, reason: reasonFor(i) }))
     ];
-    
-    // STEP 5: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Cumulative count of restaurants in the intervals BEFORE the median interval.
-    const belowCount = frequencies.slice(0, medianRangeIndex).reduce((a, b) => a + b, 0);
-    const belowPhrase = medianRangeIndex === 0
-      ? `No restaurants fall below the ${medianRange} range`
-      : `The first ${medianRangeIndex} interval${medianRangeIndex === 1 ? '' : 's'} account for ${frequencies.slice(0, medianRangeIndex).join(' + ')} = ${belowCount} restaurant${belowCount === 1 ? '' : 's'}`;
+    const medianWhere = positions.length === 1
+      ? `There are ${total} restaurants, an odd number, so the median is the ${ord(positions[0])} value when the numbers of employees are listed from least to greatest.`
+      : `There are ${total} restaurants, an even number, so the median is the mean of the ${ord(positions[0])} and ${ord(positions[1])} values when the numbers of employees are listed from least to greatest.`;
+    const b = before(medIdx);
+    const beforeText = medIdx === 0
+      ? `The ${label(0)} interval holds the 1st ${freqs[0] === 2 ? 'and' : 'through'} ${ord(freqs[0])} values`
+      : `${medIdx === 1 ? `The ${label(0)} interval holds ${b}` : `The intervals below ${lo(medIdx)} hold $${freqs.slice(0, medIdx).join(' + ')} = ${b}$`} restaurant${b === 1 ? '' : 's'}, so the ${label(medIdx)} interval holds ${freqs[medIdx] === 1 ? `only the ${ord(b + 1)} value` : `the ${ord(b + 1)} ${freqs[medIdx] === 2 ? 'and' : 'through'} ${ord(b + freqs[medIdx])} values`}`;
+    const posText = positions.length === 1 ? `the ${ord(positions[0])} value` : `both the ${ord(positions[0])} and ${ord(positions[1])} values`;
 
-    // STEP 6: Return question data
     return {
-      questionText: "The table shown summarizes the number of employees at each of the restaurants in a town. Which of the following could be the median number of employees for the restaurants in this town?",
+      questionText: "The table summarizes the number of employees at each of the restaurants in a town. Which of the following could be the median number of employees for the restaurants in this town?",
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer.toString(),
-      explanation: `Choice ${correctLetter} is correct. There are ${totalRestaurants} restaurants, so the median is the ${medianPosition}th value when the counts are ordered from least to greatest. ${belowPhrase}, so the ${medianPosition}th value lies in the ${medianRange} range. The median must be one of the values in that range, so any number from ${rangeMin} to ${rangeMax} could be the median; ${correctAnswer} is the only choice that lies in this range. Each other choice falls in a different interval, so none of them can be the median.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${medianWhere} ${beforeText}. Therefore ${posText} lie${positions.length === 1 ? 's' : ''} in the ${label(medIdx)} interval, so the median is a number from ${lo(medIdx)} to ${hi(medIdx)}. Of the choices, only ${mid(medIdx)} is in that interval. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
