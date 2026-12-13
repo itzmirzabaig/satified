@@ -5,7 +5,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1373
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [tree age: specific value, years of treatment: consecutive years]
  * - Difficulty factors: [Understanding experimental scope - randomly selected from specific age group in specific location]
@@ -13,6 +13,15 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Random assignment to groups within specific age cohort from specific habitat]
  * - Question type: [Conceptual - No figure needed]
  * - Figure generation: [None]
+ *
+ * Fix (review): plurals were built by adding "s" ("eucalyptuss"); the article
+ * was fixed at "a" ("a ecologist"); the stem said "Each group was subjected to
+ * different watering patterns", so the groups did not clearly differ; one wrong
+ * choice was the answer age plus 3 years, an arbitrary offset; the sample-only
+ * reason read "because since ...". Now tree names are stored as plurals, the
+ * article matches the word, the groups receive different treatments, the age
+ * distractor is all trees of every age in the area (a real over-generalization),
+ * and every reason is a full clause naming the group involved.
  */
 
 export const generator_1373 = {
@@ -23,79 +32,65 @@ export const generator_1373 = {
     skill: "Evaluating Statistical Claims Observational Studies And Experiments",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
     const treeAge = getRandomInt(5, 25);
     const studyDuration = getRandomInt(2, 5);
-    
-    // Randomize context elements
-    const locations = [
-      { country: "South Africa", tree: "baobab tree", habitat: "baobab tree habitat" },
-      { country: "Brazil", tree: "rubber tree", habitat: "rainforest reserve" },
-      { country: "Australia", tree: "eucalyptus", habitat: "eucalyptus grove" },
-      { country: "Canada", tree: "maple tree", habitat: "maple forest" }
-    ];
-    const location = getRandomElement(locations);
-    
-    const treatments = [
-      { treatment1: "different watering patterns", treatment2: "fertilizer types", outcome: "growth rate" },
-      { treatment1: "sunlight exposure levels", treatment2: "pruning techniques", outcome: "leaf density" },
-      { treatment1: "soil composition types", treatment2: "drainage systems", outcome: "root development" }
-    ];
-    const treatment = getRandomElement(treatments);
-    
-    const professionals = ["scientist", "forestry researcher", "ecologist", "botanist"];
-    const professional = getRandomElement(professionals);
-    
-    // STEP 2: Create options with tracking
-    // Note: Original has confusing options B and D that appear similar - this tests careful reading
-    // D is correct because it matches the specific age and specific habitat
-    const specificGroup = `All the ${location.tree}s that were ${treeAge} years old in this ${location.habitat.split(' ').slice(-1)[0]}`;
-    const wrongAgeGroup = `All the ${location.tree}s that were ${treeAge + 3} years old in this ${location.habitat.split(' ').slice(-1)[0]}`;
-    const tooBroadGroup = `All the ${location.tree}s that were ${treeAge} years old in ${location.country}`;
-    const sampleOnly = `All the ${location.tree}s that were selected in this ${location.habitat.split(' ').slice(-1)[0]}`;
-    
+    const sampleSize = getRandomInt(4, 15) * 10;
+
+    const place = getRandomElement([
+      { country: "South Africa", trees: "baobab trees", area: "nature reserve" },
+      { country: "Brazil", trees: "rubber trees", area: "rainforest reserve" },
+      { country: "Australia", trees: "eucalyptus trees", area: "national park" },
+      { country: "Canada", trees: "sugar maple trees", area: "provincial forest" }
+    ]);
+
+    const design = getRandomElement([
+      { sentence: "The two groups were watered on different schedules", outcome: "growth rates" },
+      { sentence: "The two groups received different amounts of fertilizer", outcome: "heights" },
+      { sentence: "The two groups were pruned using different methods", outcome: "leaf density" }
+    ]);
+
+    const professional = getRandomElement(["scientist", "forestry researcher", "ecologist", "botanist"]);
+    const article = /^[aeiou]/i.test(professional) ? 'an' : 'a';
+
     const optionsData = [
-      { 
-        text: sampleOnly, 
+      {
+        text: `Only the ${sampleSize} ${place.trees} that were selected`,
         isCorrect: false,
-        reason: "since the sample was randomly selected from a population, results can be applied to the population, not just the sample"
+        reason: `the ${sampleSize} selected trees are only the sample, and since they were selected at random, the results can be applied to the population they were drawn from`
       },
-      { 
-        text: wrongAgeGroup, 
+      {
+        text: `All the ${place.trees} in this ${place.area}`,
         isCorrect: false,
-        reason: `the sample was selected from trees that were ${treeAge} years old, not ${treeAge + 3} years old`
+        reason: `the trees were selected only from ${place.trees} that were ${treeAge} years old, so trees of other ages in the ${place.area} had no chance of being selected`
       },
-      { 
-        text: tooBroadGroup, 
+      {
+        text: `All the ${place.trees} that were ${treeAge} years old in ${place.country}`,
         isCorrect: false,
-        reason: `the sample was selected from a specific ${location.habitat}, not from all ${location.tree}s in ${location.country}`
+        reason: `the trees were selected from only one ${place.area}, so ${place.trees} in other parts of ${place.country} had no chance of being selected`
       },
-      { 
-        text: specificGroup, 
+      {
+        text: `All the ${place.trees} that were ${treeAge} years old in this ${place.area}`,
         isCorrect: true,
-        reason: `the sample was randomly selected from ${location.tree}s that were ${treeAge} years old in this specific ${location.habitat}`
+        reason: ''
       }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
+
     return {
-      questionText: `For a ${location.habitat} in ${location.country}, a ${professional} randomly selected ${location.tree}s that were ${treeAge} years old and randomly assigned them to two groups. Each group was subjected to ${treatment.treatment1} for ${studyDuration} consecutive years to observe whether the treatment affects the trees' ${treatment.outcome}. Based on the design of the study, what is the largest group to which these results can be applied?`,
+      questionText: `In a certain ${place.area} in ${place.country}, ${article} ${professional} randomly selected ${sampleSize} of the ${place.trees} that were ${treeAge} years old and randomly assigned them to two groups. ${design.sentence} for ${studyDuration} consecutive years, and the ${professional} compared the ${design.outcome} of the trees in the two groups. Based on the design of the study, what is the largest group to which the results can be applied?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. When a study uses a randomly selected sample, the largest group to which the results can be applied is the population from which the sample was selected. The ${professional} randomly selected the trees from the ${location.tree}s in a certain ${location.habitat} that were ${treeAge} years old. Therefore, the largest group to which the results can be applied is all the ${location.tree}s that were ${treeAge} years old in this ${location.habitat.split(' ').slice(-1)[0]}. Choice ${incorrectOptions[0].letter} is incorrect because ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. When a study uses a randomly selected sample, the largest group to which the results can be applied is the population from which the sample was selected. The ${professional} randomly selected the trees from the ${place.trees} that were ${treeAge} years old in one ${place.area}. Therefore, the largest group to which the results can be applied is all the ${place.trees} that were ${treeAge} years old in this ${place.area}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
