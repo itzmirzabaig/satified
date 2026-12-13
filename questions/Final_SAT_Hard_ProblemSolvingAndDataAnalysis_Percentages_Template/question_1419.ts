@@ -41,10 +41,14 @@ export const generator_1419 = {
     // realistic collision (verified over the whole grid) is roundedResult ==
     // sumPcts; a bounded resample keeps the distractors clean without changing
     // intent.
+    // Also keep the sum choice at least 10 away from the true value: before, draws
+    // such as 239% and 76% gave choices 314 (correct, true value 314.47) and 315,
+    // so "closest to" hinged on half a unit.
     let tries = 0;
     while (
-      tries++ < 50 &&
-      new Set([roundedResult, multipliedPcts, wrongOrder, sumPcts]).size < 4
+      tries++ < 200 &&
+      (new Set([roundedResult, multipliedPcts, wrongOrder, sumPcts]).size < 4 ||
+        Math.abs(sumPcts - (P1 / P2) * 100) < 10)
     ) {
       P1 = getRandomInt(180, 280);
       P2 = getRandomInt(50, 80);
@@ -54,11 +58,16 @@ export const generator_1419 = {
       sumPcts = P1 + P2;
     }
 
+    // Before: reasons named no values ("results from inverting the ratio"), and the
+    // explanation used \approx even when the percent came out exact. Now each reason
+    // gives its numbers and the explanation writes = when the division is exact.
+    const exact = (P1 * 100) % P2 === 0;
+    const rel = exact ? '=' : '\\approx';
     const optionsData = [
-      { text: multipliedPcts.toString(), isCorrect: false, reason: "results from multiplying the percentage decimals together" },
-      { text: wrongOrder.toString(), isCorrect: false, reason: "results from inverting the ratio" },
+      { text: multipliedPcts.toString(), isCorrect: false, reason: `${multipliedPcts} comes from multiplying the two percents, $${P1 / 100} \\times ${P2 / 100} \\times 100 ${(P1 * P2) % 100 === 0 ? '=' : '\\approx'} ${multipliedPcts}$, instead of dividing them` },
+      { text: wrongOrder.toString(), isCorrect: false, reason: `${wrongOrder} is $b$ as a percent of $c$, $\\frac{${P2}}{${P1}} \\times 100 ${(P2 * 100) % P1 === 0 ? '=' : '\\approx'} ${wrongOrder}$, which inverts the ratio` },
       { text: roundedResult.toString(), isCorrect: true, reason: "" },
-      { text: sumPcts.toString(), isCorrect: false, reason: "results from adding the two percentages" }
+      { text: sumPcts.toString(), isCorrect: false, reason: `${sumPcts} is the sum of the two percents, $${P1} + ${P2}$, which does not relate $c$ to $b$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -75,7 +84,7 @@ export const generator_1419 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: roundedResult.toString(),
-      explanation: `Choice ${correctLetter} is correct. From the given information, $a = \\frac{${P1}}{100}\\,b$ and $a = \\frac{${P2}}{100}\\,c$. Setting these equal gives $\\frac{${P1}}{100}\\,b = \\frac{${P2}}{100}\\,c$, so $c = \\frac{${P1}}{${P2}}\\,b$. Writing $c$ as a percent of $b$: $\\frac{${P1}}{${P2}} \\times 100 \\approx ${roundedResult}$, so $p \\approx ${roundedResult}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. From the given information, $a = \\frac{${P1}}{100}\\,b$ and $a = \\frac{${P2}}{100}\\,c$. Setting these equal gives $\\frac{${P1}}{100}\\,b = \\frac{${P2}}{100}\\,c$, so $c = \\frac{${P1}}{${P2}}\\,b$. Writing $c$ as a percent of $b$: $\\frac{${P1}}{${P2}} \\times 100 ${rel} ${roundedResult}$, so $p ${rel} ${roundedResult}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
