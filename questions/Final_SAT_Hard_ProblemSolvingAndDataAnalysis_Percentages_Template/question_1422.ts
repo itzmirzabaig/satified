@@ -25,43 +25,36 @@ export const generator_1422 = {
   },
 
   generate: (): QuestionData => {
-    // result = (1 + p/100) * baseValue, with result = baseValue * multiplier.
-    // => p = (multiplier - 1) * 100  (a clean integer for every draw).
-    // multiplier starts at 11 so the "inverted ratio" distractor
-    // round(10000/multiplier) can never equal multiplier*100 (they only
-    // collide at multiplier = 10). Verified 0 collisions over the whole grid.
-    let baseValue = getRandomInt(8, 25);
-    let multiplier = getRandomInt(11, 25); // large multiplier for a "hard" feel
+    // FIXED (Q956): p and the "multiplier read as the percent" choice reach 2,500 but
+    // had no commas; the "inverted ratio" choice was round(10000 / multiplier), a
+    // rounded number no real slip produces; the equation in the explanation started
+    // outside math ("308 $= ...$"); reasons named no values. Now numbers of 1,000 and
+    // up have commas, the fourth choice is the real slip of stopping at p/100 = m - 1
+    // (forgetting to multiply by 100), the equation is fully in math, and every
+    // reason gives its numbers.
+    // result = (1 + p/100) * baseValue, with result = baseValue * multiplier,
+    // so p = (multiplier - 1) * 100 (an exact integer for every draw).
+    const baseValue = getRandomInt(8, 25);
+    const multiplier = getRandomInt(11, 25);
 
-    let result = baseValue * multiplier;
-    let percentGreater = (multiplier - 1) * 100; // correct value of p
+    const result = baseValue * multiplier;
+    const percentGreater = (multiplier - 1) * 100;   // correct value of p
 
-    // Distractors (each a specific misconception)
-    let simpleMultiple = multiplier * 100;                        // multiplier read as the percent
-    let absoluteDiff = result - baseValue;                        // absolute difference, not percent
-    let invertedPct = Math.round((baseValue / result) * 10000);  // inverted ratio
+    // Distractors (each a specific misconception, all exact integers):
+    const simpleMultiple = multiplier * 100;          // result as a percent of the base
+    const absoluteDiff = result - baseValue;          // difference, not a percent
+    const forgotTimes100 = multiplier - 1;            // stopped at p/100 = m - 1
+    // Pairwise distinct for base in [8, 25] and multiplier in [11, 25]:
+    // 100(m - 1), 100m, b(m - 1) with b <= 25 < 100 and b >= 8 > 1, and m - 1.
 
-    // Defensive: guarantee four distinct values (already collision-free over the
-    // declared range, but keep a bounded resample so no draw can ever dup).
-    let tries = 0;
-    while (
-      tries++ < 50 &&
-      new Set([percentGreater, simpleMultiple, absoluteDiff, invertedPct]).size < 4
-    ) {
-      baseValue = getRandomInt(8, 25);
-      multiplier = getRandomInt(11, 25);
-      result = baseValue * multiplier;
-      percentGreater = (multiplier - 1) * 100;
-      simpleMultiple = multiplier * 100;
-      absoluteDiff = result - baseValue;
-      invertedPct = Math.round((baseValue / result) * 10000);
-    }
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => fmt(n).replace(/,/g, '{,}');
 
     const optionsData = [
-      { text: simpleMultiple.toString(), isCorrect: false, reason: "confuses the multiplier with the percentage" },
-      { text: percentGreater.toString(), isCorrect: true, reason: "" },
-      { text: absoluteDiff.toString(), isCorrect: false, reason: "gives the absolute difference instead of the percentage" },
-      { text: invertedPct.toString(), isCorrect: false, reason: "inverts the ratio" }
+      { text: fmt(simpleMultiple), isCorrect: false, reason: `${fmt(simpleMultiple)} is ${result} as a percent of ${baseValue}, $\\frac{${result}}{${baseValue}} \\times 100 = ${tex(simpleMultiple)}$; the percent greater must leave out the original 100%` },
+      { text: fmt(percentGreater), isCorrect: true, reason: "" },
+      { text: fmt(absoluteDiff), isCorrect: false, reason: `${fmt(absoluteDiff)} is the difference $${result} - ${baseValue}$, not a percent of ${baseValue}` },
+      { text: fmt(forgotTimes100), isCorrect: false, reason: `${forgotTimes100} is the value of $\\frac{p}{100}$, not $p$; it must still be multiplied by 100` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -69,16 +62,15 @@ export const generator_1422 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption?.letter || 'B';
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
       questionText: `${result} is $p$% greater than ${baseValue}. What is the value of $p$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: percentGreater.toString(),
-      explanation: `Choice ${correctLetter} is correct. Saying ${result} is $p$% greater than ${baseValue} means ${result} $= \\left(1 + \\frac{p}{100}\\right)(${baseValue})$. Dividing both sides by ${baseValue} gives $\\frac{${result}}{${baseValue}} = 1 + \\frac{p}{100}$, so $\\frac{p}{100} + 1 = ${multiplier}$. Then $\\frac{p}{100} = ${multiplier - 1}$, so $p = ${percentGreater}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: fmt(percentGreater),
+      explanation: `Choice ${correctOption.letter} is correct. Saying ${result} is $p$% greater than ${baseValue} means $${result} = \\left(1 + \\frac{p}{100}\\right)(${baseValue})$. Dividing both sides by ${baseValue} gives $\\frac{${result}}{${baseValue}} = 1 + \\frac{p}{100}$, so $1 + \\frac{p}{100} = ${multiplier}$. Then $\\frac{p}{100} = ${multiplier - 1}$, so $p = ${tex(percentGreater)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
