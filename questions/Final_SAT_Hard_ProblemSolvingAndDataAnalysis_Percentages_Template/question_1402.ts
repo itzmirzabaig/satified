@@ -51,12 +51,21 @@ export const generator_1402 = {
       // (3) treats "P2% less" as "P2% greater" when finding b, then grows it
       wrongLessSign = round(baseValue * (100 + P2) / 100 * (100 + P1) / 100, 2);
     } while (
-      new Set([aValue, forgotAddBase, usedBaseDirect, wrongLessSign]).size < 4 &&
-      ++tries < 50
+      // Fixed: a, P1% of b and the "greater instead of less" value were rounded to 2 decimals
+      // but shown as exact (5.13 times 3.32 = 17.0316 was shown as 17.03). Now a draw is kept
+      // only if every one of those products has at most 2 decimal places.
+      ((baseValue * (100 - P2) * (100 + P1)) % 100 !== 0 ||
+        (baseValue * (100 - P2) * P1) % 100 !== 0 ||
+        (baseValue * (100 + P2) * (100 + P1)) % 100 !== 0 ||
+        new Set([aValue, forgotAddBase, usedBaseDirect, wrongLessSign]).size < 4) &&
+      ++tries < 2000
     );
 
     // Fallback (deterministic, all-distinct) if a rare range never separated.
-    if (new Set([aValue, forgotAddBase, usedBaseDirect, wrongLessSign]).size < 4) {
+    if ((baseValue * (100 - P2) * (100 + P1)) % 100 !== 0 ||
+        (baseValue * (100 - P2) * P1) % 100 !== 0 ||
+        (baseValue * (100 + P2) * (100 + P1)) % 100 !== 0 ||
+        new Set([aValue, forgotAddBase, usedBaseDirect, wrongLessSign]).size < 4) {
       P1 = 190; P2 = 80; baseValue = 24;
       bValue = round(baseValue * (100 - P2) / 100, 2);   // 4.8
       aValue = round(bValue * (100 + P1) / 100, 2);       // 13.92
@@ -71,11 +80,15 @@ export const generator_1402 = {
     const lessMult = round((100 - P2) / 100, 2);   // 1 - P2/100, e.g. 0.2
     const greatMult = round((100 + P1) / 100, 2);  // 1 + P1/100, e.g. 2.9
 
+    // Fixed: the reasons were "it ..." fragments that named no values; now each starts with its
+    // value and shows the computation behind the slip.
+    const wrongB = round(baseValue * (100 + P2) / 100, 2);
+    const wrongBMult = round((100 + P2) / 100, 2);
     const optionsData = [
-      { text: forgotAddBase.toString(), isCorrect: false, reason: `finds ${P1}% of $b$ instead of the number that is ${P1}% greater than $b$` },
+      { text: forgotAddBase.toString(), isCorrect: false, reason: `${forgotAddBase} is ${P1}% of $b$, $${bValue}(${greatFrac}) = ${forgotAddBase}$, which is the amount of the increase, not the number that is ${P1}% greater than $b$` },
       { text: aValue.toString(), isCorrect: true, reason: "" },
-      { text: usedBaseDirect.toString(), isCorrect: false, reason: `applies the increase to ${baseValue} directly and skips the ${P2}% decrease that defines $b$` },
-      { text: wrongLessSign.toString(), isCorrect: false, reason: `treats ${P2}% less than ${baseValue} as ${P2}% greater when finding $b$` }
+      { text: usedBaseDirect.toString(), isCorrect: false, reason: `${usedBaseDirect} is $${baseValue}(${greatMult})$, which applies the ${P1}% increase to ${baseValue} directly and skips the ${P2}% decrease that gives $b = ${bValue}$` },
+      { text: wrongLessSign.toString(), isCorrect: false, reason: `${wrongLessSign} comes from treating ${P2}% less than ${baseValue} as ${P2}% greater, which gives $${baseValue}(${wrongBMult}) = ${wrongB}$ for $b$ and then $${wrongB}(${greatMult}) = ${wrongLessSign}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -92,7 +105,7 @@ export const generator_1402 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: aValue.toString(),
-      explanation: `Choice ${correctLetter} is correct. Because $b$ is ${P2}% less than ${baseValue}, $b = ${baseValue}(1 - ${lessFrac}) = ${baseValue}(${lessMult}) = ${bValue}$. Because $a$ is ${P1}% greater than $b$, $a = ${bValue}(1 + ${greatFrac}) = ${bValue}(${greatMult}) = ${aValue}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Because $b$ is ${P2}% less than ${baseValue}, $b = ${baseValue}(1 - ${lessFrac}) = ${baseValue}(${lessMult}) = ${bValue}$. Because $a$ is ${P1}% greater than $b$, $a = ${bValue}(1 + ${greatFrac}) = ${bValue}(${greatMult}) = ${aValue}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
