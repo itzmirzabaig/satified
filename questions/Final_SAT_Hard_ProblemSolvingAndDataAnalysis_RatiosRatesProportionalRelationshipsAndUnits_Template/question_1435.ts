@@ -12,7 +12,32 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Must track which object is faster, algebraic manipulation with x and y]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [None - conceptual]
+ *
+ * REVIEW FIX: before, coefficients were printed as decimals in plain text
+ * ("7.5y"), the wrong distance choice could show "1y", the speed of S was an
+ * unreduced fraction ("6x/4y"), the reasons named no values, and a random
+ * filler could replace a colliding choice. Now every choice is in math with
+ * half values written as fractions, fractions are reduced, each reason states
+ * its value and the slip, and the four values are distinct by construction
+ * (k/2, 2k, k and 1/2 times timeR with k >= 4), so no filler is needed.
  */
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+// Coefficient num/den of y, reduced: "y", "6y" or "\frac{15}{2}y".
+const coefY = (num: number, den: number): string => {
+  const g = gcd(num, den);
+  const n = num / g, d = den / g;
+  if (d === 1) return n === 1 ? 'y' : `${n}y`;
+  return `\\frac{${n}}{${d}}y`;
+};
+
+// Speed num x / (den y), reduced: "\frac{3x}{2y}", "\frac{x}{4y}", "\frac{3x}{y}".
+const speedXY = (num: number, den: number): string => {
+  const g = gcd(num, den);
+  const n = num / g, d = den / g;
+  return `\\frac{${n === 1 ? '' : n}x}{${d === 1 ? '' : d}y}`;
+};
 
 export const generator_1435 = {
   metadata: {
@@ -28,63 +53,39 @@ export const generator_1435 = {
     // STEP 1: Generate coefficients (4 and 24 in original, ratio is 6)
     const distR = getRandomInt(2, 6); // coefficient for R distance
     const timeR = getRandomInt(2, 5); // coefficient for R time
-    const distS = distR * getRandomInt(4, 8); // S travels 4-8 times farther
-    // Speed ratio: R is half of S, so S is twice as fast
+    const k = getRandomInt(4, 8); // S travels 4 to 8 times farther
+    const distS = distR * k;
 
-    // STEP 2: Calculate the correct time coefficient.
-    // Speed R = (distR × x) / (timeR × y)
-    // Speed S = 2 × Speed R = (2 × distR × x) / (timeR × y)
-    // Time for S to travel distS × x = distS × x / Speed S
-    //   = (distS × x) × (timeR × y) / (2 × distR × x) = (distS × timeR) / (2 × distR) × y
-    // Because distS = distR × k (k = 4..8), this is (k × timeR / 2) y — a clean half-integer.
-    const timeSCoefficient = (distS * timeR) / (2 * distR);
+    // STEP 2: Time for S to travel distS x at speed 2 distR x / (timeR y)
+    //   = distS timeR / (2 distR) y = k timeR / 2 y
+    const correct = coefY(k * timeR, 2);
+    const speedR = speedXY(distR, timeR);
+    const speedS = speedXY(2 * distR, timeR);
+    const speedSWrong = speedXY(distR, 2 * timeR); // if R were twice as fast as S
 
-    // STEP 3: Distractors — each tied to a specific, distinct misconception.
-    // Because distS = distR × k, the four coefficients below are k·timeR/2, 2k·timeR,
-    // k·timeR, and timeR/2 respectively — provably distinct for every draw in range,
-    // and each a clean half-integer.
-    // A) Treats R as twice as fast as S (inverts the "half" relationship): 4× the answer.
-    const coeffTwiceAsFast = (distS * timeR * 2) / distR;
-    // B) Computes the time for object R (uses R's speed, not S's): 2× the answer.
-    const coeffTimeForR = (distS * timeR) / distR;
-    // C) Uses the given distance (distR·x) instead of the required distS·x: timeR/2.
-    const coeffWrongDistance = timeR / 2;
+    // STEP 3: Distractors, each a specific slip.
+    const twiceAsFast = coefY(2 * k * timeR, 1);  // S taken as half as fast as R
+    const timeForR = coefY(k * timeR, 1);          // R's speed used for the trip
+    const wrongDistance = coefY(timeR, 2);         // R's distance used for S
 
-    // STEP 4: Build options, carrying each distractor's reason with its value so the
-    // justification always matches the number the student would actually compute.
     const optionsData = [
-      { text: timeSCoefficient + "y", isCorrect: true },
+      { text: `$${correct}$`, isCorrect: true, reason: '' },
       {
-        text: coeffTwiceAsFast + "y",
+        text: `$${twiceAsFast}$`,
         isCorrect: false,
-        reason: "results from assuming object R is twice as fast as object S, rather than half as fast"
+        reason: `$${twiceAsFast}$ treats object R as twice as fast as object S, which gives S a speed of $${speedSWrong}$ instead of $${speedS}$`
       },
       {
-        text: coeffTimeForR + "y",
+        text: `$${timeForR}$`,
         isCorrect: false,
-        reason: "results from calculating the time for object R, not object S, to travel the distance"
+        reason: `$${timeForR}$ is the time for object R, at its speed of $${speedR}$, to travel $${distS}x$ inches, not the time for object S`
       },
       {
-        text: coeffWrongDistance + "y",
+        text: `$${wrongDistance}$`,
         isCorrect: false,
-        reason: `results from using the given distance of $${distR}x$ inches instead of the required $${distS}x$ inches`
+        reason: `$${wrongDistance}$ is the time for object S to travel only $${distR}x$ inches, the distance given for object R, instead of $${distS}x$ inches`
       }
     ];
-
-    // Safety guard (house style): the four coefficients are constructed to be distinct
-    // for every draw, but if any string collision ever appeared, replace the offending
-    // distractor with a bounded, clearly-larger filler rather than emit a duplicate.
-    const seen = new Set<string>([optionsData[0].text]);
-    for (let i = 1; i < optionsData.length; i++) {
-      let tries = 0;
-      while (seen.has(optionsData[i].text) && tries++ < 50) {
-        optionsData[i] = {
-          ...optionsData[i],
-          text: (timeSCoefficient + coeffTwiceAsFast + tries) + "y"
-        };
-      }
-      seen.add(optionsData[i].text);
-    }
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -95,7 +96,13 @@ export const generator_1435 = {
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. Speed of R = $\\frac{${distR}x}{${timeR}y}$. Since R is half as fast as S, speed of S = $\\frac{${2 * distR}x}{${timeR}y}$. Time for S to travel $${distS}x$ inches = $\\frac{${distS}x}{\\frac{${2 * distR}x}{${timeR}y}} = ${timeSCoefficient}y$ seconds. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const speedRRaw = `\\frac{${distR}x}{${timeR}y}`;
+    const speedREq = speedRRaw === speedR ? speedR : `${speedRRaw} = ${speedR}`;
+    // Reciprocal of the speed of S, timeR y / (2 distR x), reduced.
+    const gi = gcd(timeR, 2 * distR);
+    const iN = timeR / gi, iD = (2 * distR) / gi;
+    const speedSInv = `\\frac{${iN === 1 ? '' : iN}y}{${iD === 1 ? '' : iD}x}`;
+    const explanation = `Choice ${correctLetter} is correct. Object R travels $${distR}x$ inches in $${timeR}y$ seconds, so its speed is $${speedREq}$ inches per second. Since the speed of object R is half the speed of object S, the speed of object S is $2 \\times ${speedR} = ${speedS}$ inches per second. Time equals distance divided by speed, so object S takes $${distS}x \\div ${speedS} = ${distS}x \\times ${speedSInv} = ${correct}$ seconds to travel $${distS}x$ inches. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `Objects R and S each travel at a constant speed. The speed of object R is half the speed of object S. Object R travels a distance of $${distR}x$ inches in $${timeR}y$ seconds. Which expression represents the time, in seconds, it takes object S to travel a distance of $${distS}x$ inches?`,
