@@ -41,7 +41,9 @@ export const generator_1412 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: percentageP.toString(),
-      explanation: `Let $x$ be the number of zebras in 2014 and $y$ be the number of zebras in 2018. It is given that $y = ${growthFactor}x$. Solving for $x$ gives $x = \\frac{y}{${growthFactor}}$, so $x$ is $\\frac{1}{${growthFactor}}$ of $y$. As a percentage, $\\frac{100}{${growthFactor}} \\approx ${percentTwoDp}$, which rounds to $p = ${percentageP}$ to the nearest whole number.`
+      // Before, the explanation did not open with the answer, and for 1.25 it wrote
+      // 100/1.25 \approx 80 although 80 is exact. Now it starts with the answer and uses = when exact.
+      explanation: `The correct answer is ${percentageP}. Let $x$ be the number of zebras in 2014 and $y$ be the number of zebras in 2018. It is given that $y = ${growthFactor}x$. Solving for $x$ gives $x = \\frac{y}{${growthFactor}}$, so $x$ is $\\frac{1}{${growthFactor}}$ of $y$. As a percentage, ${10000 % factorPercent === 0 ? `$\\frac{100}{${growthFactor}} = ${percentageP}$, so $p = ${percentageP}$.` : `$\\frac{100}{${growthFactor}} \\approx ${percentTwoDp}$, which rounds to $p = ${percentageP}$ to the nearest whole number.`}`
     };
   }
 };
