@@ -37,53 +37,41 @@ export const generator_1421 = {
   },
 
   generate: (): QuestionData => {
-    let increasePct = 0;
-    let decreasePct = 0;
-    let netIncreasePct = 0;   // correct: ((1+I/100)(1-D/100) - 1) * 100  ==  (I-D) - D*I/100
-    let wrongOrderPct = 0;    // reversed order: |((1+D/100)(1-I/100)) - 1| * 100 == (I-D) + D*I/100
-    let additiveError = 0;    // subtracting percentages: I - D
-    let wrongCalc = 0;        // adding percentages: I + D
+    // FIXED (Q955): the explanation printed "2.45 \times 0.89 = 2.1805" as plain text,
+    // so a raw \times showed; the "reversed order" choice claimed that doing the
+    // changes in the other order changes the result (multiplication is commutative,
+    // so it does not); "adding the percentages" was not a believable slip for an
+    // increase followed by a decrease; reasons named no values. Now the product is in
+    // math, and the wrong choices are real slips with their numbers:
+    //   I - D                    subtracting the percents instead of compounding
+    //   I(1 - D/100)             taking D% off the I% increase itself
+    //   100(1 + I/100)(1 - D/100) the final value as a percent of the original,
+    //                            without subtracting the original 100%
+    // With I in [120, 199] and D in [10, 30] these differ from the answer by
+    // D*I/100, D and 100, so all four are always distinct.
+    const increasePct = getRandomInt(120, 199);
+    const decreasePct = getRandomInt(10, 30);
 
-    // Bounded retry so the four option values can never collide for any draw.
-    // (Algebraically they are already distinct for I in [120,199], D in [10,30];
-    // this loop is defensive insurance and always succeeds on the first pass.)
-    let tries = 0;
-    do {
-      increasePct = getRandomInt(120, 199); // Large increase (capped at 199 to keep options distinct)
-      decreasePct = getRandomInt(10, 30);   // Moderate decrease
+    // Exact values from integers (at most 2 decimals for percents, 4 for multipliers).
+    const fmtNum = (n: number) => Number(n.toFixed(4)).toString();
+    const multiplier1 = (100 + increasePct) / 100;
+    const multiplier2 = (100 - decreasePct) / 100;
+    const finalMultiplierTenThousandths = (100 + increasePct) * (100 - decreasePct);
+    const finalMultiplier = finalMultiplierTenThousandths / 10000;
+    const netIncreasePct = (finalMultiplierTenThousandths - 10000) / 100;   // exact, <= 2 decimals
+    const subtractPcts = increasePct - decreasePct;
+    const shrinkIncrease = (increasePct * (100 - decreasePct)) / 100;       // I(1 - D/100)
+    const finalAsPct = finalMultiplierTenThousandths / 100;                  // forgot to subtract 100%
 
-      const multiplier1 = 1 + increasePct / 100;
-      const multiplier2 = 1 - decreasePct / 100;
-      const finalMultiplier = multiplier1 * multiplier2;
-
-      // Round to 2 decimals; D*I/100 is exact to 2 decimals so this is loss-free.
-      netIncreasePct = Math.round((finalMultiplier - 1) * 100 * 100) / 100;
-      wrongOrderPct = Math.round(Math.abs((1 + decreasePct / 100) * (1 - increasePct / 100) - 1) * 100 * 100) / 100;
-      additiveError = increasePct - decreasePct;
-      wrongCalc = increasePct + decreasePct;
-      tries++;
-    } while (
-      new Set([
-        netIncreasePct.toFixed(2),
-        wrongOrderPct.toFixed(2),
-        additiveError.toFixed(2),
-        wrongCalc.toFixed(2)
-      ]).size < 4 &&
-      tries < 50
-    );
-
-    // Recompute multipliers for the explanation from the final live values.
-    const multiplier1 = 1 + increasePct / 100;
-    const multiplier2 = 1 - decreasePct / 100;
-    const finalMultiplier = multiplier1 * multiplier2;
-
-    const correctText = netIncreasePct.toFixed(2) + "%";
+    // Same number format as the explanation (92.5%, not 92.50%), as the SAT prints it.
+    const pct = (n: number) => fmtNum(n) + "%";
+    const correctText = pct(netIncreasePct);
 
     const optionsData = [
       { text: correctText, isCorrect: true, reason: "" },
-      { text: wrongOrderPct.toFixed(2) + "%", isCorrect: false, reason: "results from reversing the order of the two changes" },
-      { text: additiveError.toFixed(2) + "%", isCorrect: false, reason: "results from subtracting the percentages instead of compounding them" },
-      { text: wrongCalc.toFixed(2) + "%", isCorrect: false, reason: "results from adding the percentages" }
+      { text: pct(subtractPcts), isCorrect: false, reason: `${pct(subtractPcts)} comes from subtracting the percents, $${increasePct} - ${decreasePct}$, but the ${decreasePct}% decrease applies to the larger value at the end of 2012, so the changes must be multiplied, not subtracted` },
+      { text: pct(shrinkIncrease), isCorrect: false, reason: `${pct(shrinkIncrease)} comes from taking ${decreasePct}% off the ${increasePct}% increase, $${increasePct}(${fmtNum(multiplier2)}) = ${fmtNum(shrinkIncrease)}$, instead of taking ${decreasePct}% off the whole value at the end of 2012` },
+      { text: pct(finalAsPct), isCorrect: false, reason: `${pct(finalAsPct)} is the value at the end of 2013 as a percent of the value at the end of 2011; the original 100% must be subtracted to get the increase` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -92,7 +80,6 @@ export const generator_1421 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
@@ -100,7 +87,7 @@ export const generator_1421 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. An increase of ${increasePct}% multiplies the value by $1 + \\frac{${increasePct}}{100} = ${multiplier1.toFixed(2)}$, and a decrease of ${decreasePct}% multiplies it by $1 - \\frac{${decreasePct}}{100} = ${multiplier2.toFixed(2)}$. So the value at the end of 2013 is ${multiplier1.toFixed(2)} \\times ${multiplier2.toFixed(2)} = ${finalMultiplier.toFixed(4)} times the original value. The net percentage increase is $(${finalMultiplier.toFixed(4)} - 1) \\times 100\\% = ${netIncreasePct.toFixed(2)}\\%$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. An increase of ${increasePct}% multiplies the value by $1 + \\frac{${increasePct}}{100} = ${fmtNum(multiplier1)}$, and a decrease of ${decreasePct}% multiplies it by $1 - \\frac{${decreasePct}}{100} = ${fmtNum(multiplier2)}$. So the value at the end of 2013 is $${fmtNum(multiplier1)} \\times ${fmtNum(multiplier2)} = ${fmtNum(finalMultiplier)}$ times the value at the end of 2011. The net percentage increase is $(${fmtNum(finalMultiplier)} - 1) \\times 100\\% = ${fmtNum(netIncreasePct)}\\%$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
