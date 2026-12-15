@@ -15,7 +15,7 @@ import type { QuestionData } from '../../study/types';
  * FIXED (literal "**" showing in the stem):
  * - The stem contained Markdown emphasis ("**miles per minute squared**"),
  *   but the question pipeline injects text as HTML and does not process
- *   Markdown — so the asterisks passed through literally. Replaced with the
+ *   Markdown, so the asterisks passed through literally. Replaced with the
  *   pipeline's native emphasis: <b>...</b>. No question logic changed.
  */
 
@@ -30,54 +30,70 @@ export const generator_1445 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate acceleration value (single decimal as in 7.3).
-    // Lower bound 1.5 keeps every distractor strictly positive after rounding.
-    const acceleration = getRandomInt(15, 100) / 10; // 1.5 to 10.0
+    // FIX: before, the explanation wrote "8.3 × (3600/1609) = 8.3 × 2.2374 = 18.6"
+    // although 2.2374 and 18.6 are rounded; one wrong choice used "an approximate
+    // conversion factor of 2", which is not a real slip; the reasons named no values;
+    // "mile-meter" was hyphenated; and the stem had a raw comma inside math.
+    // Now the explanation uses ≈ for rounded values, the third wrong choice is the
+    // student who flips the mile factor AND uses 60 instead of 60², every reason
+    // shows its computation, and the stem writes 1{,}609.
+    const acceleration = getRandomInt(15, 100) / 10; // 1.5 to 10.0, one decimal
 
-    // STEP 2: Conversion factors
     const metersPerMile = 1609;
     const secondsPerMinute = 60;
+    const secondsSq = secondsPerMinute * secondsPerMinute; // 3,600
 
-    const r1 = (x: number) => Math.round(x * 10) / 10; // round to nearest tenth
+    const r1 = (x: number) => Math.round(x * 10) / 10; // nearest tenth, as the stem asks
+    const fmt = (n: number) => n.toLocaleString('en-US');
 
-    // STEP 3: Calculate correct conversion
-    // m/s² × (1 mi/1609 m) × (60 s/1 min)² = m/s² × (3600/1609) mi/min²
-    const conversionFactor = (secondsPerMinute * secondsPerMinute) / metersPerMile; // 3600/1609
-    const resultRounded = r1(acceleration * conversionFactor);
+    // Correct: a m/s² × (1 mi / 1,609 m) × (60 s / 1 min)² = a × 3,600 / 1,609 mi/min².
+    const exact = acceleration * secondsSq / metersPerMile;
+    const correct = r1(exact);
 
-    // STEP 4: Build three distractors, each from a DISTINCT misconception, so the
-    // stated reason is always the value that misconception actually produces.
-    // These three formulas live at different scales (≈0.037a, ≈0.447a, 2a) and are
-    // verified collision-free vs. each other and the correct answer for acc∈[1.5,10.0].
-    const dForgetSquare = r1(acceleration * secondsPerMinute / metersPerMile); // uses 60, not 60²
-    const dInvertMile = r1(acceleration * metersPerMile / (secondsPerMinute * secondsPerMinute)); // 1609 in numerator
-    const dApproxFactor = r1(acceleration * 2); // rounds the conversion factor to 2 instead of ≈2.237
+    // Wrong choices, each one real slip (values sit near 0.037a, 0.447a and 26.8a,
+    // far from the answer near 2.24a, so they never collide for a in [1.5, 10]).
+    const dForgetSquare = r1(acceleration * secondsPerMinute / metersPerMile);  // 60, not 60²
+    const dInvertMile = r1(acceleration * metersPerMile / secondsSq);           // 1,609 on top
+    const dBoth = r1(acceleration * metersPerMile / secondsPerMinute);          // 1,609 on top, divides by 60 (like the original's 195.8 choice)
 
-    // STEP 5: Create options (reason travels WITH each distractor value).
-    const correctText = resultRounded.toFixed(1);
     const optionsData = [
-      { text: dForgetSquare.toFixed(1), isCorrect: false, reason: "results from forgetting to square the time conversion (using 60 instead of 60²)" },
-      { text: correctText, isCorrect: true },
-      { text: dInvertMile.toFixed(1), isCorrect: false, reason: "results from inverting the mile-meter conversion (multiplying by 1,609 instead of dividing)" },
-      { text: dApproxFactor.toFixed(1), isCorrect: false, reason: "results from using an approximate conversion factor of 2 instead of about 2.237" }
+      { text: correct.toFixed(1), isCorrect: true, reason: '' },
+      {
+        text: dForgetSquare.toFixed(1),
+        isCorrect: false,
+        reason: `${dForgetSquare.toFixed(1)} comes from ${acceleration} × 60 ÷ ${fmt(metersPerMile)}, which multiplies by 60 instead of 60² = ${fmt(secondsSq)}, so only one of the two factors of seconds is changed to minutes`
+      },
+      {
+        text: dInvertMile.toFixed(1),
+        isCorrect: false,
+        reason: `${dInvertMile.toFixed(1)} comes from ${acceleration} × ${fmt(metersPerMile)} ÷ ${fmt(secondsSq)}, which multiplies by ${fmt(metersPerMile)} instead of dividing by it and divides by ${fmt(secondsSq)} instead of multiplying, so both conversion factors are upside down`
+      },
+      {
+        text: dBoth.toFixed(1),
+        isCorrect: false,
+        reason: `${dBoth.toFixed(1)} comes from ${acceleration} × ${fmt(metersPerMile)} ÷ 60, which multiplies by ${fmt(metersPerMile)} instead of dividing by it and divides by 60 instead of multiplying by 60²`
+      }
     ];
+
+    if (new Set(optionsData.map(o => o.text)).size !== 4) {
+      throw new Error('question_1445: duplicate option values');
+    }
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. To convert ${acceleration} m/s² to mi/min², multiply by (1 mile / ${metersPerMile} meters) and by (${secondsPerMinute}²), since the time unit is squared. This gives ${acceleration} × (3600/${metersPerMile}) = ${acceleration} × ${conversionFactor.toFixed(4)} = ${resultRounded} mi/min². Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. Since 1 mile = ${fmt(metersPerMile)} meters, multiply by 1 mile per ${fmt(metersPerMile)} meters to change meters to miles. Since the time unit is squared (seconds times seconds), multiply by 60 seconds per minute twice, which is 60² = ${fmt(secondsSq)}. This gives ${acceleration} × ${fmt(secondsSq)} ÷ ${fmt(metersPerMile)} ≈ ${exact.toFixed(3)}, which is ${correct.toFixed(1)} miles per minute squared to the nearest tenth. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `The speed of a vehicle is increasing at a rate of $${acceleration}$ meters per second squared. What is this rate, in <b>miles per minute squared</b>, rounded to the nearest tenth? (Use $1 \\text{ mile} = 1,609 \\text{ meters}$.)`,
+      questionText: `The speed of a vehicle is increasing at a rate of $${acceleration}$ meters per second squared. What is this rate, in <b>miles per minute squared</b>, rounded to the nearest tenth? (Use $1 \\text{ mile} = 1{,}609 \\text{ meters}$.)`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correct.toFixed(1),
       explanation: explanation
     };
   }
