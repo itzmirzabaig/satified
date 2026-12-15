@@ -46,6 +46,8 @@ export const generator_1401 = {
         if (!Number.isInteger(year2)) continue;
         const year3 = year2 * (1 + secondPct / 100);
         if (!Number.isInteger(year3)) continue;
+        // The "full percent again" slip must also be a whole number, since its reason shows it as exact.
+        if ((year2 * firstPct) % 100 !== 0) continue;
         pool.push({ base, firstPct, secondPct, year2, year3 });
       }
     }
@@ -82,11 +84,19 @@ export const generator_1401 = {
     // D3: added both percents together and applied the sum to the 2012 base (additive error).
     const wrongAddPct = Math.round(baseSubs * (1 + (firstIncreasePct + secondIncreasePct) / 100));
 
+    // Fixed: the stem pointed to "the report above"; the explanation wrote the percent increase
+    // as a bare fraction equal to a percent ($\frac{880}{8800} = 10\%$, missing the factor 100)
+    // with \% inside math, and numbers of 1,000 or more inside math had no {,}; the reasons were
+    // "it ..." fragments with a hyphenated "2012-to-2013" and named no values. Now the table is
+    // named in the stem, the fraction is multiplied by 100, percents are plain text, large
+    // numbers in math use {,}, and each reason starts with its value and shows the slip.
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const fp = (n: number) => n.toLocaleString('en-US');
     const optionsData = [
-      { text: year3Subs.toLocaleString('en-US'), isCorrect: true, reason: "" },
-      { text: wrongApplyFull.toLocaleString('en-US'), isCorrect: false, reason: "applies the 2012-to-2013 percent again instead of half of it" },
-      { text: wrongBase.toLocaleString('en-US'), isCorrect: false, reason: "applies the second increase to the 2012 total instead of the 2013 total" },
-      { text: wrongAddPct.toLocaleString('en-US'), isCorrect: false, reason: "adds both percents together and applies the sum to the 2012 total" }
+      { text: fp(year3Subs), isCorrect: true, reason: "" },
+      { text: fp(wrongApplyFull), isCorrect: false, reason: `${fp(wrongApplyFull)} is $${fm(year2Subs)} \\times ${(1 + firstIncreasePct / 100).toFixed(2)}$, which applies the ${firstIncreasePct}% increase from 2012 to 2013 again instead of half of it, ${secondIncreasePct}%` },
+      { text: fp(wrongBase), isCorrect: false, reason: `${fp(wrongBase)} is $${fm(baseSubs)} \\times ${(1 + secondIncreasePct / 100).toFixed(2)}$, which applies the ${secondIncreasePct}% increase to the ${fp(baseSubs)} subscriptions sold in 2012 instead of the ${fp(year2Subs)} sold in 2013` },
+      { text: fp(wrongAddPct), isCorrect: false, reason: `${fp(wrongAddPct)} is $${fm(baseSubs)} \\times ${(1 + (firstIncreasePct + secondIncreasePct) / 100).toFixed(2)}$, which adds the two percents, ${firstIncreasePct}% and ${secondIncreasePct}%, and applies the ${firstIncreasePct + secondIncreasePct}% to the 2012 total; the increases must be applied one after the other` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -99,11 +109,11 @@ export const generator_1401 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `The manager of an online news service received the report above on the number of subscriptions sold by the service. The manager estimated that the percent increase from 2012 to 2013 would be double the percent increase from 2013 to 2014. How many subscriptions did the manager expect would be sold in 2014?`,
+      questionText: `The table shows the number of subscriptions sold by an online news service in 2012 and 2013, as reported to the manager of the service. The manager estimated that the percent increase from 2012 to 2013 would be double the percent increase from 2013 to 2014. How many subscriptions did the manager expect would be sold in 2014?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The percent increase from 2012 to 2013 is $\\frac{${year2Subs} - ${baseSubs}}{${baseSubs}} = ${firstIncreasePct}\\%$. Since this is double the increase from 2013 to 2014, the second increase is $\\frac{${firstIncreasePct}}{2} = ${secondIncreasePct}\\%$. Applying a ${secondIncreasePct}% increase to the ${year2Subs.toLocaleString('en-US')} subscriptions sold in 2013 gives $\\left(1 + \\frac{${secondIncreasePct}}{100}\\right)\\times ${year2Subs} = ${year3Subs}$, so the manager expected ${year3Subs.toLocaleString('en-US')} subscriptions in 2014. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The percent increase from 2012 to 2013 is $\\frac{${fm(year2Subs)} - ${fm(baseSubs)}}{${fm(baseSubs)}} \\times 100 = \\frac{${fm(year2Subs - baseSubs)}}{${fm(baseSubs)}} \\times 100 = ${firstIncreasePct}$, or ${firstIncreasePct}%. This is double the percent increase from 2013 to 2014, so the increase from 2013 to 2014 is half of ${firstIncreasePct}%, which is ${secondIncreasePct}%. Applying a ${secondIncreasePct}% increase to the ${fp(year2Subs)} subscriptions sold in 2013 gives $${fm(year2Subs)} \\times ${(1 + secondIncreasePct / 100).toFixed(2)} = ${fm(year3Subs)}$, so the manager expected ${fp(year3Subs)} subscriptions to be sold in 2014. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
