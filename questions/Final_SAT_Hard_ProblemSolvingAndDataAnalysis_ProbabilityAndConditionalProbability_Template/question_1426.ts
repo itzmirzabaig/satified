@@ -80,44 +80,51 @@ export const generator_1426 = {
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto; text-align: center; font-family: serif;">
   <thead>
     <tr style="border-bottom: 2px solid currentColor;">
-      <th style="padding: 8px; border-right: 1px solid #ccc;">Tax Type</th>
-      <th style="padding: 8px; border-right: 1px solid #ccc;">State sales tax</th>
-      <th style="padding: 8px;">No state sales tax</th>
+      <th style="padding: 8px; border-right: 1px solid #ccc;"></th>
+      <th style="padding: 8px; border-right: 1px solid #ccc;">Local sales tax</th>
+      <th style="padding: 8px;">No local sales tax</th>
     </tr>
   </thead>
   <tbody>
     <tr style="border-bottom: 1px solid #ccc;">
-      <td style="padding: 8px; border-right: 1px solid #ccc; font-weight: bold;">State income tax</td>
+      <td style="padding: 8px; border-right: 1px solid #ccc; font-weight: bold;">Local income tax</td>
       <td style="padding: 8px; border-right: 1px solid #ccc;">${salesIncome}</td>
       <td style="padding: 8px;">${noSalesIncome}</td>
     </tr>
     <tr>
-      <td style="padding: 8px; border-right: 1px solid #ccc; font-weight: bold;">No state income tax</td>
+      <td style="padding: 8px; border-right: 1px solid #ccc; font-weight: bold;">No local income tax</td>
       <td style="padding: 8px; border-right: 1px solid #ccc;">${salesNoIncome}</td>
       <td style="padding: 8px;">${noSalesNoIncome}</td>
     </tr>
   </tbody>
 </table>`;
 
+    // Fixed: the stem called the rows "U.S. states" while the counts were random (totals of 42
+    // to 63 states, a false fact); reasons did not name their values; the explanation said
+    // "approx 8.9 percent, which rounds to 8.9%" and used line breaks instead of the standard
+    // sentence format. Now the data are towns in an unnamed region, every reason starts with
+    // its value and names the slip, and the explanation follows the standard format.
+    const noIncomeTotal = salesNoIncome + noSalesNoIncome;
     const optionsData = [
       {
         text: correctAnswerText,
         isCorrect: true,
+        reason: '',
       },
       {
         text: fmt(dA),
         isCorrect: false,
-        reason: `results from dividing by all ${totalStates} states instead of only the ${totalWithSales} states that have a sales tax`,
+        reason: `${fmt(dA)} is ${salesNoIncome} divided by all ${totalStates} towns instead of only the ${totalWithSales} towns that have a local sales tax`,
       },
       {
         text: fmt(dB),
         isCorrect: false,
-        reason: `divides by the ${salesNoIncome + noSalesNoIncome} states with no income tax, which is the wrong condition`,
+        reason: `${fmt(dB)} is ${salesNoIncome} divided by the ${noIncomeTotal} towns with no local income tax; that is the percent of towns without an income tax that have a sales tax, which reverses the condition`,
       },
       {
         text: fmt(dC),
         isCorrect: false,
-        reason: `uses only the ${salesIncome} states with both taxes as the denominator instead of all ${totalWithSales} states with a sales tax`,
+        reason: `${fmt(dC)} is ${salesNoIncome} divided by the ${salesIncome} towns with both taxes, which compares the two groups of sales tax towns instead of dividing by all ${totalWithSales} of them`,
       },
     ];
 
@@ -131,11 +138,11 @@ export const generator_1426 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `The table shows the number of U.S. states cross-classified by whether they levy a state income tax and a state sales tax. To the nearest tenth of a percent, what percent of the states that have a state sales tax do not have a state income tax?`,
+      questionText: `The table shows the number of towns in a certain region, classified by whether each town levies a local income tax and whether it levies a local sales tax. To the nearest tenth of a percent, what percent of the towns that have a local sales tax do not have a local income tax?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctAnswerText,
-      explanation: `Choice ${correctLetter} is correct. Restrict to the states that have a sales tax: there are ${salesIncome} with an income tax and ${salesNoIncome} without, for a total of ${totalWithSales}. Of those, ${salesNoIncome} have no income tax, so the requested percent is $\\frac{${salesNoIncome}}{${totalWithSales}} \\times 100 \\approx ${roundTenth(correctPct).toFixed(1)}$ percent, which rounds to ${correctAnswerText}.\n\nChoice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}.\nChoice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}.\nChoice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`,
+      explanation: `Choice ${correctLetter} is correct. Only the towns that have a local sales tax count: ${salesIncome} of them have an income tax and ${salesNoIncome} do not, for a total of ${totalWithSales}. So the percent is $\\frac{${salesNoIncome}}{${totalWithSales}} \\times 100 ${(salesNoIncome * 1000) % totalWithSales === 0 ? '=' : '\\approx'} ${roundTenth(correctPct).toFixed(1)}$, which is ${correctAnswerText} to the nearest tenth of a percent. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`,
     };
   }
 };
