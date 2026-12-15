@@ -32,13 +32,19 @@ export const generator_1455 = {
   generate: (): QuestionData => {
     // STEP 1: Generate random values
     // Generate a downward opening parabola: y = -ax² + bx + c
-    const a = getRandomInt(1, 3);
-    const aDecimal = getRandomInt(1, 9);
-    const aCoeff = -1 * parseFloat(`${a}.${aDecimal}`); // negative for downward
-    
-    const b = getRandomInt(10, 30);
-    const bDecimal = getRandomInt(1, 9);
-    const bCoeff = parseFloat(`${b}.${bDecimal}`); // positive linear
+    // Redraw until the vertex x = b / (2a) lies between 3 and 7, so the data
+    // visibly rise and then fall within the 10 years. Before: the vertex could
+    // be anywhere from x = 1.3 to x = 14, so some draws only rose.
+    let aCoeff = 0;
+    let bCoeff = 0;
+    do {
+      const a = getRandomInt(1, 3);
+      const aDecimal = getRandomInt(1, 9);
+      aCoeff = -1 * parseFloat(`${a}.${aDecimal}`); // negative for downward
+      const b = getRandomInt(10, 30);
+      const bDecimal = getRandomInt(1, 9);
+      bCoeff = parseFloat(`${b}.${bDecimal}`); // positive linear
+    } while (bCoeff / (2 * -aCoeff) < 3 || bCoeff / (2 * -aCoeff) > 7);
     
     const c = getRandomInt(600, 900);
     const cDecimal = getRandomInt(1, 99);
@@ -112,36 +118,38 @@ export const generator_1455 = {
 
     const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:sans-serif;" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="transparent"/>${axes}${xTicks}${yTicks}${curve}${dots}${titles}</svg></div>`;
     
-    // STEP 4: Create options — wrapped in $...$ with a proper superscript so
-    // they render as math (same fix as Q1470). The existing + / - template
-    // characters already produce consistent signs for all four combinations.
-    // All combinations of signs
+    // STEP 4: Options. Before: the reasons were vague ("has negative linear
+    // coefficient and negative constant") and two choices shared one reason
+    // word for word; the stem said "scatterplot below", "10‑year" and
+    // "megawatt-hours" (hyphenated), and the explanation said "downward-opening".
+    // Now each reason names the coefficient that fails and what it would do.
     const absACoeff = Math.abs(aCoeff);
-    
+    const startY = Math.round(f(0));
+
     const optionsData = [
-      { text: `$y=${absACoeff}x^{2}+${bCoeff}x-${cConst}$`, isCorrect: false, reason: "has a positive quadratic coefficient, which would make the parabola open upward" },
-      { text: `$y=${aCoeff}x^{2}-${bCoeff}x-${cConst}$`, isCorrect: false, reason: "has negative linear coefficient and negative constant" },
-      { text: `$y=${absACoeff}x^{2}+${bCoeff}x+${cConst}$`, isCorrect: false, reason: "has a positive quadratic coefficient, which would make the parabola open upward" },
-      { text: `$y=${aCoeff}x^{2}+${bCoeff}x+${cConst}$`, isCorrect: true }
+      { text: `$y=${absACoeff}x^{2}+${bCoeff}x-${cConst}$`, isCorrect: false, reason: `its $x^{2}$ coefficient ${absACoeff} is positive, so its graph would open upward, and its constant term $-${cConst}$ would give a value of $y$ of $-${cConst}$ at $x = 0$ instead of about ${startY}` },
+      { text: `$y=${aCoeff}x^{2}-${bCoeff}x-${cConst}$`, isCorrect: false, reason: `its constant term $-${cConst}$ would give a value of $y$ of $-${cConst}$ at $x = 0$ instead of about ${startY}, and with all three terms negative it would give negative values of $y$ for every year shown` },
+      { text: `$y=${absACoeff}x^{2}+${bCoeff}x+${cConst}$`, isCorrect: false, reason: `its $x^{2}$ coefficient ${absACoeff} is positive, so its graph would open upward, but the data rise and then fall` },
+      { text: `$y=${aCoeff}x^{2}+${bCoeff}x+${cConst}$`, isCorrect: true, reason: '' }
     ];
-    
+
     // STEP 5: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
+
     // STEP 6: Return question data
     return {
-      questionText: `The scatterplot below shows the amount of electric energy generated, in millions of megawatt-hours, by nuclear sources over a 10‑year period. Of the following equations, which best models the data in the scatterplot?`,
+      questionText: `The scatterplot shows the amount of electric energy generated, in millions of megawatt hours (MWh), by nuclear sources in a certain country over a period of 10 years, where $x$ is the number of years since the start of the period. Of the following equations, which best models the data in the scatterplot?`,
       figureCode: mafsCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: `$y=${aCoeff}x^{2}+${bCoeff}x+${cConst}$`,
-      explanation: `Choice ${correctLetter} is correct. The scatterplot shows a downward-opening parabola (negative $x^2$ coefficient) with a positive y-intercept around ${Math.round(cConst)}. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The data rise and then fall, so they are best modeled by a parabola that opens downward, which means the coefficient of $x^{2}$ must be negative. At $x = 0$ the data are about ${startY}, so the constant term, which is the value of $y$ when $x = 0$, must be positive. The only choice with a negative $x^{2}$ coefficient and a positive constant term is $y=${aCoeff}x^{2}+${bCoeff}x+${cConst}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
