@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1425
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: Large numbers (millions), probability as decimal (0.43), rounding to nearest integer
  * - Difficulty factors: Setting up proportion from probability statement, working with large numbers/millions, rounding
@@ -11,6 +11,13 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: Must ensure p rounds to a specific integer, probability should be a clean decimal
  * - Question type: Word problem → Fill-in-the-blank
  * - Figure generation: None
+ *
+ * Fixed: the stem named Nigeria and its real providers (MTN, Globacom, ...) but drew random
+ * subscriber counts and an MTN share each time, which states false real-world figures; the
+ * x.5 check compared floats (0.45 * 90 may not be exactly 40.5) and an integer product was
+ * printed as 40.00 then "rounded"; the explanation did not start with the answer. Now the
+ * setting is an unnamed country and its largest provider, the product is computed in
+ * hundredths with integers (no .00 or .50 cases), and the explanation opens with the answer.
  */
 
 export const generator_1425 = {
@@ -22,44 +29,32 @@ export const generator_1425 = {
     skill: "Probability And Conditional Probability",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters
-    // We need p/97 = probability, where p rounds to a nice integer
-    // Let's work backwards: pick a target p and probability
-    
-    // Generate final subscriber count (97 million in original, let's vary)
-    // Keep it in the 80-120 million range for realistic "growth from 83M"
-    const finalSubscribers = getRandomInt(85, 115);
-    
-    // Pick a probability that gives a clean p value when multiplied
-    // Common SAT decimals: 0.42, 0.43, 0.44, 0.45, etc.
-    const probabilityOptions = [0.42, 0.43, 0.44, 0.45, 0.46, 0.38, 0.39, 0.40, 0.41];
-    const probability = getRandomElement(probabilityOptions);
-    
-    // Calculate p and round it
-    const pExact = probability * finalSubscribers;
+    // probability = probHundredths / 100, so 100p = probHundredths * finalSubscribers exactly.
+    let finalSubscribers = 0, probHundredths = 0, pHundredths = 0;
+    let guard = 0;
+    do {
+      finalSubscribers = getRandomInt(85, 115);
+      probHundredths = getRandomElement([38, 39, 41, 42, 43, 44, 46, 47]);
+      pHundredths = probHundredths * finalSubscribers;
+    } while ((pHundredths % 100 === 0 || pHundredths % 100 === 50) && guard++ < 100);
+
+    const probability = probHundredths / 100;
+    const pExact = pHundredths / 100;
     const pRounded = Math.round(pExact);
-    
-    // Ensure the rounding is unambiguous (not X.5 case)
-    const decimalPart = pExact - Math.floor(pExact);
-    if (decimalPart === 0.5 || decimalPart === 0.5 - 1e-10) {
-      // Use while loop instead of recursion to regenerate
-      return generator_1425.generate();
-    }
-    
-    // Generate initial subscriber count (less than final)
+
+    // Earlier count (less than final), extra information as in the original question
     const initialSubscribers = getRandomInt(finalSubscribers - 20, finalSubscribers - 5);
-    
-    // STEP 2: Determine correct answer
+
     const correctAnswer = pRounded.toString();
-    
+
     return {
-      questionText: `On May 10, 2015, there were $${initialSubscribers}$ million Internet subscribers in Nigeria. The major Internet providers were MTN, Globacom, Airtel, Etisalat, and Visafone. By September 30, 2015, the number of Internet subscribers in Nigeria had increased to $${finalSubscribers}$ million. If an Internet subscriber in Nigeria on September 30, 2015, is selected at random, the probability that the person selected was an MTN subscriber is $${probability}$. There were $p$ million MTN subscribers in Nigeria on September 30, 2015. To the nearest integer, what is the value of $p$?`,
+      questionText: `On May 10 of a certain year, there were $${initialSubscribers}$ million Internet subscribers in a certain country. By September 30 of the same year, the number of Internet subscribers in that country had increased to $${finalSubscribers}$ million. If an Internet subscriber in the country on September 30 is selected at random, the probability that the person selected was a subscriber of the country's largest Internet provider is $${probability}$. There were $p$ million subscribers of that provider on September 30. To the nearest integer, what is the value of $p$?`,
       figureCode: null,
       options: [],
       correctAnswer: correctAnswer,
-      explanation: `The probability of selecting an MTN subscriber is equal to the number of MTN subscribers divided by the total number of subscribers. This gives the equation $\\frac{p}{${finalSubscribers}} = ${probability}$. Multiplying both sides by $${finalSubscribers}$ yields $p = (${probability})(${finalSubscribers}) = ${pExact.toFixed(2)}$, which to the nearest integer is $${correctAnswer}$.`
+      explanation: `The correct answer is ${correctAnswer}. The probability of selecting a subscriber of the largest provider equals the number of that provider's subscribers divided by the total number of subscribers on September 30, so $\\frac{p}{${finalSubscribers}} = ${probability}$. The May 10 count of ${initialSubscribers} million is not needed. Multiplying both sides by ${finalSubscribers} gives $p = (${probability})(${finalSubscribers}) = ${pExact}$, and to the nearest integer, $p \\approx ${correctAnswer}$.`
     };
   }
 };
