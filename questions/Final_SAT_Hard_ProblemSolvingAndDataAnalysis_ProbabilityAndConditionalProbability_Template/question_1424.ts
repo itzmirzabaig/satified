@@ -40,10 +40,23 @@ export const generator_1424 = {
     const totalDaffodils = daffodilA + daffodilB;
     const grandTotal = totalSiteA + totalSiteB;
 
+    // Fixed: the question always asked P(Site A | tulip), the explanation did not start with
+    // "The correct answer is", and it printed 28/41 = 28/41 when the fraction was already
+    // reduced. Now the given flower and the asked site are drawn each time, the explanation
+    // opens with the answer, and the reduced form is shown only when it differs.
+    const flower = Math.random() < 0.5 ? 'tulip' : 'daffodil';
+    const site = Math.random() < 0.5 ? 'A' : 'B';
+    const rowLabel = flower === 'tulip' ? 'Tulip' : 'Daffodil';
+    const rowTotal = flower === 'tulip' ? totalTulips : totalDaffodils;
+    const cell = flower === 'tulip'
+      ? (site === 'A' ? tulipA : tulipB)
+      : (site === 'A' ? daffodilA : daffodilB);
+
     // Simplify the conditional probability fraction from the SAME live values.
-    const g = gcd(tulipA, totalTulips);
-    const simplifiedNum = tulipA / g;
-    const simplifiedDen = totalTulips / g;
+    const g = gcd(cell, rowTotal);
+    const simplifiedNum = cell / g;
+    const simplifiedDen = rowTotal / g;
+    const reducedPart = g > 1 ? ` = \\frac{${simplifiedNum}}{${simplifiedDen}}` : '';
 
     const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 500px;">
   <thead>
@@ -77,11 +90,11 @@ export const generator_1424 = {
 </table>`;
 
     return {
-      questionText: `The table shows the distribution of two types of flowers at two different sites. If a flower represented in the table is selected at random, what is the probability of selecting a flower from Site A, given that the flower is a tulip? (Express your answer as a fraction or decimal, not as a percent.)`,
+      questionText: `The table shows the distribution of two types of flowers at two different sites. If a flower represented in the table is selected at random, what is the probability of selecting a flower from Site ${site}, given that the flower is a ${flower}? (Express your answer as a fraction or decimal, not as a percent.)`,
       figureCode: tableCode,
       options: [],
       correctAnswer: `${simplifiedNum}/${simplifiedDen}`,
-      explanation: `Given that the flower is a tulip, restrict the sample space to the Tulip row, which has a total of ${totalTulips} tulips. Of these, ${tulipA} are from Site A. The probability is $\\frac{${tulipA}}{${totalTulips}} = \\frac{${simplifiedNum}}{${simplifiedDen}}$.`
+      explanation: `The correct answer is ${simplifiedNum}/${simplifiedDen}. Given that the flower is a ${flower}, only the ${rowLabel} row matters, and it has a total of ${rowTotal} ${flower}s. Of these, ${cell} are from Site ${site}. So the probability is $\\frac{${cell}}{${rowTotal}}${reducedPart}$. Dividing by the Site ${site} total, ${site === 'A' ? totalSiteA : totalSiteB}, would instead give the probability that a flower from Site ${site} is a ${flower}, which is a different question.`
     };
   }
 };
