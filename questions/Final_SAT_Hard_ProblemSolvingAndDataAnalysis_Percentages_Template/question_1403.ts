@@ -44,8 +44,16 @@ export const generator_1403 = {
 
   generate: (): QuestionData => {
     // STEP 1: Generate random percentages.
-    const P1 = getRandomInt(50, 75); // a is P1% less than b
-    const P2 = getRandomInt(40, 80); // c is P2% greater than a
+    // Fixed: most draws gave a 4 decimal answer such as 0.4686, 6 characters, too long for the
+    // 5 character answer box; the explanation did not start with the answer. Now a draw is kept
+    // only when the ratio has at most 3 decimal places (numerator divisible by 10), so the answer
+    // fits as 0.xyz, and the explanation opens with "The correct answer is".
+    let P1 = 60, P2 = 30;
+    for (let tries = 0; tries < 500; tries++) {
+      P1 = getRandomInt(50, 75); // a is P1% less than b
+      P2 = getRandomInt(40, 80); // c is P2% greater than a
+      if (((100 - P1) * (100 + P2)) % 10 === 0) break;
+    }
 
     // STEP 2: Exact multipliers as decimal strings (2 decimal places each).
     const aMultiplierStr = exactDecimal(100 - P1, 2);       // 1 - P1/100
@@ -60,7 +68,7 @@ export const generator_1403 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: finalRatioStr,
-      explanation: `It's given that $a$ is ${P1}% less than $b$, so $a = \\left(1 - \\frac{${P1}}{100}\\right)b = ${aMultiplierStr}b$. It's also given that $c$ is ${P2}% greater than $a$, so $c = \\left(1 + \\frac{${P2}}{100}\\right)a = ${cMultiplierStr}a$. Substituting the expression for $a$ gives $c = ${cMultiplierStr}\\left(${aMultiplierStr}b\\right) = ${finalRatioStr}b$. Therefore, $c$ is ${finalRatioStr} times $b$.`
+      explanation: `The correct answer is ${finalRatioStr}. It's given that $a$ is ${P1}% less than $b$, so $a = \\left(1 - \\frac{${P1}}{100}\\right)b = ${aMultiplierStr}b$. It's also given that $c$ is ${P2}% greater than $a$, so $c = \\left(1 + \\frac{${P2}}{100}\\right)a = ${cMultiplierStr}a$. Substituting the expression for $a$ gives $c = ${cMultiplierStr}\\left(${aMultiplierStr}b\\right) = ${finalRatioStr}b$. Therefore, $c$ is ${finalRatioStr} times $b$.`
     };
   }
 };
