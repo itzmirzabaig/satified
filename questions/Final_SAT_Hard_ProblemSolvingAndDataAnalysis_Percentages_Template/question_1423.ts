@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle, round } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 
@@ -27,27 +27,29 @@ export const generator_1423 = {
   generate: (): QuestionData => {
     // Two successive percent increases compound multiplicatively:
     //   y = (1 + P1/100)(1 + P2/100).
-    // P1, P2 are integers, so each factor has at most 2 decimals and the
-    // product has at most 4 decimals -> every value below is exact (no float
-    // artifacts) once rounded to 4 dp.
+    // FIXED (Q957): one wrong choice was 1 + P1*P2/100 ("multiplying the whole
+    // number percentages"), which no student would get from this setup; reasons named
+    // no values. Now that choice is the compounded increase without the original
+    // earnings (y - 1), and every reason gives its numbers. All values are built from
+    // integers over 10,000, so they are exact.
     const P1 = getRandomInt(8, 20); // first-year increase
     const P2 = getRandomInt(3, 12); // second-year increase
 
-    const multiplier1 = round(1 + P1 / 100, 2); // e.g. 1.14 (exact)
-    const multiplier2 = round(1 + P2 / 100, 2); // e.g. 1.05 (exact)
-    const totalMultiplier = round(multiplier1 * multiplier2, 4); // correct y
-
-    // Distractors (each a specific misconception), all rounded to 4 dp so no
-    // value can show a float artifact. Verified collision-free over the range.
-    const additiveError = round(1 + (P1 + P2) / 100, 4);   // add the percents
-    const multiplyPcts = round(1 + (P1 * P2) / 10000, 4);  // multiply the percents as decimals
-    const smallError = round(1 + (P1 * P2) / 100, 4);      // multiply the whole-number percents
+    const num = (n: number) => Number((n / 10000).toFixed(4)).toString(); // n in ten-thousandths
+    const m1 = 10000 + 100 * P1;                      // 1 + P1/100
+    const m2 = 10000 + 100 * P2;                      // 1 + P2/100
+    const total = (100 + P1) * (100 + P2);            // y, in ten-thousandths (exact)
+    const additive = 10000 + 100 * (P1 + P2);         // added the percents
+    const multiplyPcts = 10000 + P1 * P2;             // multiplied the percent decimals
+    const increaseOnly = total - 10000;               // left out the original earnings
+    // Distinct: total - additive = P1*P2 > 0, total - multiplyPcts = 100(P1 + P2) > 0,
+    // and increaseOnly < 1 while the other three are greater than 1.
 
     const optionsData = [
-      { text: smallError.toString(), isCorrect: false, reason: "comes from multiplying the two whole-number percentages together" },
-      { text: multiplyPcts.toString(), isCorrect: false, reason: "comes from multiplying the two percentages as decimals" },
-      { text: additiveError.toString(), isCorrect: false, reason: "comes from adding the percentages instead of compounding them" },
-      { text: totalMultiplier.toString(), isCorrect: true, reason: "" }
+      { text: num(increaseOnly), isCorrect: false, reason: `${num(increaseOnly)} is the combined increase as a fraction of the 2007 earnings, $${num(total)} - 1$; the 2009 earnings also include the original 2007 amount` },
+      { text: num(multiplyPcts), isCorrect: false, reason: `${num(multiplyPcts)} comes from multiplying the two increases, $1 + (${num(100 * P1)})(${num(100 * P2)})$, instead of multiplying the two growth factors` },
+      { text: num(additive), isCorrect: false, reason: `${num(additive)} comes from adding the percents, $1 + ${num(100 * P1)} + ${num(100 * P2)}$, which ignores that the ${P2}% increase applies to the larger 2008 earnings` },
+      { text: num(total), isCorrect: true, reason: "" }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -55,16 +57,15 @@ export const generator_1423 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption?.letter || 'D';
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
       questionText: `In 2008, an employee earned ${P1}% more than in 2007, and in 2009 the employee earned ${P2}% more than in 2008. If the employee earned $y$ times as much in 2009 as in 2007, what is the value of $y$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: totalMultiplier.toString(),
-      explanation: `Choice ${correctLetter} is correct. Let the 2007 earnings be $x$. Increasing by ${P1}% makes the 2008 earnings $(${multiplier1})x$, and increasing that by a further ${P2}% makes the 2009 earnings $(${multiplier2})(${multiplier1})x = ${totalMultiplier}x$. So $y = ${totalMultiplier}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: num(total),
+      explanation: `Choice ${correctOption.letter} is correct. Let the 2007 earnings be $x$. Increasing by ${P1}% makes the 2008 earnings $${num(m1)}x$, and increasing that by a further ${P2}% makes the 2009 earnings $(${num(m2)})(${num(m1)})x = ${num(total)}x$. So $y = ${num(total)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
