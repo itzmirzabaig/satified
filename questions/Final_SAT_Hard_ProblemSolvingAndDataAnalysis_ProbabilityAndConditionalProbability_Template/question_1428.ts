@@ -35,6 +35,12 @@ export const generator_1428 = {
     let groupA_0_9 = 5, groupA_10_19 = 17, groupA_20_plus = 8;
     let groupB_0_9 = 6, groupB_10_19 = 13, groupB_20_plus = 11;
     let groupC_0_9 = 19, groupC_10_19 = 0, groupC_20_plus = 11;
+    // Fixed: always asked about Group A; table and text used hyphen ranges (0-9, 10-19, 20+);
+    // the explanation had + outside math, printed 5/14 = 5/14 style repeats, used line
+    // breaks, and the reasons ("results from ...") named no values. Now the group is drawn,
+    // ranges read "0 to 9", "10 to 19", "20 or older", and each reason starts with its value.
+    let target: 'A' | 'B' | 'C' = 'A';
+    let row09 = 5, row1019 = 17, row20 = 8;
 
     let built = false;
     let outer = 0;
@@ -64,21 +70,25 @@ export const generator_1428 = {
         c09 = T - a09 - b09;
         c1019 = T - a1019 - b1019;
         c20 = T - a20 - b20;
-        if (c09 < 1 || c1019 < 1 || c20 < 1) continue;
+        if (c09 < 2 || c1019 < 2 || c20 < 2) continue; // at least 2, so reasons never say "the 1 ... participants"
         if (c09 + c1019 + c20 !== T) continue;
 
         valid = true;
       }
       if (!valid) continue; // re-draw the whole thing
 
-      // --- candidate options for this table ---
-      const gA = a1019 + a20;      // Group A, at least 10 years old
+      // --- candidate options for this table (for the target group) ---
+      const tg = (['A', 'B', 'C'] as const)[getRandomInt(0, 2)];
+      const r09 = tg === 'A' ? a09 : tg === 'B' ? b09 : c09;
+      const r1019 = tg === 'A' ? a1019 : tg === 'B' ? b1019 : c1019;
+      const r20 = tg === 'A' ? a20 : tg === 'B' ? b20 : c20;
+      const gA = r1019 + r20;      // target group, at least 10 years old
       const t10 = 2 * T;           // participants at least 10 years old (two columns)
       const grand = 3 * T;         // all participants
 
       const correctVal = gA / t10;
-      const dAVal = a09 / t10;     // wrong numerator: uses the 0-9 count
-      const dCVal = a1019 / t10;   // numerator omits the 20+ group
+      const dAVal = r09 / t10;     // wrong numerator: uses the 0 to 9 count
+      const dCVal = r1019 / t10;   // numerator omits the 20 or older group
       const dDVal = gA / grand;    // wrong denominator: divides by the whole population
 
       // Reject unless all four are distinct by value (what the grader compares).
@@ -96,38 +106,39 @@ export const generator_1428 = {
       groupA_0_9 = a09; groupA_10_19 = a1019; groupA_20_plus = a20;
       groupB_0_9 = b09; groupB_10_19 = b1019; groupB_20_plus = b20;
       groupC_0_9 = c09; groupC_10_19 = c1019; groupC_20_plus = c20;
+      target = tg; row09 = r09; row1019 = r1019; row20 = r20;
       built = true;
     }
     // If the loop exhausted (does not happen for the seeded draws), the
     // deterministic fallback above is already column-consistent and
     // yields four distinct option values (5/12, 1/12, 17/60, 5/18).
 
-    const groupA_atLeast10 = groupA_10_19 + groupA_20_plus;
+    const groupA_atLeast10 = row1019 + row20;
     const total_atLeast10 = 2 * totalPerGroup;
     const grandTotal = 3 * totalPerGroup;
 
-    const g = gcd(groupA_atLeast10, total_atLeast10);
-    const simplifiedNum = groupA_atLeast10 / g;
-    const simplifiedDen = total_atLeast10 / g;
+    // "\frac{n}{d}" or "\frac{n}{d} = \frac{n'}{d'}" when the fraction reduces
+    const fr2 = (n: number, d: number): string =>
+      gcd(n, d) > 1 ? `\\frac{${n}}{${d}} = ${frac(n, d)}` : `\\frac{${n}}{${d}}`;
 
     const correctAnswerText = frac(groupA_atLeast10, total_atLeast10);
 
     const optionsData = [
       {
-        text: frac(groupA_0_9, total_atLeast10),
+        text: frac(row09, total_atLeast10),
         isCorrect: false,
-        reason: "results from using the number of Group A participants aged 0-9 years in the numerator instead of those at least 10 years old"
+        reason: `$${fr2(row09, total_atLeast10)}$ uses the ${row09} Group ${target} participants who are 0 to 9 years old as the numerator instead of the ${groupA_atLeast10} who are at least 10 years old`
       },
-      { text: correctAnswerText, isCorrect: true },
+      { text: correctAnswerText, isCorrect: true, reason: '' },
       {
-        text: frac(groupA_10_19, total_atLeast10),
+        text: frac(row1019, total_atLeast10),
         isCorrect: false,
-        reason: "results from counting only the 10-19 age group in the numerator and omitting the 20+ participants"
+        reason: `$${fr2(row1019, total_atLeast10)}$ counts only the ${row1019} Group ${target} participants who are 10 to 19 years old and leaves out the ${row20} who are 20 years or older`
       },
       {
         text: frac(groupA_atLeast10, grandTotal),
         isCorrect: false,
-        reason: "results from dividing by all participants instead of only those at least 10 years old"
+        reason: `$${fr2(groupA_atLeast10, grandTotal)}$ divides by all ${grandTotal} participants instead of only the ${total_atLeast10} who are at least 10 years old`
       }
     ];
 
@@ -144,9 +155,9 @@ export const generator_1428 = {
   <thead>
     <tr>
       <th style="border: 1px solid currentColor; padding: 8px;">Group</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">0-9 years</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">10-19 years</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">20+ years</th>
+      <th style="border: 1px solid currentColor; padding: 8px;">0 to 9 years</th>
+      <th style="border: 1px solid currentColor; padding: 8px;">10 to 19 years</th>
+      <th style="border: 1px solid currentColor; padding: 8px;">20 years or older</th>
       <th style="border: 1px solid currentColor; padding: 8px;">Total</th>
     </tr>
   </thead>
@@ -183,11 +194,11 @@ export const generator_1428 = {
 </table>`;
 
     return {
-      questionText: `The table shows the distribution of participants across three groups by age. One of these participants will be selected at random. What is the probability of selecting a participant from Group A, given that the participant is at least 10 years of age?`,
+      questionText: `The table shows the distribution of participants across three groups by age. One of these participants will be selected at random. What is the probability of selecting a participant from Group ${target}, given that the participant is at least 10 years of age?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctAnswerText,
-      explanation: `Choice ${correctLetter} is correct. The participants at least 10 years old come from the 10-19 and 20+ columns, each of which totals ${totalPerGroup}, so there are ${total_atLeast10} such participants. Within Group A, ${groupA_10_19} + ${groupA_20_plus} = ${groupA_atLeast10} are at least 10 years old. The probability is $\\frac{${groupA_atLeast10}}{${total_atLeast10}} = \\frac{${simplifiedNum}}{${simplifiedDen}}$.\n\nChoice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}.\nChoice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}.\nChoice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The participants at least 10 years old are in the "10 to 19 years" and "20 years or older" columns, each of which totals ${totalPerGroup}, so there are $${totalPerGroup} + ${totalPerGroup} = ${total_atLeast10}$ such participants. Of these, $${row1019} + ${row20} = ${groupA_atLeast10}$ are in Group ${target}. So the probability is $${fr2(groupA_atLeast10, total_atLeast10)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
