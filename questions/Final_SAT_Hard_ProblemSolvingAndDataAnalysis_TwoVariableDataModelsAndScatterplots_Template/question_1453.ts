@@ -30,8 +30,9 @@ export const generator_1453 = {
     const answer = slope * tempIncrease;
     
     // Generate Scatter Points
-    // Base temperature around 25-35 C
-    const baseTemp = 25;
+    // Temperatures now span about 18 to 35 C. Before: 25 to 43 C, which was
+    // labeled as a real city (Lagos, Nigeria) where such heat is not typical.
+    const baseTemp = 18;
     const points = [];
     const numPoints = 11;
     
@@ -52,8 +53,11 @@ export const generator_1453 = {
     const padding = { left: 60, right: 30, top: 20, bottom: 50 };
     
     // Bounds
-    const xMin = 20, xMax = 45;
-    const yMin = 0, yMax = slope * xMax + intercept + 200;
+    const xMin = 15, xMax = 40;
+    // y axis: step of 500 or 1,000 so the tick labels are round numbers
+    // (before: steps such as 900 or 800 from an ad hoc formula).
+    const yStep = slope * xMax + intercept + 200 > 3500 ? 1000 : 500;
+    const yMin = 0, yMax = Math.ceil((slope * xMax + intercept + 100) / yStep) * yStep;
     
     const mapX = (x: number) => padding.left + ((x - xMin) / (xMax - xMin)) * (width - padding.left - padding.right);
     const mapY = (y: number) => height - padding.bottom - ((y - yMin) / (yMax - yMin)) * (height - padding.top - padding.bottom);
@@ -81,11 +85,9 @@ export const generator_1453 = {
     }
     
     const yTicks = [];
-    // Dynamic step based on range
-    const yStep = Math.ceil((yMax - yMin) / 5 / 100) * 100; 
     for (let y = 0; y <= yMax; y += yStep) {
       yTicks.push(`
-        <text x="${padding.left - 10}" y="${mapY(y) + 4}" text-anchor="end" font-size="12" fill="currentColor">${y}</text>
+        <text x="${padding.left - 10}" y="${mapY(y) + 4}" text-anchor="end" font-size="12" fill="currentColor">${y.toLocaleString('en-US')}</text>
         <line x1="${padding.left}" y1="${mapY(y)}" x2="${padding.left - 5}" y2="${mapY(y)}" stroke="currentColor" />
       `);
     }
@@ -113,19 +115,15 @@ export const generator_1453 = {
     `;
     
     // 3. Return Question Data
+    // Before: "scatterplot above", a real city (Lagos, Nigeria) attached to
+    // invented data, and an explanation with "Given:" and "- " markdown bullets
+    // that did not start with the answer.
     return {
-      questionText: `Each dot in the scatterplot above represents the temperature and the number of people who visited a beach in Lagos, Nigeria, on one of ${numPoints} different days. The line of best fit for the data is also shown. The line of best fit for the data has a slope of approximately ${slope}. According to this estimate, how many additional people per day are predicted to visit the beach for each $${tempIncrease}^{\\circ}\\text{C}$ increase in average temperature?`,
+      questionText: `Each dot in the scatterplot represents the temperature and the number of people who visited a certain beach on one of ${numPoints} different days. The line of best fit for the data is also shown. The line of best fit for the data has a slope of approximately ${slope}. According to this estimate, how many additional people per day are predicted to visit the beach for each $${tempIncrease}^{\\circ}\\text{C}$ increase in temperature?`,
       figureCode: svgCode,
       options: [], // Fill-in-the-blank
       correctAnswer: answer.toString(),
-      explanation: `The slope of the line of best fit represents the predicted change in the number of visitors for each $1^{\\circ}\\text{C}$ increase in temperature.
-      
-Given:
-- Slope = ${slope} visitors per degree.
-- Temperature increase = $${tempIncrease}^{\\circ}\\text{C}$.
-
-Predicted increase in visitors = Slope $\\times$ Temperature Change
-$= ${slope} \\times ${tempIncrease} = ${answer}$.`
+      explanation: `The correct answer is ${answer}. The slope of the line of best fit is the predicted change in the number of visitors for each $1^{\\circ}\\text{C}$ increase in temperature, so the model predicts about ${slope} additional visitors per day for each $1^{\\circ}\\text{C}$ increase. For an increase of $${tempIncrease}^{\\circ}\\text{C}$, the predicted increase is $${slope} \\times ${tempIncrease} = ${answer}$ additional visitors per day.`
     };
   }
 };
