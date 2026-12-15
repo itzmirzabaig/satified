@@ -43,8 +43,23 @@ export const generator_1452 = {
     const amountB = getRandomInt(800, 1500);
     let flatB = getRandomInt(15, 35); // flat dollars per year
 
-    let tries = 0;
-    while (amountA * (rateA / 100) === flatB && tries++ < 50) {
+    // Compare in whole cents: amountA * (rateA / 100) is a float (500 * 0.07
+    // = 35.00000000000001), so the old float equality let real ties through.
+    // Also redraw when the year in which A first earns more than B would round
+    // to exactly flatB.00 (the explanation would print "about $27.00, which is
+    // more than $27").
+    const crossRoundsToTie = (amt: number, r: number, b: number) => {
+      if (amt * r > b * 100) return false;
+      let v = amt * r / 100;
+      let k = 0;
+      while (v <= b) { k++; v = amt * Math.pow((100 + r) / 100, k) * r / 100; }
+      return Math.round(v * 100) <= b * 100;
+    };
+    // Variety: before, about 80% of draws had "always more" as the answer;
+    // now each regime is picked with equal chance.
+    const wantMore = Math.random() < 0.5;
+    while (amountA * rateA === flatB * 100 || crossRoundsToTie(amountA, rateA, flatB)
+      || (amountA * rateA > flatB * 100) !== wantMore) {
       amountA = getRandomInt(400, 800);
       rateA = getRandomInt(4, 8);
       flatB = getRandomInt(15, 35);
@@ -70,7 +85,7 @@ export const generator_1452 = {
     </tr>
     <tr>
       <td style="border: 1px solid currentColor; padding: 8px;">Account B</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">$${amountB}</td>
+      <td style="border: 1px solid currentColor; padding: 8px;">$${amountB.toLocaleString('en-US')}</td>
       <td style="border: 1px solid currentColor; padding: 8px;">$${flatB} per year</td>
     </tr>
   </tbody>
@@ -78,28 +93,49 @@ export const generator_1452 = {
 
     // STEP 3: Determine the correct statement.
     // A's yearly interest strictly increases from firstYearA; B is constant flatB.
-    const aAlwaysMore = firstYearA > flatB;
+    // (Comparison done in whole cents to avoid float error.)
+    const aAlwaysMore = amountA * rateA > flatB * 100;
+    const firstYearStr = firstYearA.toFixed(2);
+    const growth = (100 + rateA) / 100; // e.g. 1.04
 
+    // First year n in which Account A's interest exceeds flatB (only needed
+    // when A starts behind). Year n interest = amountA * growth^(n-1) * rate.
+    let crossYear = 1;
+    let crossValue = firstYearA;
+    while (crossValue <= flatB) {
+      crossYear++;
+      crossValue = amountA * Math.pow(growth, crossYear - 1) * rateDecimal;
+    }
+    const prevValue = amountA * Math.pow(growth, crossYear - 2) * rateDecimal;
+    const powStr = (k: number) => (k === 1 ? `(${growth})` : `(${growth})^{${k}}`);
+
+    // Before: every wrong choice said only "is false ..." with no values, the
+    // first one even claimed "which is not the case here" in draws where it was
+    // correct-adjacent. Now each reason names the first year amounts.
     const optionsData = [
       {
         text: "Account A always earns more money per year than Account B.",
         isCorrect: aAlwaysMore,
-        reason: `is false unless Account A's first-year earnings already exceed Account B's, which is not the case here`
+        reason: `Account A earns only \\$${firstYearStr} in the first year, which is less than Account B's \\$${flatB}, so Account A does not always earn more`
       },
       {
         text: "Account A always earns less money per year than Account B.",
         isCorrect: false,
-        reason: `is false because Account A's yearly interest grows without bound, so it cannot stay below Account B forever`
+        reason: aAlwaysMore
+          ? `Account A already earns \\$${firstYearStr} in the first year, which is more than Account B's \\$${flatB}`
+          : `Account A's yearly interest grows by ${rateA}% each year, so it passes Account B's constant \\$${flatB} in year ${crossYear}`
       },
       {
         text: "Account A earns more money per year than Account B at first but eventually earns less money per year.",
         isCorrect: false,
-        reason: `is false because Account A's yearly interest only increases over time, while Account B's stays constant`
+        reason: aAlwaysMore
+          ? `Account A's yearly interest only increases, so after starting above Account B's \\$${flatB} it stays above it`
+          : `Account A earns \\$${firstYearStr} in the first year, which is less than Account B's \\$${flatB}, not more, and its yearly interest only increases`
       },
       {
         text: "Account A earns less money per year than Account B at first but eventually earns more money per year.",
         isCorrect: !aAlwaysMore,
-        reason: `is false when Account A already earns more in the first year, so it never starts out behind`
+        reason: `Account A already earns \\$${firstYearStr} in the first year, which is more than Account B's \\$${flatB}, so it never starts out behind`
       }
     ];
 
@@ -114,16 +150,16 @@ export const generator_1452 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     // STEP 5: Build the explanation. All currency escaped as \$.
-    const firstYearStr = firstYearA.toFixed(2);
     const growthClause = aAlwaysMore
-      ? `it already earns more than Account B in the first year and, because its interest compounds, its yearly earnings only grow, so Account A always earns more`
-      : `it earns less than Account B in the first year, but because its interest compounds its yearly earnings grow without bound and eventually exceed Account B's constant \\$${flatB}`;
+      ? `Account A already earns more than Account B in the first year, and because its yearly interest only grows, Account A always earns more`
+      : `Account A earns less than Account B in the first year. ${crossYear > 2 ? `In year ${crossYear - 1}, Account A earns $${amountA}${powStr(crossYear - 2)}(${rateDecimal}) \\approx \\$${prevValue.toFixed(2)}$, still no more than \\$${flatB}, but in` : 'In'} year ${crossYear} it earns $${amountA}${powStr(crossYear - 1)}(${rateDecimal}) \\approx \\$${crossValue.toFixed(2)}$, which is more than \\$${flatB}. So Account A earns less at first but eventually earns more`;
 
-    const explanation = `Choice ${correctLetter} is correct. In the first year Account A earns $${amountA} \\times ${rateDecimal} = \\$${firstYearStr}$, compared with Account B's constant \\$${flatB} per year. Because Account A's interest is compounded, the amount it earns each year keeps increasing, while Account B earns the same amount every year. Therefore ${growthClause}. Choice ${incorrectOptions[0].letter} ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. In the first year Account A earns $${amountA} \\times ${rateDecimal} = \\$${firstYearStr}$ in interest, compared with Account B's constant \\$${flatB} per year. Because Account A's interest is compounded, its balance grows by ${rateA}% each year, so the interest it earns in year $n$ is $${amountA}(${growth})^{n-1}(${rateDecimal})$, which increases every year, while Account B earns the same amount every year. ${growthClause}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     // STEP 6: Return question data.
+    // Before: the stem said "as shown in the table above".
     return {
-      questionText: `Two investments were made as shown in the table above. The interest in Account A is compounded once per year. Which of the following is true about the amounts the two accounts earn each year?`,
+      questionText: `Two investments were made as shown in the table. The interest in Account A is compounded once per year. Which of the following is true about the amounts the two accounts earn each year?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
