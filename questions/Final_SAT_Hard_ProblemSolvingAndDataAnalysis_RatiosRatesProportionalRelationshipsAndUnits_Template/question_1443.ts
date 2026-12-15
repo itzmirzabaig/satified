@@ -1,4 +1,4 @@
-import { shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -7,7 +7,7 @@ import type { QuestionData } from '../../study/types';
  * ORIGINAL ANALYSIS:
  * - Number ranges: [area: 4.36 square miles, conversion: 1760 yards/mile]
  * - Difficulty factors: [Square unit conversion, large number handling]
- * - Distractor patterns: [linear factor 1760, doubled factor 3520, half squared factor]
+ * - Distractor patterns: [linear factor 1760, doubled factor 3520, square feet instead of square yards]
  * - Constraints: [Must square 1760 to get 3,097,600 conversion factor]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [None - conceptual]
@@ -24,62 +24,56 @@ export const generator_1443 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate area value (4.36 in original - two-decimal value)
-    const areaSquareMiles = parseFloat((Math.random() * 5 + 2).toFixed(2)); // 2.00 to 7.00
+    // FIX: before, the area was any value with 2 decimals, so area × 1,760 and
+    // area × 3,520 were often not whole numbers but were rounded and shown as exact
+    // (4.89 × 1,760 = 8,606.4 shown as 8,606). One wrong choice used half of the
+    // squared factor, which is not a real slip, the reasons named no values, and a
+    // loop nudged values by +1 on a collision. Now the area is an odd multiple of
+    // 0.05 (always shown with 2 decimals, like 4.35), so every choice below is an
+    // exact whole number, and the third wrong choice is the area in square feet.
+    const hundredths = 5 * (2 * getRandomInt(20, 69) + 1); // 205, 215, ..., 695
+    const areaText = (hundredths / 100).toFixed(2);         // "2.05" .. "6.95"
 
-    // STEP 2: Conversion. 1 square mile = (1760)² = 3,097,600 square yards.
     const yardsPerMile = 1760;
-    const squareYardsPerSquareMile = yardsPerMile * yardsPerMile; // 3,097,600
-    const areaSquareYards = Math.round(areaSquareMiles * squareYardsPerSquareMile);
+    const feetPerMile = 5280;
+    const sqYdPerSqMi = yardsPerMile * yardsPerMile; // 3,097,600
+    const sqFtPerSqMi = feetPerMile * feetPerMile;   // 27,878,400
 
-    // STEP 3: Distractors — three distinct conversion misconceptions.
-    // NOTE: the previous version used round(area × sqrt(1760²)), which is identical to
-    // the linear-factor error because sqrt(1760²) = 1760 exactly, so it always collided
-    // and its "square root of conversion factor" reason was attached to a random filler.
-    // These three are provably distinct from each other and from the answer for every
-    // draw in [2.00, 7.00], and each reason describes exactly the value it labels.
-    // A) Linear conversion — multiplies by 1760 instead of 1760² (forgot to square).
-    const linearFactorValue = Math.round(areaSquareMiles * yardsPerMile);
-    // B) Doubled the conversion factor (×2·1760) instead of squaring it.
-    const doubledFactorValue = Math.round(areaSquareMiles * 2 * yardsPerMile);
-    // C) Used half of the squared conversion factor (×1760²/2).
-    const halfSquaredValue = Math.round(areaSquareMiles * squareYardsPerSquareMile / 2);
+    // Exact integer products: each factor times hundredths is divisible by 100
+    // because hundredths is a multiple of 5 and each factor is a multiple of 20.
+    const correct = (sqYdPerSqMi * hundredths) / 100;
+    const linear = (yardsPerMile * hundredths) / 100;
+    const doubled = (2 * yardsPerMile * hundredths) / 100;
+    const squareFeet = (sqFtPerSqMi * hundredths) / 100;
 
-    // STEP 4: Build options, carrying each distractor's reason with its value so the
-    // justification always matches the number the student would actually compute.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+
     const optionsData = [
-      { value: areaSquareYards, isCorrect: true, reason: "" },
+      { value: correct, isCorrect: true, reason: '' },
       {
-        value: linearFactorValue,
+        value: linear,
         isCorrect: false,
-        reason: `results from multiplying by the linear factor ${yardsPerMile.toLocaleString('en-US')} instead of squaring it`
+        reason: `${fmt(linear)} is ${areaText} × ${fmt(yardsPerMile)}, which multiplies by the linear factor and forgets to square it, so it converts miles to yards rather than square miles to square yards`
       },
       {
-        value: doubledFactorValue,
+        value: doubled,
         isCorrect: false,
-        reason: `results from doubling the conversion factor instead of squaring it`
+        reason: `${fmt(doubled)} is ${areaText} × 2 × ${fmt(yardsPerMile)}, which multiplies the conversion factor by 2 instead of squaring it`
       },
       {
-        value: halfSquaredValue,
+        value: squareFeet,
         isCorrect: false,
-        reason: `results from using half of the squared conversion factor`
+        reason: `${fmt(squareFeet)} is ${areaText} × ${fmt(feetPerMile)}² = ${areaText} × ${fmt(sqFtPerSqMi)}, which uses 5,280 feet per mile and gives the area in square feet, not square yards`
       }
     ];
 
-    // Safety guard (house style): the four values are constructed to be distinct for
-    // every draw, but if any string collision ever appeared, nudge the offending
-    // distractor to a nearby distinct value rather than emit a duplicate.
-    const seen = new Set<number>([optionsData[0].value]);
-    for (let i = 1; i < optionsData.length; i++) {
-      let tries = 1;
-      while (seen.has(optionsData[i].value) && tries <= 50) {
-        optionsData[i] = { ...optionsData[i], value: optionsData[i].value + tries };
-        tries++;
-      }
-      seen.add(optionsData[i].value);
+    // The four values are always distinct (the factors 3,097,600, 1,760, 3,520 and
+    // 27,878,400 are distinct and the area is positive); this guard only documents it.
+    if (new Set(optionsData.map(o => o.value)).size !== 4) {
+      throw new Error('question_1443: duplicate option values');
     }
 
-    const withText = optionsData.map(o => ({ ...o, text: o.value.toLocaleString('en-US') }));
+    const withText = optionsData.map(o => ({ ...o, text: fmt(o.value) }));
 
     const shuffledOptions = shuffle(withText).map((opt, index) => ({
       ...opt,
@@ -87,17 +81,15 @@ export const generator_1443 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const correctText = correctOption.text;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. Since 1 mile = ${yardsPerMile.toLocaleString('en-US')} yards, 1 square mile = ${yardsPerMile.toLocaleString('en-US')}² = ${squareYardsPerSquareMile.toLocaleString('en-US')} square yards. Therefore, ${areaSquareMiles} square miles = ${areaSquareMiles} × ${squareYardsPerSquareMile.toLocaleString('en-US')} = ${correctText} square yards. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. Since 1 mile = ${fmt(yardsPerMile)} yards, 1 square mile = ${fmt(yardsPerMile)} yards × ${fmt(yardsPerMile)} yards = ${fmt(sqYdPerSqMi)} square yards. Therefore, ${areaText} square miles = ${areaText} × ${fmt(sqYdPerSqMi)} = ${correctOption.text} square yards. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `A certain town has an area of $${areaSquareMiles}$ square miles. What is the area, in $\\underline{\\text{square yards}}$, of this town? $(1 \\text{ mile} = 1,760 \\text{ yards})$`,
+      questionText: `A certain town has an area of $${areaText}$ square miles. What is the area, in $\\underline{\\text{square yards}}$, of this town? $(1 \\text{ mile} = 1{,}760 \\text{ yards})$`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
