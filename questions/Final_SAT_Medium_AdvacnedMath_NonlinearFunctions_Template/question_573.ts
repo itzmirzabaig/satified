@@ -32,15 +32,19 @@ export const generator_573 = {
     const leading = getRandomInt(2, 5); // nonzero constant factor
 
     // Format factors cleanly (root2 is always negative, so it shows as "+")
-    const factor1 = `(x - ${root1})`;
-    const factor2 = `(x + ${Math.abs(root2)})`;
-    const factor3 = `(x - ${root3})`;
+    // Fixed: the greatest root was always the last factor, and the explanation
+    // printed negative roots as plain text with a hyphen (-6). Now the factor
+    // order is shuffled and every number in the explanation is in math.
+    const factorOf = (r: number) => (r < 0 ? `(x + ${Math.abs(r)})` : `(x - ${r})`);
+    const roots = shuffle([root1, root2, root3]);
+    const factors = roots.map(factorOf);
 
-    const questionText = `In the xy-plane, the graph of $y=${leading}${factor1}${factor2}${factor3}$ has three x-intercepts. What is the greatest x-coordinate of an x-intercept of the graph?`;
+    const questionText = `In the $xy$-plane, the graph of $y=${leading}${factors.join('')}$ has three $x$-intercepts. What is the greatest $x$-coordinate of an $x$-intercept of the graph?`;
 
     const correctAnswer = `${root3}`;
 
-    const explanation = `The correct answer is ${root3}. The x-intercepts of the graph are the points where $y = 0$. Because the constant factor ${leading} is never zero, the product equals zero exactly when one of the factors equals zero. Solving each factor: $${factor1} = 0$ gives $x = ${root1}$; $${factor2} = 0$ gives $x = ${root2}$; and $${factor3} = 0$ gives $x = ${root3}$. The x-coordinates of the x-intercepts are therefore ${root2}, ${root1}, and ${root3}, and the greatest of these is ${root3}.`;
+    const steps = roots.map((r, i) => `$${factors[i]} = 0$ gives $x = ${r}$`);
+    const explanation = `The correct answer is ${root3}. The $x$-intercepts of the graph are the points where $y = 0$. Because the constant factor $${leading}$ is never zero, the product equals zero exactly when one of the other factors equals zero. Setting each factor equal to zero, ${steps[0]}, ${steps[1]} and ${steps[2]}. So the $x$-coordinates of the $x$-intercepts are $${root2}$, $${root1}$ and $${root3}$, and the greatest of these is $${root3}$.`;
     
     return {
       questionText,
