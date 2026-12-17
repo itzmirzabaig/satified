@@ -95,11 +95,19 @@ export const generator_1430 = {
     const simplifiedNum = cP / gCorrect;
     const simplifiedDen = cQ / gCorrect;
 
+    // Fixed: the reasons ("reverses the condition ...") named no values, the explanation was
+    // split with line breaks, and it could print a fraction equal to itself. Now each reason
+    // starts with its fraction and the counts behind it, and the explanation is one paragraph.
+    // "\frac{n}{d}" or "\frac{n}{d} = \frac{n'}{d'}" when the fraction reduces
+    const fr2 = (p: number, q: number): string =>
+      gcd(p, q) > 1 ? `\\frac{${p}}{${q}} = ${frac(p, q)}` : `\\frac{${p}}{${q}}`;
+    const mapleTotalPerRow = mapleTallPerRow + mapleShortPerRow;
+
     const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "reverses the condition and finds the probability that a maple tree is $20$ feet or taller, using the number of maple trees as the denominator instead of the number of trees that are $20$ feet or taller" },
-      { text: distractorB, isCorrect: false, reason: "finds the probability of selecting a birch tree given that the tree is $20$ feet or taller, which is the complementary event rather than the maple probability asked for" },
-      { text: correctAnswerText, isCorrect: true },
-      { text: distractorD, isCorrect: false, reason: "compares the tall trees in a single row of each species while ignoring that birch and maple have different numbers of rows" }
+      { text: distractorA, isCorrect: false, reason: `$${fr2(aP, aQ)}$ divides the ${totalMapleTall} tall maple trees by all $${mapleRows} \\times ${mapleTotalPerRow} = ${totalMaple}$ maple trees, which is the probability that a maple tree is $20$ feet or taller, the reverse condition` },
+      { text: distractorB, isCorrect: false, reason: `$${fr2(bP, bQ)}$ divides the ${totalBirchTall} tall birch trees by the ${totalTall} tall trees, which is the probability of selecting a birch tree, not a maple tree, given that the tree is $20$ feet or taller` },
+      { text: correctAnswerText, isCorrect: true, reason: '' },
+      { text: distractorD, isCorrect: false, reason: `$${fr2(dP, dQ)}$ divides ${mapleTallPerRow} by $${birchTallPerRow} + ${mapleTallPerRow}$, the tall trees in only one row of each kind, which ignores that there are ${birchRows} rows of birch trees but ${mapleRows} rows of maple trees` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -116,7 +124,7 @@ export const generator_1430 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctAnswerText,
-      explanation: `Choice ${correctLetter} is correct. Because the selected tree is known to be $20$ feet or taller, restrict attention to the trees that are $20$ feet or taller and use $P(\\text{Maple} \\mid \\ge 20\\text{ ft}) = \\dfrac{\\text{tall maple trees}}{\\text{all tall trees}}$.\n\nThere are $${birchRows}$ rows of birch trees with $${birchTallPerRow}$ tall trees each, for $${birchRows} \\times ${birchTallPerRow} = ${totalBirchTall}$ tall birch trees.\n\nThere are $${mapleRows}$ rows of maple trees with $${mapleTallPerRow}$ tall trees each, for $${mapleRows} \\times ${mapleTallPerRow} = ${totalMapleTall}$ tall maple trees.\n\nThe number of trees that are $20$ feet or taller is $${totalBirchTall} + ${totalMapleTall} = ${totalTall}$, so $P(\\text{Maple} \\mid \\ge 20\\text{ ft}) = \\dfrac{${totalMapleTall}}{${totalTall}} = ${frac(simplifiedNum, simplifiedDen)}$.\n\nChoice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Since the selected tree is known to be $20$ feet or taller, only the trees that are $20$ feet or taller count, and the probability is the number of those that are maple trees divided by the number of all of them. There are ${birchRows} rows of birch trees with ${birchTallPerRow} such trees each, for $${birchRows} \\times ${birchTallPerRow} = ${totalBirchTall}$ tall birch trees, and ${mapleRows} rows of maple trees with ${mapleTallPerRow} such trees each, for $${mapleRows} \\times ${mapleTallPerRow} = ${totalMapleTall}$ tall maple trees. So $${totalBirchTall} + ${totalMapleTall} = ${totalTall}$ trees are $20$ feet or taller, and the probability is $${fr2(cP, cQ)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
