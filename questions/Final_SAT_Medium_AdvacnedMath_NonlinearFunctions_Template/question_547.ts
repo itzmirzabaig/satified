@@ -27,7 +27,10 @@ export const generator_547 = {
     const growthFactor = 1 + growthPercent / 100;
     const growthFactorStr = growthFactor.toFixed(2);
     const growthDecimalStr = (growthPercent / 100).toFixed(2);
-    const startYear = 1998;
+    // Before: the start year was always 1998 and the explanation wrote the growth
+    // factor sum 1 + 0.03 = 1.03 as plain text outside math. Now the start year
+    // varies and that sum is inside $...$.
+    const startYear = getRandomInt(1990, 2008);
     const popProse = initialPop.toLocaleString('en-US');
     const popTeX = popProse.replace(/,/g, '{,}');
 
@@ -51,7 +54,7 @@ export const generator_547 = {
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. The estimated population was ${popProse} in ${startYear}, and an increase of ${growthPercent}% per year means the population is multiplied by the growth factor 1 + ${growthDecimalStr} = ${growthFactorStr} each year. After $x$ years of repeated growth, the estimated population is $p(x) = ${popTeX}(${growthFactorStr})^x$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. The estimated population was ${popProse} in ${startYear}, and an increase of ${growthPercent}% per year means the population is multiplied by the growth factor $1 + ${growthDecimalStr} = ${growthFactorStr}$ each year. Since $x$ counts the years after ${startYear}, the exponent is $x$, and after $x$ years of repeated growth the estimated population is $p(x) = ${popTeX}(${growthFactorStr})^x$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`).join(' ')}`;
 
     return {
       questionText,
