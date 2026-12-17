@@ -26,57 +26,59 @@ export const generator_1472 = {
   },
 
   generate: (): QuestionData => {
-    // 1. Math Setup
-    const initial = getRandomInt(1000, 5000); // e.g. 3000
-    const percent = getRandomInt(2, 15); // e.g. 2%
-    
-    // Decay factor = 1 - p/100
-    const factor = (1 - percent / 100).toFixed(2);
-    
-    // 2. Options — wrapped in $...$ so they render as math (superscript x).
-    const correctEq = `$f(x) = ${initial}(${factor})^{x}$`;
-    
-    // Distractor 1: Growth instead of decay
-    const growthFactor = (1 + percent / 100).toFixed(2);
-    const d1 = `$f(x) = ${initial}(${growthFactor})^{x}$`;
-    
-    // Distractor 2: Rate as base (extreme decay)
-    const rateBase = (percent / 100).toFixed(2);
-    const d2 = `$f(x) = ${initial}(${rateBase})^{x}$`;
-    
-    // Distractor 3: Subtracting percent linearly (not exponential base) or just weird algebra
-    const d3 = `$f(x) = ${initial}(1 - ${percent}x)$`;
+    // Before: the explanation was a markdown list ("1. **Identify Model
+    // Type:**", "- Initial amount") with no reasons for the wrong choices;
+    // populations of 1,000+ had no comma; factors kept a trailing zero (0.90,
+    // 1.10); the choice $f(x) = N(1 - px)$ was not a real slip. Now the
+    // linear choice is "subtract p% of the starting population each year",
+    // every wrong choice has a reason with its values, and numbers are
+    // formatted with commas and without trailing zeros.
 
+    // 1. Math Setup
+    const initial = getRandomInt(10, 50) * 100; // e.g. 3,000 (so p% of it is a whole number)
+    const percent = getRandomInt(2, 15); // e.g. 2%
+
+    const factor = String((100 - percent) / 100); // e.g. 0.98
+    const growthFactor = String((100 + percent) / 100); // e.g. 1.02
+    const rateBase = String(percent / 100); // e.g. 0.02
+    const yearlyDrop = (initial * percent) / 100; // whole number
+    const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const initM = fmt(initial);
+
+    // 2. Options
     const optionsData = [
-      { text: correctEq, isCorrect: true },
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false }
+      { text: `$f(x) = ${initM}(${factor})^{x}$`, isCorrect: true, reason: '' },
+      {
+        text: `$f(x) = ${initM}(${growthFactor})^{x}$`,
+        isCorrect: false,
+        reason: `the factor ${growthFactor} is $1 + ${rateBase}$, which models an increase of ${percent}% each year, not a decrease`
+      },
+      {
+        text: `$f(x) = ${initM}(${rateBase})^{x}$`,
+        isCorrect: false,
+        reason: `the factor ${rateBase} is the ${percent}% that is lost each year, so this model keeps only ${percent}% of the population each year instead of ${100 - percent}%`
+      },
+      {
+        text: `$f(x) = ${initM} - ${fmt(yearlyDrop)}x$`,
+        isCorrect: false,
+        reason: `subtracting ${yearlyDrop.toLocaleString('en-US')}, which is ${percent}% of ${initial.toLocaleString('en-US')}, every year is a linear decrease; a decrease of ${percent}% each year is ${percent}% of the current population, which gets smaller each year`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `A population of ${initial} organisms decreases by ${percent}% each year. Which function $f$ models the population of the organisms $x$ years after the population starts decreasing?`,
+      questionText: `A population of ${initial.toLocaleString('en-US')} organisms decreases by ${percent}% each year. Which function $f$ models the population of the organisms $x$ years after the population starts decreasing?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. 
-      
-1.  **Identify Model Type:**
-    The population decreases by a fixed percentage each year, which indicates an exponential decay model: $f(x) = a(b)^x$.
-    
-2.  **Determine Constants:**
-    - Initial amount ($a$) = ${initial}.
-    - Decay rate = ${percent}%, so the decay factor ($b$) = $1 - \\frac{${percent}}{100} = ${factor}$.
-
-3.  **Construct Equation:**
-    Substituting these values gives $f(x) = ${initial}(${factor})^x$.`
+      explanation: `Choice ${correctOption.letter} is correct. A population that decreases by the same percent each year is modeled by an exponential function $f(x) = a(b)^{x}$, where $a$ is the starting population and $b$ is the factor kept each year. Here $a = ${initM}$, and each year ${100 - percent}% of the population remains, so $b = 1 - ${rateBase} = ${factor}$. Therefore $f(x) = ${initM}(${factor})^{x}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
