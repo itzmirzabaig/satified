@@ -49,11 +49,14 @@ export const generator_539 = {
     // All four values are distinct for every draw: answerValue = testValue + delta
     // with delta >= 2; targetValue = simplifiedCoeff * answerValue >= 2 * answerValue;
     // testValue - delta <= testValue - 2 < testValue < answerValue < targetValue.
+    // Before: reasons did not name their values ("it is the value of f(a)").
+    // Now every reason starts with its value and says the slip.
+    const wrongSignTarget = resultAtTest + targetDifference;
     const optionsData = [
-      { text: (testValue - delta).toString(), isCorrect: false, reason: `results from a sign error that leads to solving $f(a) = ${resultAtTest} + (${targetDifference})$ instead of $f(a) = ${resultAtTest} - (${targetDifference})$` },
-      { text: testValue.toString(), isCorrect: false, reason: `is the input value ${testValue} given in the question, not the solution for $a$` },
+      { text: (testValue - delta).toString(), isCorrect: false, reason: `${testValue - delta} results from a sign error: solving $f(a) = ${resultAtTest} + (${targetDifference}) = ${wrongSignTarget}$ instead of $f(a) = ${resultAtTest} - (${targetDifference}) = ${targetValue}$, then dividing ${wrongSignTarget} by ${simplifiedCoeff}` },
+      { text: testValue.toString(), isCorrect: false, reason: `${testValue} is the input in $f(${testValue})$ given in the question, not the value of $a$` },
       { text: answerValue.toString(), isCorrect: true, reason: "" },
-      { text: targetValue.toString(), isCorrect: false, reason: `is the value of $f(a)$, not the value of $a$` }
+      { text: targetValue.toString(), isCorrect: false, reason: `${targetValue} is the value of $f(a)$; dividing it by ${simplifiedCoeff} is still needed to find $a$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -70,7 +73,7 @@ export const generator_539 = {
       figureCode: null,
       options: shuffledOptions.map(o => o.text),
       correctAnswer,
-      explanation: `Choice ${correctLetter} is correct. Combining like terms inside the absolute value gives $f(x) = |${coeff1Text}x - ${coeff2}x| = |-${simplifiedCoeff}x| = ${simplifiedCoeff}|x|$. Then $f(${testValue}) = ${simplifiedCoeff} \\cdot ${testValue} = ${resultAtTest}$. Substituting into $f(${testValue}) - f(a) = ${targetDifference}$ gives $f(a) = ${resultAtTest} - (${targetDifference}) = ${targetValue}$. Since $f(a) = ${simplifiedCoeff}|a|$, it follows that $|a| = ${answerValue}$, so $a = ${answerValue}$ or $a = -${answerValue}$. The positive value of $a$ is ${answerValue}. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Combining like terms inside the absolute value gives $f(x) = |${coeff1Text}x - ${coeff2}x| = |-${simplifiedCoeff}x| = ${simplifiedCoeff}|x|$. Then $f(${testValue}) = ${simplifiedCoeff} \\cdot ${testValue} = ${resultAtTest}$. Substituting into $f(${testValue}) - f(a) = ${targetDifference}$ gives $f(a) = ${resultAtTest} - (${targetDifference}) = ${targetValue}$. Since $f(a) = ${simplifiedCoeff}|a|$, it follows that $|a| = ${answerValue}$, so $a = ${answerValue}$ or $a = -${answerValue}$. The positive value of $a$ is ${answerValue}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
