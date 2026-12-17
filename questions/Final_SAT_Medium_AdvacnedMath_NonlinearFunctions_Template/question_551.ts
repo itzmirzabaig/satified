@@ -23,18 +23,22 @@ export const generator_551 = {
   },
   
   generate: (): QuestionData => {
+    // Fixed: the base was always 0.1; reasons named no values and read "because it
+    // incorrectly thinks..."; f(1) sat outside math; "non-zero" was hyphenated.
+    // Now the base varies and each reason starts with its value and the slip.
     const coefficient = getRandomInt(200, 300);
-    const base = 0.1; // Fixed base from original
-    
+    const base = getRandomElement([0.1, 0.2, 0.4, 0.5]);
+    const f1 = String(parseFloat((coefficient * base).toFixed(4)));
+
     const questionText = `The function $f$ is defined by $f(x)=${coefficient}(${base})^{x}$. What is the value of $f(0)$?`;
-    
+
     const correctAnswer = coefficient.toString(); // Any number to power 0 is 1
-    
+
     const optionsData = [
-      { text: "0", isCorrect: false, reason: "incorrectly thinks anything times 0 is 0" },
-      { text: "1", isCorrect: false, reason: "forgets to multiply by the coefficient" },
-      { text: (coefficient / 10).toString(), isCorrect: false, reason: "calculates f(1) instead of f(0)" },
-      { text: correctAnswer, isCorrect: true }
+      { text: "0", isCorrect: false, reason: `0 comes from treating $(${base})^{0}$ as 0, but any nonzero number raised to the power 0 is 1, not 0` },
+      { text: "1", isCorrect: false, reason: `1 is the value of $(${base})^{0}$ alone; it still has to be multiplied by ${coefficient}` },
+      { text: f1, isCorrect: false, reason: `${f1} is $f(1)=${coefficient}(${base})$, the value when $x=1$, not when $x=0$` },
+      { text: correctAnswer, isCorrect: true, reason: '' }
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -45,7 +49,7 @@ export const generator_551 = {
     const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
     
-    const explanation = `Choice ${correctLetter} is correct. To find $f(0)$, substitute $x=0$: $f(0)=${coefficient}(${base})^{0}=${coefficient}(1)=${coefficient}$, since any non-zero number to the power of 0 equals 1. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. To find $f(0)$, substitute $x=0$: $f(0)=${coefficient}(${base})^{0}=${coefficient}(1)=${coefficient}$, since any nonzero number raised to the power 0 equals 1. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
     
     return {
       questionText,
