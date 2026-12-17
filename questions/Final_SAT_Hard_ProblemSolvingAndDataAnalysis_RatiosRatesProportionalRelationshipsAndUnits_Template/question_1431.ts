@@ -11,6 +11,14 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Edge < 1 ensures volume < 1, making mass < density]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [None - conceptual]
+ *
+ * Fixed: choices of 1,000 or more (density / edge, density / volume) had no commas; when two
+ * slips gave the same value the code filled the gap with the answer plus or minus 50 to 200
+ * (not a student slip) and the fixed reason list then no longer matched the values; reasons
+ * ("results from ...") named no values; the explanation multiplied by a volume rounded to
+ * three decimals, which could disagree with the true mass. Now values are redrawn until all
+ * four choices differ, the volume is shown exactly, every reason starts with its value, and
+ * numbers of 1,000 or more get commas.
  */
 
 export const generator_1431 = {
@@ -24,69 +32,57 @@ export const generator_1431 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate values
-    const density = getRandomInt(800, 900); // 813 in original
-    // Edge in [0.50, 0.80] with two decimals, so volume = edge^3 < 1 and mass < density.
-    const edgeLength = getRandomInt(50, 80) / 100; // 0.50 .. 0.80
+    let density = 0, edgeHundredths = 0;
+    let volume = 0, mass = 0, massRounded = 0;
+    let dTimesEdge = 0, dOverEdge = 0, dOverVolume = 0;
+    let guard = 0;
+    do {
+      density = getRandomInt(800, 900);              // kilograms per cubic meter
+      edgeHundredths = getRandomInt(50, 80);         // edge 0.50 .. 0.80 meters
+      volume = edgeHundredths ** 3 / 1e6;            // exact, at most 6 decimals
+      mass = (density * edgeHundredths ** 3) / 1e6;
+      massRounded = Math.round(mass);
+      dTimesEdge = Math.round((density * edgeHundredths) / 100);   // forgot to cube the edge
+      dOverEdge = Math.round((density * 100) / edgeHundredths);    // divided by the edge
+      dOverVolume = Math.round(density / volume);                  // divided by the volume
+    } while (
+      (new Set([massRounded, dTimesEdge, dOverEdge, dOverVolume]).size < 4 ||
+        Math.abs((mass % 1) - 0.5) < 0.05) &&
+      guard++ < 100
+    );
 
-    // STEP 2: Calculate (answer is the nearest whole number of mass)
-    const volume = Math.pow(edgeLength, 3);
-    const mass = density * volume;
-    const massRounded = Math.round(mass);
-    // Volume shown in the explanation at three decimals (never 5+ decimals -> no float artifact).
-    const volumeShown = Math.round(volume * 1000) / 1000;
+    const edgeLength = edgeHundredths / 100;
+    const fmt = (n: number) => n.toLocaleString('en-US');
 
-    // STEP 3: Distractors (each a common wrong operation), rounded to whole numbers.
-    // B: Density × edge (forgetting to cube)
-    const distractorB = Math.round(density * edgeLength);
-    // C: Density / edge (wrong operation)
-    const distractorC = Math.round(density / edgeLength);
-    // D: Density / volume (inverted)
-    const distractorD = Math.round(density / volume);
-
-    // Ensure distractors are unique and never collide with the correct mass.
-    const seen = new Set<number>([massRounded]);
-    const uniqueDistractors: number[] = [];
-    for (const d of [distractorB, distractorC, distractorD]) {
-      if (d > 0 && !seen.has(d)) { seen.add(d); uniqueDistractors.push(d); }
-    }
-    let tries = 0;
-    while (uniqueDistractors.length < 3 && tries++ < 50) {
-      const cand = massRounded + getRandomInt(50, 200) * (Math.random() > 0.5 ? 1 : -1);
-      if (cand > 0 && !seen.has(cand)) { seen.add(cand); uniqueDistractors.push(cand); }
-    }
-    // Deterministic fallback in the vanishingly unlikely event retries are exhausted.
-    let filler = massRounded + 25;
-    while (uniqueDistractors.length < 3) {
-      if (filler > 0 && !seen.has(filler)) { seen.add(filler); uniqueDistractors.push(filler); }
-      filler += 25;
-    }
-
-    // STEP 4: Create and shuffle options
-    const correctText = massRounded.toString();
+    // "is" when the slip gives a whole number exactly, "is about" when it was rounded
+    const is = (exact: boolean) => (exact ? 'is' : 'is about');
+    const e3 = edgeHundredths ** 3;
     const optionsData = [
-      { text: correctText, isCorrect: true, reason: "" },
-      { text: uniqueDistractors[0].toString(), isCorrect: false, reason: "results from multiplying the density by the edge length instead of by the volume" },
-      { text: uniqueDistractors[1].toString(), isCorrect: false, reason: "results from dividing the density by the edge length" },
-      { text: uniqueDistractors[2].toString(), isCorrect: false, reason: "results from dividing the density by the volume instead of multiplying" }
+      { value: massRounded, isCorrect: true, reason: '' },
+      { value: dTimesEdge, isCorrect: false, reason: `${fmt(dTimesEdge)} ${is((density * edgeHundredths) % 100 === 0)} $${density} \\times ${edgeLength}$, the density times the edge length; the edge length must be cubed to get the volume first` },
+      { value: dOverEdge, isCorrect: false, reason: `${fmt(dOverEdge)} ${is((density * 100) % edgeHundredths === 0)} $${density} \\div ${edgeLength}$, the density divided by the edge length instead of multiplied by the volume` },
+      { value: dOverVolume, isCorrect: false, reason: `${fmt(dOverVolume)} ${is((density * 1e6) % e3 === 0)} $${density} \\div (${edgeLength})^3$, the density divided by the volume; mass is density times volume, not density divided by volume` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: fmt(opt.value),
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. The volume of the cube is $(${edgeLength})^3 \\approx ${volumeShown}$ cubic meters. Mass equals density times volume, so the mass is about $${density} \\times ${volumeShown} \\approx ${massRounded}$ kilograms. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    // Volume to 4 decimals and mass to 2 (6 decimal values are hard to read); "=" only when exact.
+    const volumeShown = Number(volume.toFixed(4));
+    const massShown = mass.toFixed(2);
+    const explanation = `Choice ${correctOption.letter} is correct. The volume of the cube is $(${edgeLength})^3 ${volumeShown === volume ? '=' : '\\approx'} ${volumeShown}$ cubic meters. Mass equals density times volume, so the mass is $${density} \\times (${edgeLength})^3 ${Number(massShown) === mass ? '=' : '\\approx'} ${massShown}$ kilograms, which is ${massRounded} kilograms to the nearest whole number. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `The density of a certain solid substance is $${density}$ kilograms per cubic meter. A sample of this substance is in the shape of a cube, where each edge has a length of $${edgeLength}$ meters. To the nearest whole number, what is the mass, in kilograms, of this sample?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
