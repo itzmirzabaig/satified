@@ -29,13 +29,21 @@ export const generator_1449 = {
   },
 
   generate: (): QuestionData => {
+    // FIX (review of site question 985): flight time could reach 28 hours in one day
+    // (10 + 4.5 × 4), which is impossible; every point sat exactly on one line, so it
+    // was not really a scatterplot; and the explanation did not start with the answer.
+    // Now the larger flight time is at most 20 hours, the days between the two named
+    // days scatter up to 1 hour off the line, and the explanation opens with the answer.
     // STEP 1: Generate random values that yield a clean rate of change.
-    const x1 = getRandomInt(1, 4);
-    const x2 = x1 + getRandomInt(2, 4); // separation of 2-4 days
-    const y1 = getRandomInt(2, 10);
-    // Rate is a multiple of 0.5 so the average rate of change is a clean value.
-    const rate = getRandomElement([2, 2.5, 3, 3.5, 4, 4.5]);
-    const y2 = y1 + rate * (x2 - x1); // stays <= 10 + 4.5*4 = 28
+    let x1 = 0, x2 = 0, y1 = 0, rate = 0, y2 = 0;
+    do {
+      x1 = getRandomInt(1, 4);
+      x2 = x1 + getRandomInt(2, 4); // separation of 2-4 days
+      y1 = getRandomInt(2, 8);
+      // Rate is a multiple of 0.5 so the average rate of change is a clean value.
+      rate = getRandomElement([2, 2.5, 3, 3.5, 4, 4.5]);
+      y2 = y1 + rate * (x2 - x1);
+    } while (y2 > 20);              // a day has only 24 hours
 
     const baseDay = getRandomInt(5, 15);
     const day1 = baseDay + x1;
@@ -55,8 +63,15 @@ export const generator_1449 = {
     const graphH = height - margin.top - margin.bottom;
 
     const xAxisMax = x2 + 1;              // leave a little room on the right
-    const yValues: number[] = [];
-    for (let x = x1; x <= x2; x++) yValues.push(y1 + rate * (x - x1));
+    // The two named days sit exactly on their values; days in between scatter by
+    // up to 1 hour (in half hours) so the plot is a real scatterplot.
+    const pts: { x: number; y: number }[] = [];
+    for (let x = x1; x <= x2; x++) {
+      const onLine = y1 + rate * (x - x1);
+      const y = x === x1 || x === x2 ? onLine : onLine + getRandomElement([-1, -0.5, 0.5, 1]);
+      pts.push({ x, y });
+    }
+    const yValues = pts.map(p => p.y);
     const yAxisMax = Math.ceil(Math.max(...yValues) + 2);
 
     const getX = (x: number) => margin.left + (x / xAxisMax) * graphW;
@@ -80,8 +95,7 @@ export const generator_1449 = {
 
     // Data points; highlight the two queried days.
     let dots = '';
-    for (let x = x1; x <= x2; x++) {
-      const y = y1 + rate * (x - x1);
+    for (const { x, y } of pts) {
       const highlight = x === x1 || x === x2;
       dots += `<circle cx="${getX(x)}" cy="${getY(y)}" r="${highlight ? 5 : 4}" fill="#3b82f6" stroke="white" stroke-width="1.5" />`;
       if (highlight) {
@@ -109,7 +123,7 @@ What is the average rate of change, in hours per day, of the length of time the 
       figureCode,
       options: [],
       correctAnswer: answer.toString(),
-      explanation: `${date1} is ${x1} day${x1 === 1 ? '' : 's'} after January ${baseDay} ($x=${x1}$), where the flight time is ${y1} hours. ${date2} is ${x2} days after January ${baseDay} ($x=${x2}$), where the flight time is ${y2} hours. The average rate of change is $\\frac{${y2}-${y1}}{${x2}-${x1}} = \\frac{${y2 - y1}}{${x2 - x1}} = ${answer}$ hours per day.`
+      explanation: `The correct answer is ${answer}. ${date1} is ${x1} day${x1 === 1 ? '' : 's'} after January ${baseDay} (${x1} on the horizontal axis), where the flight time is ${y1} hours. ${date2} is ${x2} days after January ${baseDay} (${x2} on the horizontal axis), where the flight time is ${y2} hours. The average rate of change is $\\frac{${y2}-${y1}}{${x2}-${x1}} = \\frac{${y2 - y1}}{${x2 - x1}} = ${answer}$ hours per day.`
     };
   }
 };
