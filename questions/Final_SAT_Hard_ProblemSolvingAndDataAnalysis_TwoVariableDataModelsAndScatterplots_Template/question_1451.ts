@@ -3,12 +3,19 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1451
- * 
- * FIXES:
- * - Replaced broken SVG code with a proper scatterplot generator.
- * - Added data points and line of best fit to the figure.
- * - Added axis labels context (Protein vs Fat).
- * - Fixed options return type.
+ *
+ * Protein (x) and fat (y) of eight sandwiches with a line of best fit; the predicted
+ * increase in fat per gram of protein is the slope of the line.
+ *
+ * FIX (review of site question 987):
+ * - The stem said "The scatterplot above".
+ * - The explanation was a markdown numbered list with **bold**.
+ * - Wrong choices were the answer plus 1, plus 0.5 and minus 0.5, with no reasons.
+ * - Points could share an x value, and the figure had no gridlines.
+ * Now the wrong choices are real slips (run over rise, the y-intercept, the increase for
+ * 10 grams instead of 1), each with a reason; the explanation is plain sentences; the
+ * eight sandwiches have different protein amounts; the figure has gridlines and uses
+ * currentColor.
  */
 
 export const generator_1451 = {
@@ -19,131 +26,105 @@ export const generator_1451 = {
     skill: "Two Variable Data Models And Scatterplots",
     difficulty: "Hard"
   },
-  
+
   generate: (): QuestionData => {
-    // 1. Math Setup
-    // Slope: "Predicted increase in fat per gram of protein"
-    // Range: roughly 1.0 to 2.0
-    const slope = getRandomInt(12, 18) / 10; // e.g., 1.5
-    const intercept = getRandomInt(2, 8);
-    
-    // Generate ~8 data points
-    const xMinVal = 10;
-    const xMaxVal = 40;
-    
-    const points = [];
-    for (let i = 0; i < 8; i++) {
-      const x = getRandomInt(xMinVal, xMaxVal);
-      const noise = getRandomInt(-5, 5);
-      const y = slope * x + intercept + noise;
-      points.push({ x, y });
+    // 1. Line of best fit: fat = slope × protein + intercept.
+    const slopeTenths = getRandomInt(12, 18);      // slope 1.2 .. 1.8
+    const slope = slopeTenths / 10;
+    const intercept = getRandomInt(2, 5) * 2;      // 4 .. 10
+
+    // Eight sandwiches with different protein amounts between 10 and 40 grams.
+    const xs = shuffle(Array.from({ length: 31 }, (_, i) => i + 10)).slice(0, 8).sort((a, b) => a - b);
+    const points = xs.map(x => ({ x, y: slope * x + intercept + getRandomInt(-5, 5) }));
+
+    // 2. SVG with gridlines, true proportions, currentColor.
+    const width = 460;
+    const height = 320;
+    const pad = { left: 52, right: 20, top: 16, bottom: 52 };
+    const xMax = 50;
+    const yMax = Math.ceil((slope * xMax + intercept + 5) / 20) * 20;
+
+    const mapX = (x: number) => pad.left + (x / xMax) * (width - pad.left - pad.right);
+    const mapY = (y: number) => height - pad.bottom - (y / yMax) * (height - pad.top - pad.bottom);
+    const r = (v: number) => Math.round(v * 10) / 10;
+
+    const grid: string[] = [];
+    for (let x = 0; x <= xMax; x += 5) {
+      grid.push(`<line x1="${r(mapX(x))}" y1="${r(mapY(0))}" x2="${r(mapX(x))}" y2="${r(mapY(yMax))}" stroke="currentColor" stroke-opacity="0.15" />`);
+      if (x % 10 === 0) {
+        grid.push(`<text x="${r(mapX(x))}" y="${r(mapY(0) + 18)}" text-anchor="middle" font-size="12" fill="currentColor">${x}</text>`);
+      }
     }
-    
-    // 2. SVG Configuration
-    const width = 400;
-    const height = 300;
-    const padding = { left: 50, right: 30, top: 20, bottom: 50 };
-    
-    // Determine bounds for plotting
-    const xGraphMin = 0, xGraphMax = 50;
-    const yGraphMin = 0, yGraphMax = slope * xGraphMax + intercept + 10;
-    
-    const mapX = (x: number) => padding.left + (x / xGraphMax) * (width - padding.left - padding.right);
-    const mapY = (y: number) => height - padding.bottom - (y / yGraphMax) * (height - padding.top - padding.bottom);
-    
-    // Generate Points SVG
-    const pointsSvg = points.map(p => 
-      `<circle cx="${mapX(p.x)}" cy="${mapY(p.y)}" r="4" fill="#3b82f6" stroke="white" stroke-width="1" />`
-    ).join('');
-    
-    // Generate Line of Best Fit
-    // y = slope * x + intercept
-    const lineX1 = xGraphMin;
-    const lineY1 = slope * lineX1 + intercept;
-    const lineX2 = xGraphMax;
-    const lineY2 = slope * lineX2 + intercept;
-    
-    const lineSvg = `<line x1="${mapX(lineX1)}" y1="${mapY(lineY1)}" x2="${mapX(lineX2)}" y2="${mapY(lineY2)}" stroke="#3b82f6" stroke-width="2" />`;
-    
-    // Axes and Ticks
-    const xTicks = [];
-    for (let x = 0; x <= xGraphMax; x += 10) {
-      xTicks.push(`
-        <text x="${mapX(x)}" y="${height - padding.bottom + 20}" text-anchor="middle" font-size="12" fill="currentColor">${x}</text>
-        <line x1="${mapX(x)}" y1="${height - padding.bottom}" x2="${mapX(x)}" y2="${height - padding.bottom + 5}" stroke="currentColor" />
-      `);
-    }
-    
-    const yTicks = [];
-    for (let y = 0; y <= yGraphMax; y += 20) {
-      yTicks.push(`
-        <text x="${padding.left - 10}" y="${mapY(y) + 4}" text-anchor="end" font-size="12" fill="currentColor">${y}</text>
-        <line x1="${padding.left}" y1="${mapY(y)}" x2="${padding.left - 5}" y2="${mapY(y)}" stroke="currentColor" />
-      `);
+    for (let y = 0; y <= yMax; y += 10) {
+      grid.push(`<line x1="${r(mapX(0))}" y1="${r(mapY(y))}" x2="${r(mapX(xMax))}" y2="${r(mapY(y))}" stroke="currentColor" stroke-opacity="0.15" />`);
+      if (y % 20 === 0) {
+        grid.push(`<text x="${r(mapX(0) - 8)}" y="${r(mapY(y) + 4)}" text-anchor="end" font-size="12" fill="currentColor">${y}</text>`);
+      }
     }
 
-    const svgCode = `
-      <div style="width: 100%; max-width: 450px; margin: 0 auto; font-family: sans-serif;">
-        <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; overflow: visible;">
-          <!-- Axes -->
-          <line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="currentColor" stroke-width="2" />
-          <line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height - padding.bottom}" stroke="currentColor" stroke-width="2" />
-          
-          <!-- Ticks -->
-          <g>${xTicks.join('')}</g>
-          <g>${yTicks.join('')}</g>
-          
-          <!-- Graph Content -->
-          ${lineSvg}
-          ${pointsSvg}
-          
-          <!-- Labels -->
-          <text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="14" font-weight="bold" fill="currentColor">Total Protein (g)</text>
-          <text x="15" y="${height / 2}" text-anchor="middle" transform="rotate(-90, 15, ${height / 2})" font-size="14" font-weight="bold" fill="currentColor">Total Fat (g)</text>
-        </svg>
-      </div>
-    `;
-    
-    // 3. Options
-    // Correct slope
-    const correctVal = slope.toFixed(1);
-    
-    // Distractors
-    const d1 = (slope + 1.0).toFixed(1);
-    const d2 = (slope + 0.5).toFixed(1);
-    const d3 = Math.max(0.5, slope - 0.5).toFixed(1);
-    
+    const pointsSvg = points.map(p =>
+      `<circle cx="${r(mapX(p.x))}" cy="${r(mapY(p.y))}" r="3.5" fill="currentColor" />`
+    ).join('');
+    const lineSvg = `<line x1="${r(mapX(0))}" y1="${r(mapY(intercept))}" x2="${r(mapX(xMax))}" y2="${r(mapY(slope * xMax + intercept))}" stroke="currentColor" stroke-width="2" />`;
+
+    const svgCode = `<div style="width:100%;max-width:460px;margin:0 auto;">
+<svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;" font-family="sans-serif">
+${grid.join('\n')}
+<line x1="${r(mapX(0))}" y1="${r(mapY(0))}" x2="${r(mapX(xMax))}" y2="${r(mapY(0))}" stroke="currentColor" stroke-width="1.5" />
+<line x1="${r(mapX(0))}" y1="${r(mapY(0))}" x2="${r(mapX(0))}" y2="${r(mapY(yMax))}" stroke="currentColor" stroke-width="1.5" />
+${lineSvg}
+${pointsSvg}
+<text x="${r((mapX(0) + mapX(xMax)) / 2)}" y="${height - 8}" text-anchor="middle" font-size="13" font-weight="bold" fill="currentColor">Total protein (grams)</text>
+<text x="16" y="${r((mapY(0) + mapY(yMax)) / 2)}" text-anchor="middle" transform="rotate(-90, 16, ${r((mapY(0) + mapY(yMax)) / 2)})" font-size="13" font-weight="bold" fill="currentColor">Total fat (grams)</text>
+</svg>
+</div>`;
+
+    // 3. Options: the slope and three real slips.
+    const correctVal = slope.toFixed(1);                 // e.g. "1.5"
+    const inverseVal = (1 / slope).toFixed(1);           // run over rise, 0.6 .. 0.8
+    const interceptVal = String(intercept);              // y-intercept, 4 .. 10
+    const tenGramsVal = String(slopeTenths);             // increase for 10 grams, 12 .. 18
+    const y40 = 4 * slopeTenths + intercept;             // 40 × slope + intercept, an exact integer
+
     const optionsData = [
-      { text: correctVal, isCorrect: true },
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false }
+      { text: correctVal, isCorrect: true, reason: '' },
+      {
+        text: inverseVal,
+        isCorrect: false,
+        reason: `${inverseVal} is about $1 \\div ${correctVal}$, the change in protein divided by the change in fat (run over rise), not the change in fat for each gram of protein`
+      },
+      {
+        text: interceptVal,
+        isCorrect: false,
+        reason: `${interceptVal} is about where the line meets the vertical axis, the predicted total fat for a sandwich with $0$ grams of protein, not the increase in fat for each gram of protein`
+      },
+      {
+        text: tenGramsVal,
+        isCorrect: false,
+        reason: `${tenGramsVal} is the predicted increase in total fat for an increase of $10$ grams of protein, $10 \\times ${correctVal}$, not for an increase of $1$ gram`
+      }
     ];
-    
+
+    if (new Set(optionsData.map(o => Number(o.text))).size !== 4) {
+      throw new Error('question_1451: duplicate option values');
+    }
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const explanation = `Choice ${correctOption.letter} is correct. The predicted increase in total fat for every increase of $1$ gram in total protein is the slope of the line of best fit. The line passes through about $(0, ${intercept})$ and $(40, ${y40})$, so its slope is about $\\frac{${y40} - ${intercept}}{40} = \\frac{${y40 - intercept}}{40} = ${correctVal}$. So the predicted increase is about ${correctVal} grams of fat for each gram of protein. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `The scatterplot above shows the numbers of grams of both total protein and total fat for eight sandwiches on a restaurant menu. The line of best fit for the data is also shown. According to the line of best fit, which of the following is closest to the predicted increase in total fat, in grams, for every increase of $1$ gram in total protein?`,
+      questionText: `The scatterplot shows the numbers of grams of both total protein and total fat for eight sandwiches on a restaurant menu. The line of best fit for the data is also shown. According to the line of best fit, which of the following is closest to the predicted increase in total fat, in grams, for every increase of $1$ gram in total protein?`,
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. 
-      
-1.  **Identify the Question:**
-    The "predicted increase in total fat... for every increase of 1 gram in total protein" refers to the **slope** of the line of best fit.
-
-2.  **Estimate the Slope:**
-    The slope is the rise over run ($\\frac{\\Delta \\text{Fat}}{\\Delta \\text{Protein}}$).
-    Looking at the line, for every 10 units of protein (x-axis), the fat (y-axis) increases by approximately ${slope * 10} units.
-    Slope $\\approx \\frac{${slope * 10}}{10} = ${slope}$.
-
-3.  **Select Best Option:**
-    The value closest to ${slope} is ${correctVal}.`
+      explanation
     };
   }
 };
