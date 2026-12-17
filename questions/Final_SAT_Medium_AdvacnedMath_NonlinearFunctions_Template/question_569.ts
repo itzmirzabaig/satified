@@ -31,15 +31,20 @@ export const generator_569 = {
     let c = 50;
     let yVal = 58;
     let tries = 0;
+    let allPositive = true;
     do {
       xVal = getRandomInt(1, 5);
       // a: binary-exact values only, so a*x^2 never produces float artifacts
-      a = getRandomElement([0.25, 0.5, 1, 2, -0.5, -1]);
+      // Fixed: a = -1 (and some -0.5 draws) gave negative stock prices before
+      // x = 20, inside the stated domain. Now every price from x = 0 to 20 is positive.
+      a = getRandomElement([0.25, 0.5, 1, 2, -0.5]);
       b = getRandomNonZeroInt(-10, 10);
       c = getRandomInt(50, 150);
       yVal = a * xVal * xVal + b * xVal + c;
-    } while ((yVal <= 0 || yVal === xVal) && ++tries < 50);
-    if (yVal <= 0 || yVal === xVal) {
+      const aa = a, bb = b, cc = c;
+      allPositive = Array.from({ length: 21 }, (_, t) => aa * t * t + bb * t + cc).every(v => v > 0);
+    } while ((yVal <= 0 || yVal === xVal || !allPositive) && ++tries < 50);
+    if (yVal <= 0 || yVal === xVal || !allPositive) {
       // Deterministic safe fallback
       xVal = 2; a = 1; b = 2; c = 50;
       yVal = a * xVal * xVal + b * xVal + c; // 58
@@ -47,6 +52,8 @@ export const generator_569 = {
 
     // Money display: integer as-is, otherwise exactly two decimals
     const yDisplay = Number.isInteger(yVal) ? yVal.toString() : yVal.toFixed(2);
+    // Plain number for coordinates and math (176.5, not 176.50); yDisplay is only for dollar amounts.
+    const yPlain = String(yVal);
 
     // Construct equation string with clean signs/coefficients
     const termA = a === 1 ? 'x^2' : a === -1 ? '-x^2' : `${a}x^2`;
@@ -55,19 +62,25 @@ export const generator_569 = {
     const termC = `+ ${c}`;
     const equation = `y = ${termA} ${termB} ${termC}`;
 
-    const questionText = `The equation $${equation}$ gives the estimated stock price $y$, in dollars, for a certain company $x$ days after a new product launched, for values of $x$ from 0 to 20. Which statement is the best interpretation of $(x, y) = (${xVal}, ${yDisplay})$ in this context?`;
+    const questionText = `The equation $${equation}$ gives the estimated stock price $y$, in dollars, for a certain company $x$ days after a new product launched, for values of $x$ from 0 to 20. Which statement is the best interpretation of $(x, y) = (${xVal}, ${yPlain})$ in this context?`;
 
     const dayWordX = xVal === 1 ? 'day' : 'days';
+    const pair = `$(${xVal}, ${yPlain})$`;
+    // Fixed: the explanation was a markdown list (bold headings, bullets, line
+    // breaks) and the reasons did not name values; the "increased every day"
+    // reason claimed a quadratic cannot increase every day, which is false for
+    // many draws (y = x^2 + 8x + 94 does increase on 0 to 20). Each reason now
+    // names its values and the explanation is plain sentences with a check.
     const optionsData = [
       {
         text: `The company's estimated stock price increased every day after the new product launched.`,
         isCorrect: false,
-        reason: "the equation is quadratic, so the price changes at a varying rate rather than increasing every day"
+        reason: `this statement describes how the price changes over time, but the pair ${pair} gives only one price at one time, so it cannot show that the price increased every day`
       },
       {
         text: `The company's estimated stock price increased by \\$${yDisplay} every ${xVal === 1 ? 'day' : `${xVal} days`} after the new product launched.`,
         isCorrect: false,
-        reason: "it interprets the coordinate pair as a rate of change rather than as a specific value at a specific time"
+        reason: `\\$${yDisplay} is the estimated price ${xVal} ${dayWordX} after the launch, not an amount the price increased by; the pair ${pair} gives a single value of $y$, not a rate of change`
       },
       {
         text: `${xVal} ${dayWordX} after the new product launched, the company's estimated stock price is \\$${yDisplay}.`,
@@ -75,9 +88,9 @@ export const generator_569 = {
         reason: ""
       },
       {
-        text: `${yDisplay} ${yVal === 1 ? 'day' : 'days'} after the new product launched, the company's estimated stock price is \\$${xVal}.`,
+        text: `${yPlain} ${yVal === 1 ? 'day' : 'days'} after the new product launched, the company's estimated stock price is \\$${xVal}.`,
         isCorrect: false,
-        reason: "it swaps the input (days) and the output (price): the first coordinate is the number of days, not the price"
+        reason: `${yPlain} is the value of $y$, the price in dollars, and ${xVal} is the value of $x$, the number of days; this choice swaps the two coordinates`
       }
     ];
 
@@ -90,24 +103,19 @@ export const generator_569 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
     const distractorLines = incorrectOptions
       .map(opt => `Choice ${opt.letter} is incorrect because ${opt.reason}.`)
-      .join('\n');
+      .join(' ');
+
+    // Substitution check, e.g. y=(2)^2+8(2)+94=114
+    const subA = a === 1 ? `(${xVal})^2` : a === -1 ? `-(${xVal})^2` : `${a}(${xVal})^2`;
+    const subB = `${b > 0 ? '+' : '-'}${bAbs === 1 ? '' : bAbs}(${xVal})`;
+    const check = `y=${subA}${subB}+${c}=${yPlain}`;
 
     return {
       questionText: questionText,
       figureCode: null,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct.
-
-1.  **Identify the variables:**
-    In the given context:
-    - $x$ represents the number of days after the launch.
-    - $y$ represents the estimated stock price, in dollars.
-
-2.  **Interpret the point:**
-    The coordinate pair $(x, y) = (${xVal}, ${yDisplay})$ means that when $x = ${xVal}$, the value of $y$ is ${yDisplay}. In context, ${xVal} ${dayWordX} after the new product launched, the company's estimated stock price is \\$${yDisplay}.
-
-${distractorLines}`
+      explanation: `Choice ${correctOption.letter} is correct. In the equation, $x$ is the number of days after the new product launched and $y$ is the estimated stock price, in dollars. The pair $(x, y)=(${xVal}, ${yPlain})$ means that when $x=${xVal}$, the value of $y$ is ${yPlain}. Checking with the equation: $${check}$. So ${xVal} ${dayWordX} after the new product launched, the company's estimated stock price is \\$${yDisplay}. ${distractorLines}`
     };
   }
 };
