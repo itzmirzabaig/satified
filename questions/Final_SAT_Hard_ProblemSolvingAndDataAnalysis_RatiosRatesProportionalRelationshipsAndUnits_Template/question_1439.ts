@@ -11,6 +11,17 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Mass < Density ensures volume < 1, so edge < 1]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [None - conceptual]
+ *
+ * REVIEW FIX: before, the wrong choices were the answer minus 0.01, plus 0.02
+ * and plus 0.03 with generic reasons ("overestimating the cube root"), and the
+ * edge was taken as the cube root of the ROUNDED volume. Now the wrong choices
+ * are the real slips behind the original SAT choices (0.98, 1.01, 1.02 for
+ * 345 and 353):
+ *   - stopping at the volume, mass / density, without the cube root
+ *   - inverting the ratio (density / mass) and taking the cube root
+ *   - inverting the ratio and stopping there
+ * A redraw loop keeps all four rounded values distinct, and the edge is the
+ * cube root of the exact fraction mass / density.
  */
 
 export const generator_1439 = {
@@ -24,47 +35,27 @@ export const generator_1439 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate values.
-    // Density: 300-400 range (as in 353).
-    const density = getRandomInt(300, 400);
-    // Mass slightly less than density so volume < 1, hence edge < 1.
-    const mass = getRandomInt(Math.floor(density * 0.9), density - 1);
+    const r2 = (v: number) => v.toFixed(2);
+    let density = 353, mass = 345;
+    for (let guard = 0; guard < 200; guard++) {
+      // Density: 300-400 range (as in 353); mass slightly less so the edge is under 1.
+      const d = getRandomInt(300, 400);
+      const m = getRandomInt(Math.floor(d * 0.9), d - 1);
+      const vals = [Math.cbrt(m / d), m / d, Math.cbrt(d / m), d / m].map(r2);
+      if (new Set(vals).size === 4) { density = d; mass = m; break; }
+    }
 
-    // STEP 2: Calculate volume and edge length (answer is edge to nearest hundredth).
     const volume = mass / density;
-    const edgeLength = Math.cbrt(volume);
-    const edgeRounded = Math.round(edgeLength * 100) / 100; // nearest hundredth
-    const correctText = edgeRounded.toFixed(2);
-    // Volume displayed at three decimals -> never 5+ decimals, so no float artifact.
-    const volumeShown = (Math.round(volume * 1000) / 1000).toFixed(3);
+    const correctText = r2(Math.cbrt(volume));
+    const volumeText = r2(volume);
+    const invCbrtText = r2(Math.cbrt(density / mass));
+    const invText = r2(density / mass);
 
-    // STEP 3: Distractors as rounded hundredths near the answer. Offsets -0.01,
-    // +0.02, +0.03 are always three distinct values and never equal the answer.
-    const seen = new Set<string>([correctText]);
-    const candidates = [
-      { v: Math.max(0.01, edgeRounded - 0.01), reason: "results from underestimating the cube root" },
-      { v: edgeRounded + 0.02, reason: "results from overestimating the cube root" },
-      { v: edgeRounded + 0.03, reason: "results from a larger overestimation of the cube root" }
-    ];
-    const distractors: { text: string; reason: string }[] = [];
-    for (const c of candidates) {
-      const t = c.v.toFixed(2);
-      if (!seen.has(t)) { seen.add(t); distractors.push({ text: t, reason: c.reason }); }
-    }
-    // Deterministic top-up if any collision removed a candidate (keeps 3 distractors).
-    let step = 4;
-    while (distractors.length < 3) {
-      const t = (edgeRounded + step * 0.01).toFixed(2);
-      if (!seen.has(t)) { seen.add(t); distractors.push({ text: t, reason: "results from overestimating the cube root" }); }
-      step++;
-    }
-
-    // STEP 4: Create and shuffle options.
     const optionsData = [
-      { text: distractors[0].text, isCorrect: false, reason: distractors[0].reason },
-      { text: correctText, isCorrect: true, reason: "" },
-      { text: distractors[1].text, isCorrect: false, reason: distractors[1].reason },
-      { text: distractors[2].text, isCorrect: false, reason: distractors[2].reason }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: volumeText, isCorrect: false, reason: `${volumeText} is about the volume, $\\frac{${mass}}{${density}}$ cubic meters; the edge length is the cube root of the volume` },
+      { text: invCbrtText, isCorrect: false, reason: `${invCbrtText} comes from dividing the density by the mass, $\\sqrt[3]{\\frac{${density}}{${mass}}}$, instead of dividing the mass by the density` },
+      { text: invText, isCorrect: false, reason: `${invText} comes from dividing the density by the mass, $\\frac{${density}}{${mass}}$, and not taking the cube root` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -76,9 +67,7 @@ export const generator_1439 = {
     const correctLetter = correctOption!.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // Every math segment starts with a backslash command (no bare "$<digit>"),
-    // so the explanation avoids the DOLLAR_RISK currency heuristic.
-    const explanation = `Choice ${correctLetter} is correct. Volume equals mass divided by density, so the volume is $\\frac{${mass}}{${density}} \\approx ${volumeShown}$ cubic meters. The edge length is the cube root of the volume, so the edge length is $\\sqrt[3]{${volumeShown}} \\approx ${correctText}$ meters. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Density is mass divided by volume, so the volume is the mass divided by the density: $\\frac{${mass}}{${density}}$ cubic meters. The volume of a cube is the cube of its edge length, so the edge length is $\\sqrt[3]{\\frac{${mass}}{${density}}} \\approx ${correctText}$ meters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: `The density of a certain type of wood is $${density}$ kilograms per cubic meter. A sample of this wood is in the shape of a cube and has a mass of $${mass}$ kilograms. To the nearest hundredth of a meter, what is the length of one edge of this sample?`,
