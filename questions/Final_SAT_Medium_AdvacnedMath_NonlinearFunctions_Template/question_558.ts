@@ -18,7 +18,15 @@ export const generator_558 = {
     const r1 = -1 * getRandomInt(2, 8);
     const r2 = getRandomInt(2, 8);
 
-    const questionText = `If the given function $f(x)=(x+${Math.abs(r1)})(x-${r2})$ is graphed in the $xy$-plane, where $y=f(x)$, what is the positive $x$-coordinate of an $x$-intercept of the graph?`;
+    // Before: the stem read "If the given function ... is graphed in the xy-plane, where y=f(x)"
+    // (awkward grammar), the factor order never changed, and the explanation did not start with
+    // "The correct answer is N." as student produced response explanations must.
+    const fA = `x+${Math.abs(r1)}`;
+    const fB = `x-${r2}`;
+    const posFirst = Math.random() < 0.5;
+    const factors = posFirst ? `(${fB})(${fA})` : `(${fA})(${fB})`;
+
+    const questionText = `The function $f$ is defined by $f(x)=${factors}$. The graph of $y=f(x)$ in the $xy$-plane has an $x$-intercept with a positive $x$-coordinate. What is this $x$-coordinate?`;
 
     const correctAnswer = `${r2}`;
 
@@ -27,7 +35,7 @@ export const generator_558 = {
       figureCode: null,
       options: [],
       correctAnswer: correctAnswer,
-      explanation: `The $x$-intercepts occur where $f(x) = 0$. By the zero product property, either $x+${Math.abs(r1)} = 0$ or $x-${r2} = 0$. Solving these gives $x = ${r1}$ or $x = ${r2}$. The $x$-intercept with a positive $x$-coordinate is $(${r2}, 0)$, so the answer is ${r2}.`
+      explanation: `The correct answer is ${r2}. The $x$-intercepts of the graph occur where $f(x) = 0$. By the zero product property, either $x+${Math.abs(r1)} = 0$ or $x-${r2} = 0$. Solving these gives $x = ${r1}$ or $x = ${r2}$. The $x$-intercept with a positive $x$-coordinate is $(${r2}, 0)$, so its $x$-coordinate is ${r2}.`
     };
   }
 };
