@@ -11,6 +11,11 @@ import type { QuestionData } from '../../study/types';
  * Distractors: all-linear factors (no double root), reflected roots, and
  * swapped exponents. a != r3 by construction so the reflected-roots
  * distractor never shares the graph's intercept set.
+ *
+ * Before: the curve and intercept dots were a fixed blue with a white
+ * outline (no currentColor), there was no width wrapper, and the wrong
+ * choice reasons were joined with semicolons. Now the figure uses
+ * currentColor inside a max-width 460px wrapper and each reason says the slip.
  */
 
 export const generator_545 = {
@@ -79,10 +84,10 @@ export const generator_545 = {
 
     const curvePoints = samples.map(p => `${r1d(px(p.x))},${r1d(py(p.y))}`).join(' ');
     const interceptDots = [r1, 0, r3]
-      .map(x => `<circle cx="${r1d(px(x))}" cy="${r1d(py(0))}" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5"/>`)
+      .map(x => `<circle cx="${r1d(px(x))}" cy="${r1d(py(0))}" r="4" fill="currentColor"/>`)
       .join('');
 
-    const figureCode = `
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;">
       <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; font-family: sans-serif; user-select: none;">
         <!-- Axes -->
         <line x1="${r1d(px(xLo))}" y1="${r1d(py(0))}" x2="${r1d(px(xHi))}" y2="${r1d(py(0))}" stroke="currentColor" stroke-width="1.5"/>
@@ -93,21 +98,21 @@ export const generator_545 = {
         ${xTicks.join('')}
         ${yTicks.join('')}
         <!-- Curve -->
-        <polyline points="${curvePoints}" fill="none" stroke="#3b82f6" stroke-width="2.5"/>
+        <polyline points="${curvePoints}" fill="none" stroke="currentColor" stroke-width="2.5"/>
         <!-- x-intercepts -->
         ${interceptDots}
       </svg>
-    `;
+    </div>`;
 
     // ── Options ──────────────────────────────────────────────────────────────
     const questionText = `The graph shown in the $xy$-plane has $x$-intercepts at $x=${r1}$, $x=0$, and $x=${r3}$. Which of the following could be the equation of the graph?`;
 
     const correctText = `$y=${leadingCoeff}x(x-${r3})(x+${a})^{2}$`;
     const optionsData = [
-      { text: `$y=${leadingCoeff}x(x-${r3})(x+${a})$`, isCorrect: false, reason: `every factor is raised to the first power, so its graph would cross the $x$-axis at all three $x$-intercepts; the graph shown touches without crossing at $x=${r1}$, which requires the factor $(x+${a})$ to have an even exponent` },
+      { text: `$y=${leadingCoeff}x(x-${r3})(x+${a})$`, isCorrect: false, reason: `in it every factor is raised to the first power, so its graph would cross the $x$-axis at all three $x$-intercepts; the graph shown touches without crossing at $x=${r1}$, which requires the factor $(x+${a})$ to have an even exponent` },
       { text: correctText, isCorrect: true, reason: "" },
-      { text: `$y=${leadingCoeff}x(x+${r3})(x-${a})^{2}$`, isCorrect: false, reason: `its $x$-intercepts are $x=0$, $x=-${r3}$, and $x=${a}$, which do not match the $x$-intercepts shown in the graph` },
-      { text: `$y=${leadingCoeff}x(x-${r3})^{2}(x+${a})$`, isCorrect: false, reason: `it squares the wrong factor: its graph would touch the $x$-axis at $x=${r3}$ and cross at $x=${r1}$, the opposite of the behavior shown` }
+      { text: `$y=${leadingCoeff}x(x+${r3})(x-${a})^{2}$`, isCorrect: false, reason: `it has the signs in the factors reversed: its $x$-intercepts are $x=0$, $x=-${r3}$, and $x=${a}$, which do not match the $x$-intercepts shown in the graph` },
+      { text: `$y=${leadingCoeff}x(x-${r3})^{2}(x+${a})$`, isCorrect: false, reason: `it squares the wrong factor, $(x-${r3})$ instead of $(x+${a})$: its graph would touch the $x$-axis at $x=${r3}$ and cross at $x=${r1}$, the opposite of the behavior shown` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -120,7 +125,7 @@ export const generator_545 = {
     const correctAnswer = correctText;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. The graph has $x$-intercepts at $x=${r1}$, $x=0$, and $x=${r3}$, so the equation must contain the factors $(x+${a})$, $x$, and $(x-${r3})$. At $x=${r1}$ the graph touches the $x$-axis without crossing it, so the factor $(x+${a})$ must appear with an even exponent, while at $x=0$ and $x=${r3}$ the graph crosses the $x$-axis, so the factors $x$ and $(x-${r3})$ must appear with odd exponents. Only $y=${leadingCoeff}x(x-${r3})(x+${a})^{2}$ satisfies all of these conditions. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. The graph has $x$-intercepts at $x=${r1}$, $x=0$, and $x=${r3}$, so the equation must contain the factors $(x+${a})$, $x$, and $(x-${r3})$. At $x=${r1}$ the graph touches the $x$-axis without crossing it, so the factor $(x+${a})$ must appear with an even exponent, while at $x=0$ and $x=${r3}$ the graph crosses the $x$-axis, so the factors $x$ and $(x-${r3})$ must appear with odd exponents. Only $y=${leadingCoeff}x(x-${r3})(x+${a})^{2}$ satisfies all of these conditions. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
