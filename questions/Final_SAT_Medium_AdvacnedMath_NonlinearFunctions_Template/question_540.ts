@@ -1,11 +1,11 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 
 
 /**
  * Question 540
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [initial: 20 feet, bounce to half height each time, height after 3rd bounce: 2.5]
  * - Difficulty factors: [Geometric sequence, bounce counting]
@@ -15,6 +15,14 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None - word problem]
  */
 
+// Before: the stem always used one half and the third bounce, wrote the height
+// as "32.0 feet", used the hyphenated "one-half", and the explanation did not
+// start with the answer and had its math outside $...$. Now the fraction
+// (one half or one third) and the bounce number vary, the start height is built
+// as answer times r^n so the answer is a whole number, and the explanation is
+// plain sentences with math in $...$.
+const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
+
 export const generator_540 = {
   metadata: {
     id: "540",
@@ -23,28 +31,33 @@ export const generator_540 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: 20 feet, half each bounce, after 3rd bounce = 2.5
-    // Randomize: initial height (16-32, divisible by 8), fraction (1/2 or 1/3)
-    const initial = getRandomInt(2, 4) * 8; // 16, 24, or 32
-    const fraction = 2; // Keep as half for simplicity (or could randomize)
-    const bounceNum = 3; // After 3rd bounce
-    
-    // STEP 2: Calculate height after 3rd bounce
-    const heightAfter3Bounces = initial / Math.pow(fraction, bounceNum);
-    
-    // STEP 3: Build question text
-    const questionText = `A rubber ball bounces upward one-half the height that it falls each time it hits the ground. If the ball was originally dropped from a distance of ${initial}.0 feet above the ground, what was its maximum height above the ground, in feet, between the third and fourth time it hit the ground?`;
-    
-    // STEP 4: Return question data
+    const ratio = getRandomElement([2, 3]);
+    const bounceNum = ratio === 2 ? getRandomInt(2, 4) : getRandomInt(2, 3);
+    const answer = getRandomInt(2, 9);
+    const initial = answer * Math.pow(ratio, bounceNum);
+
+    const fractionWord = ratio === 2 ? 'half' : 'one third';
+
+    const questionText = `A rubber ball is dropped from a height of ${initial} feet above the ground. Each time the ball hits the ground, it bounces straight up to ${fractionWord} of the height from which it fell. What is the maximum height above the ground, in feet, that the ball reaches between the ${ORDINALS[bounceNum]} and ${ORDINALS[bounceNum + 1]} times it hits the ground?`;
+
+    const steps: string[] = [];
+    let h = initial;
+    for (let i = 1; i <= bounceNum; i++) {
+      const next = h / ratio;
+      steps.push(`After the ${ORDINALS[i]} time it hits the ground, the ball rises to $\\frac{${h}}{${ratio}} = ${next}$ feet.`);
+      h = next;
+    }
+
+    const explanation = `The correct answer is ${answer}. Each bounce reaches $\\frac{1}{${ratio}}$ of the height of the fall before it. ${steps.join(' ')} The highest point between the ${ORDINALS[bounceNum]} and ${ORDINALS[bounceNum + 1]} times the ball hits the ground is the top of the bounce after the ${ORDINALS[bounceNum]} hit, so the height is $${initial}\\left(\\frac{1}{${ratio}}\\right)^${bounceNum} = ${answer}$ feet.`;
+
     return {
       questionText: questionText,
       figureCode: null,
       options: [], // Fill-in-the-blank
-      correctAnswer: `${heightAfter3Bounces}`,
-      explanation: `After hitting the ground once, the ball bounces to ${initial}/${fraction} = ${initial/fraction} feet. After hitting the ground a second time, it bounces to ${initial/fraction}/${fraction} = ${initial/(fraction*fraction)} feet. After hitting the ground for the third time, it bounces to ${initial/(fraction*fraction)}/${fraction} = ${heightAfter3Bounces} feet. Note that ${heightAfter3Bounces} and ${initial}/${Math.pow(fraction, bounceNum)} are equivalent ways to enter the answer.`
+      correctAnswer: `${answer}`,
+      explanation
     };
   }
 };
