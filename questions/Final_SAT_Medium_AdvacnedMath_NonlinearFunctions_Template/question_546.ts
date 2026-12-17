@@ -31,6 +31,9 @@ export const generator_546 = {
     const initial = getRandomInt(20, 50) * 100; // 2000 to 5000
     const rate = getRandomInt(2, 5); // 2% to 5%
     const decayFactor = (100 - rate) / 100;
+    // Before: the enrollment (2,000 to 5,000) appeared in math without a comma
+    // ($f(x) = 4100(0.95)^{x}$). Inside math the comma is written {,}.
+    const initMath = initial.toLocaleString('en-US').replace(/,/g, '{,}');
     
     // STEP 2: Calculate derived values
     
@@ -44,10 +47,10 @@ export const generator_546 = {
     const decayStr = decayFactor.toFixed(2);
 
     const optionsData = [
-      { text: `$f(x) = ${rateDecimal}(${initial})^{x}$`, isCorrect: false, reason: `uses the rate written as a decimal, ${rateDecimal}, as the coefficient and the initial enrollment as the base; the initial enrollment must be the coefficient and the yearly decay factor must be the base` },
-      { text: `$f(x) = ${decayStr}(${initial})^{x}$`, isCorrect: false, reason: `swaps the two values: the initial enrollment, ${initial.toLocaleString('en-US')}, must be the coefficient, and the decay factor, ${decayStr}, must be the base that is raised to the power $x$` },
-      { text: `$f(x) = ${initial}(${rateDecimal})^{x}$`, isCorrect: false, reason: `uses the rate written as a decimal, ${rateDecimal}, as the base; this would model enrollment falling to ${rate}% of the previous year's value each year (a ${100 - rate}% decrease), not decreasing by ${rate}% each year` },
-      { text: `$f(x) = ${initial}(${decayStr})^{x}$`, isCorrect: true, reason: "" }
+      { text: `$f(x) = ${rateDecimal}(${initMath})^{x}$`, isCorrect: false, reason: `uses the rate written as a decimal, ${rateDecimal}, as the coefficient and the initial enrollment as the base; the initial enrollment must be the coefficient and the yearly decay factor must be the base` },
+      { text: `$f(x) = ${decayStr}(${initMath})^{x}$`, isCorrect: false, reason: `swaps the two values: the initial enrollment, ${initial.toLocaleString('en-US')}, must be the coefficient, and the decay factor, ${decayStr}, must be the base that is raised to the power $x$` },
+      { text: `$f(x) = ${initMath}(${rateDecimal})^{x}$`, isCorrect: false, reason: `uses the rate written as a decimal, ${rateDecimal}, as the base; this would model enrollment falling to ${rate}% of the previous year's value each year (a ${100 - rate}% decrease), not decreasing by ${rate}% each year` },
+      { text: `$f(x) = ${initMath}(${decayStr})^{x}$`, isCorrect: true, reason: "" }
     ];
     
     // STEP 5: Shuffle and assign letters
@@ -58,11 +61,11 @@ export const generator_546 = {
     
     const correctOption = shuffledOptions.find(opt => opt.isCorrect);
     const correctLetter = correctOption!.letter;
-    const correctAnswer = `$f(x) = ${initial}(${decayStr})^{x}$`;
+    const correctAnswer = `$f(x) = ${initMath}(${decayStr})^{x}$`;
 
     // STEP 6: Build explanation with dynamic letters
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. Because enrollment decreases by the same percentage each year, the situation is modeled by an exponential decay function of the form $f(x) = a(b)^{x}$, where $a$ is the initial value and $b$ is the yearly decay factor. The initial enrollment is ${initial.toLocaleString('en-US')}, so $a = ${initial}$. A ${rate}% decrease each year means ${100 - rate}% of the enrollment remains from one year to the next, so the decay factor is $b = \\frac{100 - ${rate}}{100} = ${decayStr}$. Therefore, $f(x) = ${initial}(${decayStr})^{x}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Because enrollment decreases by the same percentage each year, the situation is modeled by an exponential decay function of the form $f(x) = a(b)^{x}$, where $a$ is the initial value and $b$ is the yearly decay factor. The initial enrollment is ${initial.toLocaleString('en-US')}, so $a = ${initMath}$. A ${rate}% decrease each year means ${100 - rate}% of the enrollment remains from one year to the next, so the decay factor is $b = \\frac{100 - ${rate}}{100} = ${decayStr}$. Therefore, $f(x) = ${initMath}(${decayStr})^{x}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
     
     // STEP 7: Return question data
     return {
