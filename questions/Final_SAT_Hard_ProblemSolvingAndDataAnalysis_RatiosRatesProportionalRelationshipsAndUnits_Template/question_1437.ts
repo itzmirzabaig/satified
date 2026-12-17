@@ -30,31 +30,25 @@ export const generator_1437 = {
     // STEP 2: Calculate volume
     const volume = Math.pow(edgeLength, 3);
     
-    // STEP 3: Generate mass that gives clean density (mass/volume = clean decimal)
-    // density = mass/volume, so mass = density × volume
-    // We want density like 0.32, so mass = 0.32 × 8 = 2.56
-    const densityOptions = [0.25, 0.32, 0.5, 0.75]; // Clean fractions
-    const density = getRandomElement(densityOptions);
-    const mass = parseFloat((density * volume).toFixed(2));
-    
-    // STEP 4: Calculate answer
-    const calculatedDensity = mass / volume;
-    
-    // Convert to fraction if it's a simple one
-    let fractionAnswer = "";
-    if (Math.abs(calculatedDensity - 0.25) < 0.001) fractionAnswer = "1/4";
-    else if (Math.abs(calculatedDensity - 0.32) < 0.001) fractionAnswer = "8/25";
-    else if (Math.abs(calculatedDensity - 0.5) < 0.001) fractionAnswer = "1/2";
-    else if (Math.abs(calculatedDensity - 0.75) < 0.001) fractionAnswer = "3/4";
-    
-    const correctAnswer = fractionAnswer || calculatedDensity.toFixed(2);
-    
+    // STEP 3: Draw the density in hundredths and build the mass from it, so
+    // mass / volume is an exact decimal with at most 2 places.
+    // Before, the density was one of only 4 values, the answer was given as a
+    // fraction (8/25) while the explanation ended in 0.32, the stem repeated
+    // itself ("samples from the trunk of each tree were taken from trees"), and
+    // the explanation math (³, Mass/Volume) was plain text outside $...$.
+    // Wood densities of about 0.30 to 0.90 grams per cubic centimeter are realistic.
+    const densityHundredths = getRandomInt(30, 90);
+    const massHundredths = densityHundredths * volume; // exact grams times 100
+    const massText = (massHundredths / 100).toFixed(2);
+    const densityText = String(densityHundredths / 100); // "0.32", "0.5"
+    const correctAnswer = densityText;
+
     return {
-      questionText: `To study the moisture content in a group of trees, samples from the trunk of each tree were taken from trees and cut in the shape of a cube. The length of the edge of one of these cubes is ${edgeLength.toFixed(2)} centimeters. If this cube has a mass of ${mass} grams, what is the density of this cube, in grams per cubic centimeter?`,
+      questionText: `To study the moisture content in a group of trees, samples were taken from the trunk of each tree and cut in the shape of a cube. The length of the edge of one of these cubes is ${edgeLength.toFixed(2)} centimeters. If this cube has a mass of ${massText} grams, what is the density of this cube, in grams per cubic centimeter?`,
       figureCode: null,
       options: [],
       correctAnswer: correctAnswer,
-      explanation: `The correct answer is ${correctAnswer}. The volume of a cube with edge length ${edgeLength} cm is (${edgeLength})³ = ${volume} cubic centimeters. Density = Mass/Volume = ${mass}/${volume} = ${calculatedDensity} grams per cubic centimeter.`
+      explanation: `The correct answer is ${correctAnswer}. The volume of a cube with an edge length of $${edgeLength}$ centimeters is $${edgeLength}^3 = ${volume}$ cubic centimeters. Density is mass divided by volume, so the density is $\\frac{${massText}}{${volume}} = ${densityText}$ grams per cubic centimeter.`
     };
   }
 };
