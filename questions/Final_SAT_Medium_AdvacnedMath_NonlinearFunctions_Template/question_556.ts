@@ -23,23 +23,26 @@ export const generator_556 = {
     // Generate values that give a nice solution
     // x(x+d) = p => x² + dx - p = 0
     // We want x to be a positive integer
-    const solution = getRandomInt(8, 15);
-    let difference = getRandomInt(5, 12);
-    // Guard: if difference === solution, the distractors solution + difference
-    // and 2 * solution would collide. Shift difference down by 1 (collision is
-    // only possible for difference >= 8, so the result stays within [5, 12]).
-    if (difference === solution) difference -= 1;
+    // Fixed: wrong choices were x - 3 ("a calculation error") and 2x ("twice the
+    // value of x"), not real slips, and a collision was dodged by nudging the
+    // difference by 1. Now the wrong choices are the larger number x + d, the
+    // negative root -(x + d), and the result of reading "product" as "sum"
+    // (x + (x + d) = p). Both x and d are even so that slip gives a whole number.
+    // No two choices can collide: x + d > x, -(x + d) < 0, and (p - d)/2 > x + d.
+    const solution = 2 * getRandomInt(3, 8);   // 6 to 16, even
+    const difference = 2 * getRandomInt(2, 6); // 4 to 12, even
     const targetProduct = solution * (solution + difference);
+    const sumSlip = (targetProduct - difference) / 2;
 
     const questionText = `The product of a positive number $x$ and the number that is ${difference} more than $x$ is ${targetProduct}. What is the value of $x$?`;
 
-    const correctAnswer = solution.toString();
+    const correctAnswer = `$${solution}$`;
 
     const optionsData = [
-      { text: (solution - 3).toString(), isCorrect: false, reason: `results from a calculation error when solving the quadratic` },
-      { text: solution.toString(), isCorrect: true, reason: `` },
-      { text: (solution + difference).toString(), isCorrect: false, reason: `gives the larger of the two numbers, $x + ${difference} = ${solution + difference}$, instead of $x$` },
-      { text: (solution * 2).toString(), isCorrect: false, reason: `gives twice the value of $x$` }
+      { text: `$${sumSlip}$`, isCorrect: false, reason: `${sumSlip} comes from adding the two numbers instead of multiplying them: $x+(x+${difference})=${targetProduct}$ gives $2x=${targetProduct - difference}$, so $x=${sumSlip}$` },
+      { text: correctAnswer, isCorrect: true, reason: `` },
+      { text: `$${solution + difference}$`, isCorrect: false, reason: `${solution + difference} is the larger of the two numbers, $x + ${difference} = ${solution + difference}$, not $x$` },
+      { text: `$-${solution + difference}$`, isCorrect: false, reason: `$-${solution + difference}$ is the other solution of the quadratic equation, but $x$ is given to be positive` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -51,7 +54,7 @@ export const generator_556 = {
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. Set up the equation: $x(x+${difference}) = ${targetProduct}$. This becomes $x^2 + ${difference}x - ${targetProduct} = 0$. Factoring: $(x+${solution + difference})(x-${solution}) = 0$. Since $x$ is positive, $x = ${solution}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Set up the equation: $x(x+${difference}) = ${targetProduct}$. This becomes $x^2 + ${difference}x - ${targetProduct} = 0$. Factoring gives $(x+${solution + difference})(x-${solution}) = 0$, so $x = -${solution + difference}$ or $x = ${solution}$. Since $x$ is positive, $x = ${solution}$. Check: $${solution}(${solution}+${difference})=${solution}(${solution + difference})=${targetProduct}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText,
