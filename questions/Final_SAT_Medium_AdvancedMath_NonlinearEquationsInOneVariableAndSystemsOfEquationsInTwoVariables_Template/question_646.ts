@@ -28,66 +28,66 @@ export const generator_646 = {
    difficulty: "Medium"
  },
 
+ // FIX: one wrong choice was the answer plus 1 ("off by one from an arithmetic
+ // slip"), another only "mishandled" a sign, and the explanation skipped the
+ // division that gives x. Now every wrong choice is the result of one named
+ // slip, and the number added to x on the left varies too.
+ // FIX: one wrong choice was the answer plus 1 ("off by one from an arithmetic
+ // slip"), another only "mishandled" a sign, and the explanation skipped the
+ // division that gives x. Now every wrong choice is the result of one named
+ // slip, and the number added to x on the left varies too.
  generate: (): QuestionData => {
-   // Equation:  k(x+1)/(x+b) = 1 - 1/(x+b).
-   // Multiply both sides by (x+b):  k(x+1) = (x+b) - 1 = x + b - 1.
-   //   => kx + k = x + b - 1  =>  x(k-1) = b - 1 - k  =>  x = (b-1-k)/(k-1).
-   //
-   // ANSWER-FIRST: pick the integer root x0 and k, then solve for b so the
-   // equation holds exactly:
-   //   k(x0+1) = x0 + b - 1  =>  b = x0*(k-1) + k + 1.
-   // With x0 in [1,5] and k in [2,4], b >= 4 > 0, so the denominator x0 + b > 0
-   // (never zero) and x0 is a valid, non-extraneous solution.
-   let rx0 = getRandomInt(1, 5);
-   let rk = getRandomInt(2, 4);
-   let rb = rx0 * (rk - 1) + rk + 1; // makes rx0 the exact solution
+   // Equation:  k(x + m)/(x + b) = 1 - 1/(x + b).
+   // Multiplying both sides by (x + b) gives k(x + m) = x + b - 1, so
+   // (k - 1)x = b - 1 - km. Pick the solution x0 first and derive
+   // b = x0(k - 1) + km + 1 so the equation holds exactly.
+   // Wrong choices:
+   //   x0 + m : multiplies k by x only (kx + m = x + b - 1)
+   //   -m     : does not multiply the 1 by x + b (k(x + m) = 1 - 1)
+   //   -b     : the value that makes the denominators 0
+   let x0 = 2;
+   let k = 3;
+   let m = 1;
+   let b = 8;
+   let tries = 0;
+   const valid = () =>
+     x0 !== 0 && b >= 2 && b <= 30 && x0 + b !== 0 && x0 + m !== 0 &&
+     new Set([x0, x0 + m, -m, -b]).size === 4;
+   do {
+     x0 = getRandomInt(-5, 8);
+     k = getRandomInt(2, 5);
+     m = getRandomInt(1, 5);
+     b = x0 * (k - 1) + k * m + 1;
+   } while (!valid() && tries++ < 200);
+   if (!valid()) { x0 = 2; k = 3; m = 1; b = 8; }
 
-   // Four pedagogically-motivated options:
-   //   correct : rx0
-   //   slip    : rx0 + 1
-   //   constant: rb - 1  (mishandled the -1 on the right)
-   //   trap    : -rb      (value that makes the denominator zero -> extraneous)
-   // These are provably distinct for the ranges above; the bounded guard below
-   // is defensive so no draw can ever emit duplicate options.
-   const buildOptions = () => [
-     { text: `$${rx0}$`, isCorrect: true },
-     { text: `$${rx0 + 1}$`, isCorrect: false },
-     { text: `$${rb - 1}$`, isCorrect: false },
-     { text: `$${-rb}$`, isCorrect: false }
+   const optionsData = [
+     { text: `$${x0}$`, isCorrect: true, reason: '' },
+     { text: `$${x0 + m}$`, isCorrect: false, reason: `$${x0 + m}$ is the result of writing $${k}(x + ${m})$ as $${k}x + ${m}$, which multiplies only the $x$ by ${k}` },
+     { text: `$${-m}$`, isCorrect: false, reason: `$${-m}$ is the result of solving $${k}(x + ${m}) = 1 - 1$, which multiplies only the fractions by $x + ${b}$ and leaves the 1 that stands alone unchanged` },
+     { text: `$${-b}$`, isCorrect: false, reason: `$${-b}$ makes both denominators equal to 0, so it cannot be a solution` }
    ];
-   let optionsData = buildOptions();
-   let guard = 0;
-   while (new Set(optionsData.map(o => o.text)).size !== 4 && guard++ < 50) {
-     rx0 = getRandomInt(1, 5);
-     rk = getRandomInt(2, 4);
-     rb = rx0 * (rk - 1) + rk + 1;
-     optionsData = buildOptions();
-   }
 
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
      ...opt,
      letter: String.fromCharCode(65 + index)
    }));
 
-   const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-   const slipLetter = shuffledOptions.find(o => o.text === `$${rx0 + 1}$`)!.letter;
-   const constLetter = shuffledOptions.find(o => o.text === `$${rb - 1}$`)!.letter;
-   const trapLetter = shuffledOptions.find(o => o.text === `$${-rb}$`)!.letter;
+   const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+   const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-   const explanation =
-     `Rewrite the right side over a common denominator: $\\frac{(x+${rb})-1}{x+${rb}}=\\frac{x+${rb - 1}}{x+${rb}}$. ` +
-     `Both sides now have denominator $x+${rb}$, so $x+${rb - 1}=${rk}(x+1)$. ` +
-     `Expand and collect: $x+${rb - 1}=${rk}x+${rk}$. Subtract $x$ and ${rk} from both sides to get $x=${rx0}$. ` +
-     `Since $x+${rb}=${rx0 + rb}\\neq 0$, the solution is valid, so Choice ${correctLetter} is correct. ` +
-     `Choice ${slipLetter} is off by one from an arithmetic slip. ` +
-     `Choice ${constLetter} comes from mishandling the $-1$ on the right side. ` +
-     `Choice ${trapLetter} makes the denominator $x+${rb}$ equal to zero, so it is extraneous.`;
+   const rhs = b - 1 - k * m; // equals x0(k - 1)
+   const lastStep = k === 2
+     ? `Subtracting $x$ and ${k * m} from both sides gives $x = ${x0}$.`
+     : `Subtracting $x$ and ${k * m} from both sides gives $${k - 1}x = ${rhs}$, and dividing both sides by ${k - 1} gives $x = ${x0}$.`;
+
+   const explanation = `Choice ${correctOption.letter} is correct. Multiplying every term in the equation by $x + ${b}$ gives $${k}(x + ${m}) = (x + ${b}) - 1$. Simplifying both sides gives $${k}x + ${k * m} = x + ${b - 1}$. ${lastStep} When $x = ${x0}$, the denominator $x + ${b}$ is equal to ${x0 + b}, which is not 0, so the solution is valid. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
    return {
-     questionText: `$$\\frac{${rk}(x+1)}{x+${rb}}=1-\\frac{1}{x+${rb}}$$\nWhat is the solution to the equation above?`,
+     questionText: `$$\\frac{${k}(x + ${m})}{x + ${b}} = 1 - \\frac{1}{x + ${b}}$$\nWhat is the solution to the given equation?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: `$${rx0}$`,
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
