@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 export const generator_617 = {
@@ -9,46 +9,59 @@ export const generator_617 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    const denominator = getRandomInt(2, 6);
-    // Use single backslash - will be properly escaped when inserted
-    const baseFraction = `\\frac{1}{${denominator}}`;
-    
-    const valNeg1 = denominator;
-    const val0 = 1;
-    const val1 = `\\frac{1}{${denominator}}`;
-    const val2 = `\\frac{1}{${denominator * denominator}}`;
-    
-    // Wrap fractions in $...$ for math mode in table
-    const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">$x$</th><th style="border: 1px solid currentColor; padding: 8px;">$g(x)$</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">-1</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${valNeg1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">0</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${val0}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">1</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">$${val1}$</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">2</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">$${val2}$</td></tr></tbody></table>`;
-    
+    // Before: the base was always a unit fraction, so the answer was always (1/n)^x; the choice
+    // -n^x needed two slips at once; the explanation showed an exponent of 1, (b)^1; the table
+    // printed -1 with a hyphen; and one reason had a semicolon.
+    // Now the base is n or 1/n, and each wrong choice is one slip in reading the table: the
+    // reciprocal base, the value at x = 2 used as the base, or the first value in the table
+    // used as the coefficient. The four are different functions for every n >= 2.
+    const n = getRandomInt(2, 6);
+    const growth = getRandomInt(0, 1) === 1;
+
+    const whole = (k: number) => ({ tex: `${k}`, pow: `${k}^x` });
+    const unit = (k: number) => ({ tex: `\\frac{1}{${k}}`, pow: `\\left(\\frac{1}{${k}}\\right)^x` });
+    const b = growth ? whole(n) : unit(n);            // g(1), the base
+    const recip = growth ? unit(n) : whole(n);        // g(-1), the reciprocal of the base
+    const bSq = growth ? whole(n * n) : unit(n * n);  // g(2)
+    const paren = growth ? `(${n})^x` : b.pow;
+
+    const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+    const rows = [['-1', recip.tex], ['0', '1'], ['1', b.tex], ['2', bSq.tex]];
+    const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="${cell}">$x$</th><th style="${cell}">$g(x)$</th></tr></thead><tbody>` +
+      rows.map(([x, y]) => `<tr><td style="${cell}">$${x}$</td><td style="${cell}">$${y}$</td></tr>`).join('') +
+      `</tbody></table>`;
+
     const questionText = `For the exponential function $g$, the table shows four values of $x$ and their corresponding values of $g(x)$. Which equation defines $g$?`;
-    
+
+    const eqRight = `g(x) = ${b.pow}`;
+    const eqRecip = `g(x) = ${recip.pow}`;
+    const eqSquare = `g(x) = ${bSq.pow}`;
+    const eqFirst = `g(x) = ${recip.tex}${paren}`;
+
     const optionsData = [
-      { text: `$g(x) = -${denominator}^x$`, isCorrect: false, reason: `uses the reciprocal of the correct base and includes a negative sign, so it gives a negative value of $g(x)$ for every value of $x$, but every value of $g(x)$ in the table is positive` },
-      { text: `$g(x) = -\\left(${baseFraction}\\right)^x$`, isCorrect: false, reason: `includes a negative sign, so it gives a negative value of $g(x)$ for every value of $x$, but every value of $g(x)$ in the table is positive` },
-      { text: `$g(x) = ${denominator}^x$`, isCorrect: false, reason: `uses the reciprocal of the correct base, which represents exponential growth, but the table shows that $g(x)$ decreases as $x$ increases; for example, this equation gives $g(1) = ${denominator}$ rather than $g(1) = ${val1}$` },
-      { text: `$g(x) = \\left(${baseFraction}\\right)^x$`, isCorrect: true }
+      { text: `$${eqRight}$`, isCorrect: true, reason: '' },
+      { text: `$${eqRecip}$`, isCorrect: false, reason: `$${eqRecip}$ uses $${recip.tex}$, the reciprocal of the base, and gives $g(1) = ${recip.tex}$, but the table shows $g(1) = ${b.tex}$` },
+      { text: `$${eqSquare}$`, isCorrect: false, reason: `$${eqSquare}$ uses the value of $g(2)$ as the base and gives $g(1) = ${bSq.tex}$, but the table shows $g(1) = ${b.tex}$` },
+      { text: `$${eqFirst}$`, isCorrect: false, reason: `$${eqFirst}$ uses the first value in the table, $g(-1) = ${recip.tex}$, as the coefficient and gives $g(0) = ${recip.tex}$, but the table shows $g(0) = 1$` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `$g(x) = \\left(${baseFraction}\\right)^x$`;
-    
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. It's given that the function $g$ is exponential, so an equation defining $g$ can be written in the form $g(x) = a(b)^x$, where $a$ and $b$ are constants. The table shows that when $x = 0$, the value of $g(x)$ is 1. Substituting these values into the equation yields $a(b)^0 = 1$. Since $(b)^0 = 1$, it follows that $a = 1$, so the equation becomes $g(x) = (b)^x$. The table also shows that when $x = 1$, $g(x) = ${val1}$. Substituting these values yields $(b)^1 = ${val1}$, so $b = ${val1}$. Therefore, an equation that defines $g$ is $g(x) = \\left(${baseFraction}\\right)^x$. As a check, this equation also gives $g(-1) = ${denominator}$ and $g(2) = ${val2}$, matching the table. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
+
+    const explanation = `Choice ${correctOption.letter} is correct. Since $g$ is exponential, an equation defining $g$ can be written in the form $g(x) = a(b)^x$, where $a$ and $b$ are constants. The table shows that $g(0) = 1$. Substituting $x = 0$ gives $g(0) = a(b)^0 = a$, so $a = 1$ and the equation becomes $g(x) = b^x$. The table also shows that $g(1) = ${b.tex}$. Substituting $x = 1$ gives $g(1) = b$, so $b = ${b.tex}$. Therefore, $${eqRight}$. As a check, this equation also gives $g(-1) = ${recip.tex}$ and $g(2) = ${bSq.tex}$, which match the table. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: questionText,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
