@@ -22,26 +22,29 @@ export const generator_597 = {
   },
   
   generate: (): QuestionData => {
-    const a = getRandomInt(2, 8);
-    const h = getRandomInt(2, 6);
-    const k = getRandomInt(3, 10);
-    const kNum = k; // numerator
-    const kDen = 4; // denominator
-    
-    // Create fraction representation
-    const hFractionNum = 1;
-    const hFractionDen = h;
-    
-    const questionText = `The function $f$ is defined by $f(x)=${a}\\left(\\frac{${hFractionNum}}{${hFractionDen}}-x\\right)^{2}+\\frac{${kNum}}{${kDen}}$. What is the value of $f\\left(\\frac{${hFractionNum}}{${hFractionDen}}\\right)$? (If the answer is not a whole number, it may be entered as a fraction or a decimal.)`;
-
-    // Fill-in answer must be a plain number or a/b fraction — reduce k/4.
+    // Before: k ran 3 to 10, so the stem showed unreduced constants like 10/4 or even 8/4;
+    // the numerator of the x value was always 1; the explanation did not start with "The
+    // correct answer is", had a colon before the math and rendered mostly as math. Now k is
+    // odd (k/4 is always reduced and never whole), the numerator varies (kept coprime with
+    // the denominator), and the explanation is written in sentences.
     const gcd = (x: number, y: number): number => (y === 0 ? Math.abs(x) : gcd(y, x % y));
-    const g = gcd(kNum, kDen);
-    const ansNum = kNum / g;
-    const ansDen = kDen / g;
-    const correctAnswer = ansDen === 1 ? `${ansNum}` : `${ansNum}/${ansDen}`;
+    const a = getRandomInt(2, 8);
+    const hFractionDen = getRandomInt(2, 7);
+    let hFractionNum: number;
+    do {
+      hFractionNum = getRandomInt(1, hFractionDen - 1);
+    } while (gcd(hFractionNum, hFractionDen) !== 1);
+    const kNum = getRandomElement([3, 5, 7, 9, 11, 13]); // odd, so kNum/4 is reduced
+    const kDen = 4;
+    const hTex = `\\frac{${hFractionNum}}{${hFractionDen}}`;
+    const kTex = `\\frac{${kNum}}{${kDen}}`;
 
-    const explanation = `To find $f\\left(\\frac{${hFractionNum}}{${hFractionDen}}\\right)$, substitute $x = \\frac{${hFractionNum}}{${hFractionDen}}$: $f\\left(\\frac{${hFractionNum}}{${hFractionDen}}\\right) = ${a}\\left(\\frac{${hFractionNum}}{${hFractionDen}} - \\frac{${hFractionNum}}{${hFractionDen}}\\right)^{2} + \\frac{${kNum}}{${kDen}} = ${a}(0)^{2} + \\frac{${kNum}}{${kDen}} = \\frac{${kNum}}{${kDen}}$. This value can be entered as ${correctAnswer}.`;
+    const questionText = `The function $f$ is defined by $f(x)=${a}\\left(${hTex}-x\\right)^{2}+${kTex}$. What is the value of $f\\left(${hTex}\\right)$? (If the answer is not a whole number, it may be entered as a fraction or a decimal.)`;
+
+    const correctAnswer = `${kNum}/${kDen}`;
+    const decimal = (kNum / kDen).toString(); // k/4 with odd k ends in .25 or .75, exact
+
+    const explanation = `The correct answer is $${kTex}$. To find $f\\left(${hTex}\\right)$, substitute $${hTex}$ for $x$ in the definition of $f$. This gives $f\\left(${hTex}\\right) = ${a}\\left(${hTex} - ${hTex}\\right)^{2} + ${kTex}$. The difference inside the parentheses is $0$, and $${a}$ times $0$ squared is $0$, so $f\\left(${hTex}\\right) = 0 + ${kTex} = ${kTex}$. Either ${correctAnswer} or its exact decimal ${decimal} may be entered.`;
 
     return {
       questionText,
