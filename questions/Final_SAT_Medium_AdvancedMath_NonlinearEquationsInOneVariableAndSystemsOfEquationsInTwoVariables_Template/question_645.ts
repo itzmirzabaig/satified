@@ -22,66 +22,80 @@ export const generator_645 = {
    difficulty: "Medium"
  },
  
+ // FIX: the answer was "Exactly two" on every draw, b was always negative and c
+ // always positive, and the explanation gave its reasons in brackets after a
+ // bare letter. Now the equation has two, one or zero real solutions, the signs
+ // vary, and each wrong choice has its own full sentence.
  generate: (): QuestionData => {
-   // STEP 1: Generate quadratic with positive discriminant (2 real solutions)
-   // Factorable form: (x - r1)(x - r2) = x² - (r1+r2)x + r1*r2
-   // Discriminant = sum² - 4*product = (r1+r2)² - 4r1r2 = (r1-r2)² > 0 ONLY when r1 ≠ r2,
-   // so we must force distinct roots or the equation becomes a perfect square (ONE solution).
-   const r1 = getRandomInt(2, 8);
-   let r2 = getRandomInt(2, 8);
-   let guard = 0;
-   while (r2 === r1 && guard++ < 50) {
-     r2 = getRandomInt(2, 8);
+   // STEP 1: Pick how many real solutions the equation has, then build it.
+   const kind = getRandomElement(["Exactly two", "Exactly one", "Zero"]);
+   let b = 0;
+   let c = 0;
+   let solve = "";
+   const signed = (lo: number, hi: number) => getRandomElement([-1, 1]) * getRandomInt(lo, hi);
+   const factor = (r: number) => (r > 0 ? `(x - ${r})` : `(x + ${-r})`);
+
+   if (kind === "Exactly two") {
+     // (x - r1)(x - r2) = 0 with r1 and r2 different. The sum may not be 0 or
+     // 1 in size, so the equation never shows 0x or 1x.
+     let r1 = 3;
+     let r2 = 9;
+     let tries = 0;
+     do {
+       r1 = signed(2, 9);
+       r2 = signed(2, 9);
+     } while ((r1 === r2 || Math.abs(r1 + r2) < 2) && tries++ < 200);
+     if (r1 === r2 || Math.abs(r1 + r2) < 2) { r1 = 3; r2 = 9; }
+     b = -(r1 + r2);
+     c = r1 * r2;
+     solve = `A positive discriminant means there are exactly two distinct real solutions. Factoring confirms this: $${factor(r1)}${factor(r2)} = 0$ gives $x = ${r1}$ and $x = ${r2}$.`;
+   } else if (kind === "Exactly one") {
+     // (x - r)^2 = 0
+     const r = signed(2, 9);
+     b = -2 * r;
+     c = r * r;
+     solve = `A discriminant of 0 means there is exactly one distinct real solution. Factoring confirms this: $${factor(r)}^2 = 0$ gives only $x = ${r}$.`;
+   } else {
+     // c is larger than b^2 / 4, so the discriminant is negative.
+     b = signed(3, 9);
+     c = Math.floor((b * b) / 4) + getRandomInt(1, 8);
+     solve = `A negative discriminant means there are no real solutions, because the quadratic formula would need the square root of a negative number.`;
    }
-   // Deterministic fallback: guarantee distinct roots even in the (astronomically
-   // unlikely) event the bounded retry loop never landed on a different value.
-   if (r2 === r1) {
-     r2 = r1 === 8 ? 2 : r1 + 1;
-   }
-   const sum = r1 + r2;
-   const product = r1 * r2;
-   
-   // STEP 2: Create options
-   const optionsData = [
-     { text: "Exactly two", isCorrect: true },
-     { text: "Exactly one", isCorrect: false },
-     { text: "Zero", isCorrect: false },
-     { text: "Infinitely many", isCorrect: false }
-   ];
-   
+
+   const disc = b * b - 4 * c;
+   const bTerm = b > 0 ? `+ ${b}x` : `- ${-b}x`;
+   const cTerm = c > 0 ? `+ ${c}` : `- ${-c}`;
+   const bIn = b < 0 ? `(${b})` : `${b}`;
+
+   // STEP 2: Create options, each wrong one with its own reason.
+   const reasons: Record<string, string> = {
+     "Exactly two": `an equation with exactly two distinct real solutions has a positive discriminant, and here the discriminant is $${disc}$`,
+     "Exactly one": `an equation with exactly one distinct real solution has a discriminant of 0, and here the discriminant is $${disc}$`,
+     "Zero": `an equation with zero real solutions has a negative discriminant, and here the discriminant is $${disc}$`,
+     "Infinitely many": `a quadratic equation can never have more than two real solutions`
+   };
+   const optionsData = ["Exactly two", "Exactly one", "Zero", "Infinitely many"].map(text => ({
+     text,
+     isCorrect: text === kind,
+     reason: text === kind ? "" : reasons[text]
+   }));
+
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
      ...opt,
      letter: String.fromCharCode(65 + index)
    }));
-   
-   const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-   const correctLetter = correctOption.letter;
-   const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-   
-   // STEP 3: Build explanation
-   const disc = sum * sum - 4 * product;
-   // Map each distractor's REASON to its option TEXT (not to a shuffled position),
-   // so the reason is always mathematically correct for whichever letter it lands on.
-   const reasonByText: Record<string, string> = {
-     "Exactly one": "would require $\\Delta=0$ (a repeated root), but here $\\Delta>0$",
-     "Zero": "would require $\\Delta<0$ (no real roots), but here $\\Delta>0$",
-     "Infinitely many": "is impossible, since a quadratic equation has at most two real solutions"
-   };
-   const distractorText = incorrectOptions
-     .map(o => `${o.letter} is incorrect (${reasonByText[o.text]})`)
-     .join(', ');
 
-   const explanation = `To determine the number of distinct real solutions, use the discriminant: $\\Delta = b^2 - 4ac$. Here, $a=1$, $b=-${sum}$, $c=${product}$. $\\Delta = (-${sum})^2 - 4(1)(${product}) = ${disc} > 0$, so there are exactly two distinct real solutions. Factoring: $(x-${r1})(x-${r2})=0$ gives $x=${r1}$ and $x=${r2}$. Choice ${correctLetter} is correct. ${distractorText}.`;
-   
-   // Format signs properly
-   const bTerm = sum >= 0 ? `-${sum}x` : `+${-sum}x`;
-   const cTerm = product >= 0 ? `+${product}` : `-${-product}`;
-   
+   const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+   const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
+   // STEP 3: Build explanation
+   const explanation = `Choice ${correctOption.letter} is correct. The number of distinct real solutions to an equation of the form $ax^2 + bx + c = 0$ depends on its discriminant, $b^2 - 4ac$. Here $a = 1$, $b = ${b}$, and $c = ${c}$, so the discriminant is $${bIn}^2 - 4(1)(${c}) = ${b * b} ${c > 0 ? '-' : '+'} ${Math.abs(4 * c)} = ${disc}$. ${solve} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
    return {
-     questionText: `$$x^{2}${bTerm}${cTerm}=0$$\nHow many distinct real solutions does the given equation have?`,
+     questionText: `$$x^{2} ${bTerm} ${cTerm} = 0$$\nHow many distinct real solutions does the given equation have?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: "Exactly two",
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
