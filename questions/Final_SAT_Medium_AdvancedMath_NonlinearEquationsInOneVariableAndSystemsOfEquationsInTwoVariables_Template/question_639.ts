@@ -1,13 +1,13 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
 * Question 639
 *
 * Zero-product property on a factored cubic (x - r1)(x - r2)(x - r3) = 0.
-* r2 is negative, r1 and r3 are positive and forced distinct, so the three
-* roots are distinct integers. The question asks for the GREATEST solution so
-* the fill-in answer is a single, uniquely determined integer.
+* The roots are distinct integers with at least one of each sign. The question
+* asks for the greatest or the least solution so the fill-in answer is a single
+* integer.
 *
 * FIXES:
 * - correctAnswer was `roots.join(", ")` (e.g. "4, -2, 1") -> FILLIN_FORMAT,
@@ -29,35 +29,35 @@ export const generator_639 = {
  },
 
  generate: (): QuestionData => {
-   // STEP 1: three distinct integer roots (r2 < 0 < r1, r3; force r1 != r3).
-   const r1 = getRandomInt(2, 6);
-   const r2 = getRandomInt(-5, -2);
-   let r3 = getRandomInt(1, 4);
-   let tries = 0;
-   while (r3 === r1 && tries++ < 50) {
-     r3 = getRandomInt(1, 4);
-   }
+   // STEP 1: three distinct nonzero integer roots, at least one of each sign.
+   // Before, the second factor was always the (x + k) one and the question
+   // always asked for the greatest value, so the answer was only 2 to 6.
+   const pick = () => getRandomInt(1, 9) * getRandomElement([1, -1]);
+   let roots: number[] = [];
+   do {
+     roots = [pick(), pick(), pick()];
+   } while (new Set(roots).size < 3 || Math.max(...roots) < 0 || Math.min(...roots) > 0);
 
    // STEP 2: factors with proper sign handling.
    // subtracting a negative root becomes addition, e.g. root -3 -> (x + 3).
-   const fac = (r: number) => (r >= 0 ? `(x-${r})` : `(x+${Math.abs(r)})`);
-   const factor1 = fac(r1);
-   const factor2 = fac(r2);
-   const factor3 = fac(r3);
+   const bare = (r: number) => (r > 0 ? `x-${r}` : `x+${-r}`);
+   const product = roots.map(r => `(${bare(r)})`).join('');
 
-   // STEP 3: the greatest solution is a single, well-defined integer.
-   const roots = [r1, r2, r3];
-   const answer = Math.max(...roots);
+   // STEP 3: the greatest (or least) solution is a single, well-defined integer.
+   const word = getRandomElement(['greatest', 'least']);
+   const answer = word === 'greatest' ? Math.max(...roots) : Math.min(...roots);
+   const ordered = [...roots].sort((x, y) => x - y);
 
    // Per-factor "set to zero" steps, each a self-contained math segment.
-   const step = (r: number) =>
-     r >= 0 ? `$x-${r}=0$ gives $x=${r}$` : `$x+${Math.abs(r)}=0$ gives $x=${r}$`;
+   const step = (r: number) => `setting $${bare(r)}=0$ gives $x=${r}$`;
 
-   const explanation = `By the Zero Product Property, if a product of factors is zero, at least one factor must be zero. Setting each factor equal to zero: ${step(r1)}, ${step(r2)}, and ${step(r3)}. The solutions are $x=${r1}$, $x=${r2}$, and $x=${r3}$, so the greatest value of $x$ is ${answer}.`;
+   // "The equation above" is now "the given equation", and the explanation
+   // opens with the answer instead of ending with it.
+   const explanation = `The correct answer is ${answer}. By the zero product property, if a product of factors is 0, then at least one of the factors is 0. In the given equation, ${step(roots[0])}, ${step(roots[1])}, and ${step(roots[2])}. From least to greatest, the solutions are $${ordered[0]}$, $${ordered[1]}$, and $${ordered[2]}$, so the ${word} value of $x$ is $${answer}$.`;
 
    return {
-     questionText: `$$${factor1}${factor2}${factor3}=0$$
-What is the greatest value of $x$ that satisfies the equation above?`,
+     questionText: `$$${product}=0$$
+What is the ${word} value of $x$ that satisfies the given equation?`,
      figureCode: null,
      options: [],
      correctAnswer: String(answer),
