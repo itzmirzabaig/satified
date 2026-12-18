@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -24,23 +24,25 @@ export const generator_628 = {
  
  generate: (): QuestionData => {
    // STEP 1: Generate random values
-   // Original uses 38x² = 38(9) where 9 is perfect square
-   // Use double-digit coefficient (30-50 range) and actual perfect square
+   // Original uses 38x^2 = 38(9) where 9 is a perfect square.
+   // FIX: the base was only 2 to 5, so there were just four possible answers; it
+   // now runs to 12. The explanation did not start with "The correct answer is"
+   // and had a colon before the math.
    const coeff = getRandomInt(30, 50); // Double-digit coefficient like 38
-   const base = getRandomInt(2, 5); // 2, 3, 4, or 5
-   const perfectSquare = base * base; // 4, 9, 16, or 25 (NOT random 4-25)
-   
+   const base = getRandomInt(2, 12);
+   const perfectSquare = base * base;
+
    // STEP 2: Calculate answer
-   // coeff * x² = coeff * perfectSquare => x² = perfectSquare => x = ±base
+   // coeff * x^2 = coeff * perfectSquare => x^2 = perfectSquare => x = base or -base
    const negativeSolution = -base;
-   
+
    // STEP 3: Return question data
    return {
      questionText: `$$${coeff}x^2 = ${coeff}(${perfectSquare})$$ What is the negative solution to the given equation?`,
      figureCode: null,
      options: [],
      correctAnswer: negativeSolution.toString(),
-     explanation: `To solve the given equation for $x$, start with $${coeff}x^2 = ${coeff}(${perfectSquare})$. Divide both sides by $${coeff}$ to get $x^2 = ${perfectSquare}$. Take the square root of both sides: $x = \\pm ${base}$. The question asks for the negative solution, so the answer is $${negativeSolution}$. The other solution, $${base}$, is not negative.`
+     explanation: `The correct answer is $${negativeSolution}$. Dividing both sides of the given equation by $${coeff}$ yields $x^2 = ${perfectSquare}$. Taking the square root of both sides of this equation yields $x = ${base}$ or $x = ${negativeSolution}$, since $(${negativeSolution})^2 = ${perfectSquare}$ as well. Therefore, the negative solution to the given equation is $${negativeSolution}$.`
    };
  }
 };
