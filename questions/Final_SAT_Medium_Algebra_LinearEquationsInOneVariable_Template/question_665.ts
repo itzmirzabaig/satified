@@ -21,47 +21,58 @@ export const generator_665 = {
     difficulty: "Medium"
   },
 
+  // Fixed: the wrong choices had no reasons, two of them multiplied by a made up "2t"
+  // that matches no student slip, totals of 1,000 or more had no comma, and one
+  // context read "a construction equipment". Each wrong choice is now a real slip.
   generate: (): QuestionData => {
-    // STEP 1: Generate values
-    const baseCost = getRandomInt(500, 1200);
-    const hourlyRate = getRandomInt(30, 80);
-    const thresholdHours = getRandomInt(2, 4);
+    const item = getRandomElement(['fishing boat', 'party venue', 'banquet hall', 'recording studio', 'moving truck', 'backhoe']);
+    const baseCost = 5 * getRandomInt(50, 240);
+    const hourlyRate = 5 * getRandomInt(6, 17);
+    const threshold = getRandomInt(2, 5);
     const extraHours = getRandomInt(2, 6);
     const totalCost = baseCost + hourlyRate * extraHours;
 
-    // Math expressions live inside $...$; every currency amount uses \$ so no
-    // bare $ can pair with a math delimiter.
-    const correctText = `$${baseCost} + ${hourlyRate}(t - ${thresholdHours}) = ${totalCost}$`;
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => fmt(n).replace(/,/g, '{,}');
+    const base = tex(baseCost);
+    const total = tex(totalCost);
+
     const optionsData = [
-      { text: `$${baseCost}(t - ${thresholdHours}) + ${hourlyRate}t = ${totalCost}$`, isCorrect: false },
-      { text: `$${baseCost}(${thresholdHours}t) + ${hourlyRate}t = ${totalCost}$`, isCorrect: false },
-      { text: `$${baseCost} + ${hourlyRate}(t - ${thresholdHours}) = ${totalCost}$`, isCorrect: true },
-      { text: `$${baseCost} + ${hourlyRate}(${thresholdHours}t) = ${totalCost}$`, isCorrect: false }
+      {
+        text: `$${base} + ${hourlyRate}(t - ${threshold}) = ${total}$`,
+        isCorrect: true,
+        reason: ''
+      },
+      {
+        text: `$${base} + ${hourlyRate}t = ${total}$`,
+        isCorrect: false,
+        reason: `this equation charges \\$${hourlyRate} for all $t$ hours, but the first ${threshold} hours are already covered by the \\$${fmt(baseCost)}`
+      },
+      {
+        text: `$${base} + ${hourlyRate}(t + ${threshold}) = ${total}$`,
+        isCorrect: false,
+        reason: `this equation adds the first ${threshold} hours to $t$ instead of subtracting them, so it charges \\$${hourlyRate} for ${2 * threshold} hours too many`
+      },
+      {
+        text: `$${base}(t - ${threshold}) + ${hourlyRate}t = ${total}$`,
+        isCorrect: false,
+        reason: `this equation charges the \\$${fmt(baseCost)} again for each additional hour, but that amount is paid only once`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-
-    // Context
-    const contexts = [
-      ["fishing boat", "rent", "hour"],
-      ["construction equipment", "rent", "hour"],
-      ["party venue", "rent", "hour"]
-    ];
-    const [item, verb, timeUnit] = getRandomElement(contexts);
-    const timeUnits = `${timeUnit}s`;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `The cost to ${verb} a ${item} from a certain company is \\$${baseCost} for the first ${thresholdHours} ${timeUnits} and an additional \\$${hourlyRate} per ${timeUnit} for each ${timeUnit} after the first ${thresholdHours} ${timeUnits}. If the total cost to ${verb} the ${item} for \\(t\\) ${timeUnits}, where \\(t > ${thresholdHours}\\), is \\$${totalCost}, which equation represents this situation?`,
+      questionText: `The cost to rent a ${item} from a certain company is \\$${fmt(baseCost)} for the first ${threshold} hours and an additional \\$${hourlyRate} per hour for each hour after the first ${threshold} hours. If the total cost to rent the ${item} for $t$ hours, where $t > ${threshold}$, is \\$${fmt(totalCost)}, which equation represents this situation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The cost consists of a flat fee of \\$${baseCost} for the first ${thresholdHours} ${timeUnits} plus \\$${hourlyRate} for each additional ${timeUnit}. If \\(t\\) represents the total number of ${timeUnits}, then \\(t - ${thresholdHours}\\) represents the number of additional ${timeUnits}. Multiplying the additional ${timeUnits} by the rate and adding the flat fee gives the total cost, so the equation is \\(${baseCost} + ${hourlyRate}(t - ${thresholdHours}) = ${totalCost}\\). The other choices misplace the base fee or multiply it by the time, which does not match the described pricing.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The first ${threshold} hours cost \\$${fmt(baseCost)} in all. If $t$ is the total number of hours, then $t - ${threshold}$ is the number of hours after the first ${threshold} hours. Each of those hours costs \\$${hourlyRate}, so they add $${hourlyRate}(t - ${threshold})$ dollars to the cost. The total cost is \\$${fmt(totalCost)}, so the equation is $${base} + ${hourlyRate}(t - ${threshold}) = ${total}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
