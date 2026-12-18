@@ -44,7 +44,9 @@ export const generator_603 = {
       figureCode: null,
       options: [], // Fill-in-the-blank
       correctAnswer: `${result}`,
-      explanation: `To find $f(${x})$, substitute $x = ${x}$ into the function: $f(${x}) = ${coeff}(${x})^3 + ${constant} = ${coeff}(${x*x*x}) + ${constant} = ${coeff * x*x*x} + ${constant} = ${result}$.`
+      // Before: the explanation did not open with the answer, as every student produced
+      // response explanation should
+      explanation: `The correct answer is ${result}. To find $f(${x})$, substitute $x = ${x}$ into the function: $f(${x}) = ${coeff}(${x})^3 + ${constant} = ${coeff}(${x*x*x}) + ${constant} = ${coeff * x*x*x} + ${constant} = ${result}$.`
     };
   }
 };
