@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 
@@ -13,20 +13,29 @@ export const generator_616 = {
   },
 
   generate: (): QuestionData => {
-    const w = getRandomInt(6, 15);
+    // Before: the place was always a volleyball court with a random area such as 392 square
+    // meters (a real one is always 18 m by 9 m, or 162 square meters), and one wrong choice was
+    // "twice the length", which is not a student slip. Now the place is one that can have any
+    // size, and that choice is w^2 / 2 (dividing by 2 instead of taking the square root).
+    // w is even so that w^2 / 2 is a whole number.
+    const place = getRandomElement(['garden', 'playground', 'courtyard', 'parking lot']);
+    const w = 2 * getRandomInt(4, 15);
     const area = 2 * w * w;
     const length = 2 * w;
+    const wSq = w * w;
+    const half = wSq / 2;
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const m = (n: number) => fmt(n).replace(/,/g, '{,}');
 
-    const questionText = `A rectangular volleyball court has an area of ${area} square meters. If the length of the court is twice the width, what is the width of the court, in meters?`;
+    const questionText = `A rectangular ${place} has an area of ${fmt(area)} square meters. If the length of the ${place} is twice the width, what is the width of the ${place}, in meters?`;
 
-    // Distractors are pairwise distinct from w and from each other for every
-    // w in [6, 15]: 2w, 4w, and w^2 (w^2 = 4w only at w = 4, w^2 = 2w only at
-    // w = 2, both outside the range).
+    // w, 2w, w^2 / 2 and w^2 are distinct for every w in the range
+    // (w^2 / 2 = 2w only at w = 4, w^2 = 2w only at w = 2).
     const optionsData = [
-      { text: `${w}`, isCorrect: true },
-      { text: `${length}`, isCorrect: false, reason: `it is the length of the court (twice the width), not the width` },
-      { text: `${2 * length}`, isCorrect: false, reason: `it is twice the length of the court` },
-      { text: `${w * w}`, isCorrect: false, reason: `it is the value of $w^2$; the square root was not taken to find the width` }
+      { text: `${w}`, isCorrect: true, reason: '' },
+      { text: `${length}`, isCorrect: false, reason: `${length} is the length of the ${place} in meters, which is twice the width` },
+      { text: `${fmt(half)}`, isCorrect: false, reason: `${fmt(half)} comes from dividing $w^2 = ${m(wSq)}$ by $2$ instead of taking its square root` },
+      { text: `${fmt(wSq)}`, isCorrect: false, reason: `${fmt(wSq)} is the value of $w^2$, which leaves out taking the square root to find $w$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -39,7 +48,7 @@ export const generator_616 = {
     const correctAnswer = `${w}`;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. Let $w$ be the width of the court, in meters. Since the length is twice the width, the area of the court is $(2w)(w) = 2w^2$ square meters. Setting the area expression equal to ${area} and dividing both sides by 2 gives $w^2 = ${w * w}$, so $w = \\sqrt{${w * w}} = ${w}$. The width of the court is ${w} meters. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Let $w$ be the width of the ${place}, in meters. Since the length is twice the width, the area of the ${place} is $(2w)(w) = 2w^2$ square meters, so $2w^2 = ${m(area)}$. Dividing both sides by $2$ gives $w^2 = ${m(wSq)}$. A width is positive, so $w = \\sqrt{${m(wSq)}} = ${w}$. The width of the ${place} is ${w} meters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
