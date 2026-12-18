@@ -1,9 +1,9 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 622
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [exponents: 2-5, coefficients: 2-4, variable combinations]
  * - Difficulty factors: [Exponent rules, power of a product, power of a power, combining exponents]
@@ -11,6 +11,15 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Must use power of a power rule: (a^m)^n = a^(mn), clean integer results]
  * - Question type: [Exponent simplification→Multiple Choice Text]
  * - Figure generation: [None - exponent manipulation]
+ *
+ * REVIEW FIX:
+ * - Two wrong choices mixed two slips at once (coefficient times the power,
+ *   plus a second mistake with the exponents), so only the correct choice had
+ *   the right coefficient. Each wrong choice now comes from one slip: adding
+ *   exponents, leaving the coefficient alone, or multiplying the coefficient
+ *   by the power.
+ * - The reasons named no values; each one now starts with its expression.
+ * - Options are wrapped in $...$ and the explanation is plain sentences.
  */
 
 export const generator_622 = {
@@ -21,86 +30,59 @@ export const generator_622 = {
     skill: "Equivalent Expressions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate base expression: (a * x^m * y^n)^p
-    // Bounded retry: the "add exponents / multiply coefficient" distractor
-    // collides with the correct answer exactly when coeff*outer == coeff^outer
-    // AND xExp+outer == xExp*outer AND yExp+outer == yExp*outer — i.e. the
-    // single draw (2x^2y^2)^2, where both give 4x^4y^4. Reject that draw.
-    // (No other pair of options can collide: distractor B keeps the raw
-    // coefficient, distractor C keeps the raw exponents, and outerExp >= 2.)
-    let coeff = 3, xExp = 1, yExp = 1, outerExp = 2; // safe fallback: 9x^2y^2 vs 6x^3y^3, 3x^2y^2, 6xy
-    let tries = 0;
-    while (tries++ < 50) {
-      const c = getRandomInt(2, 4);      // Inner coefficient
-      const xe = getRandomInt(1, 3);     // Inner x exponent
-      const ye = getRandomInt(1, 2);     // Inner y exponent
-      const oe = getRandomInt(2, 3);     // Outer exponent (power)
-      const collides =
-        c * oe === Math.pow(c, oe) &&
-        xe + oe === xe * oe &&
-        ye + oe === ye * oe;
-      if (collides) continue;
-      coeff = c; xExp = xe; yExp = ye; outerExp = oe;
+    // (c x^m y^n)^p, redrawn until all four choices differ:
+    //   c * p === c ** p only for (c, p) = (2, 2)
+    //   m + p === m * p only for m = p = 2 (and the same for n)
+    let c = 3, m = 2, n = 1, p = 3;
+    for (let tries = 0; tries < 200; tries++) {
+      const cc = getRandomInt(2, 5);
+      const mm = getRandomInt(1, 4);
+      const nn = getRandomInt(1, 4);
+      const pp = getRandomInt(2, 3);
+      if (cc * pp === Math.pow(cc, pp)) continue;
+      if (mm + pp === mm * pp && nn + pp === nn * pp) continue;
+      c = cc; m = mm; n = nn; p = pp;
       break;
     }
-    
-    // STEP 2: Calculate resulting exponents
-    const resultCoeff = Math.pow(coeff, outerExp);  // coefficient^outerExp
-    const resultXExp = xExp * outerExp;             // Multiply exponents
-    const resultYExp = yExp * outerExp;             // Multiply exponents
-    
-    // STEP 3: Format expressions
-    const innerX = xExp === 1 ? 'x' : `x^{${xExp}}`;
-    const innerY = yExp === 1 ? 'y' : `y^{${yExp}}`;
-    const originalExpr = `(${coeff}${innerX}${innerY})^{${outerExp}}`;
-    
-    const resultX = resultXExp === 1 ? 'x' : `x^{${resultXExp}}`;
-    const resultY = resultYExp === 1 ? 'y' : `y^{${resultYExp}}`;
-    const correctAnswer = `${resultCoeff}${resultX}${resultY}`;
-    
-    // STEP 4: Generate distractors
-    
-    // Distractor A: Adds exponents instead of multiplying (common error)
-    const wrongXExpA = xExp + outerExp;
-    const wrongYExpA = yExp + outerExp;
-    const wrongXA = wrongXExpA === 1 ? 'x' : `x^{${wrongXExpA}}`;
-    const wrongYA = wrongYExpA === 1 ? 'y' : `y^{${wrongYExpA}}`;
-    const distractorA = `${coeff * outerExp}${wrongXA}${wrongYA}`;  // Also wrong coeff
-    
-    // Distractor B: Only applies outer exponent to variables, not coefficient
-    const distractorB = `${coeff}${resultX}${resultY}`;
-    
-    // Distractor C: Multiplies coefficient by outer exp but keeps inner exponents
-    const distractorC = `${coeff * outerExp}${innerX}${innerY}`;
-    
-    // Create options
+
+    const pw = (v: string, e: number) => (e === 1 ? v : `${v}^{${e}}`);
+    const monomial = (k: number, ex: number, ey: number) => `${k}${pw('x', ex)}${pw('y', ey)}`;
+
+    const coeff = Math.pow(c, p);
+    const inner = monomial(c, m, n);
+    const original = `(${inner})^{${p}}`;
+    const answer = monomial(coeff, m * p, n * p);
+
+    const addedExponents = monomial(coeff, m + p, n + p);
+    const coeffAlone = monomial(c, m * p, n * p);
+    const coeffTimesPower = monomial(c * p, m * p, n * p);
+
+    const sumText = `$${m} + ${p} = ${m + p}$ and $${n} + ${p} = ${n + p}$`;
+
     const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "results from adding exponents instead of multiplying them, and incorrectly calculates the coefficient" },
-      { text: correctAnswer, isCorrect: true },
-      { text: distractorB, isCorrect: false, reason: "fails to raise the coefficient to the outer power" },
-      { text: distractorC, isCorrect: false, reason: "multiplies the coefficient by the outer exponent but fails to multiply the variable exponents" }
+      { text: `$${answer}$`, isCorrect: true, reason: '' },
+      { text: `$${addedExponents}$`, isCorrect: false, reason: `$${addedExponents}$ is the result of adding the exponents, ${sumText}, instead of multiplying them` },
+      { text: `$${coeffAlone}$`, isCorrect: false, reason: `$${coeffAlone}$ is the result of raising the variables to the power of $${p}$ but leaving the coefficient $${c}$ unchanged` },
+      { text: `$${coeffTimesPower}$`, isCorrect: false, reason: `$${coeffTimesPower}$ is the result of multiplying the coefficient by $${p}$, $${c} \\cdot ${p} = ${c * p}$, instead of raising it to the power of $${p}$` }
     ];
-    
-    // STEP 5: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 6: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. Using the power of a product rule and power of a power rule:\n\n$$(${coeff}${innerX}${innerY})^{${outerExp}} = (${coeff})^{${outerExp}} \\cdot (${innerX})^{${outerExp}} \\cdot (${innerY})^{${outerExp}} = ${resultCoeff} \\cdot ${resultX} \\cdot ${resultY} = ${correctAnswer}$$\n\nChoice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
+
+    const explanation = `Choice ${correctOption.letter} is correct. When a product is raised to a power, each factor is raised to that power. The coefficient becomes $${c}^{${p}} = ${coeff}$. When a power is raised to another power, the exponents are multiplied, so the exponent of $x$ becomes $${m} \\cdot ${p} = ${m * p}$ and the exponent of $y$ becomes $${n} \\cdot ${p} = ${n * p}$. Therefore, $${original} = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `Which of the following is equivalent to $${originalExpr}$?`,
+      questionText: `Which of the following is equivalent to $${original}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
