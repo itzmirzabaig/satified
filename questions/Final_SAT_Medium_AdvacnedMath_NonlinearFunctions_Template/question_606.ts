@@ -37,7 +37,10 @@ export const generator_606 = {
     // initial * growthFactor is exact to 2 decimal places.
     const year0 = initial.toFixed(2);
     const year1 = (initial * growthFactor).toFixed(2);
-    const year2 = (initial * growthFactor * growthFactor).toFixed(2);
+    // Year 2 is rounded in whole numbers: 600(1.005)^2 = 606.015 used to come out as 606.01.
+    const centsTimes10000 = initial * Math.round(growthFactor * 1000) ** 2;
+    const year2 = (Math.round(centsTimes10000 / 10000) / 100).toFixed(2);
+    const year2Sign = centsTimes10000 % 10000 === 0 ? '=' : '\\approx';
 
     // STEP 3: Build table code
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">Time (years)</th><th style="border: 1px solid currentColor; padding: 8px;">Total amount (dollars)</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">0</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${year0}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">1</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${year1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">2</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${year2}</td></tr></tbody></table>`;
@@ -49,10 +52,12 @@ export const generator_606 = {
     const rateStr = rate.toFixed(3);
 
     const optionsData = [
-      { text: `$d=${rateStr}(1+${initial})^t$`, isCorrect: false, reason: "swaps the roles of the initial amount and the growth rate" },
-      { text: `$d=${initial}(1+${rateStr})^t$`, isCorrect: true },
-      { text: `$d=(1+${rateStr})^t$`, isCorrect: false, reason: `is missing the initial amount of ${initial} dollars` },
-      { text: `$d=(1+${initial})^t$`, isCorrect: false, reason: `uses the initial amount ${initial} in place of the growth rate` }
+      // Before: the reasons never tested the equations against the table. Now each one also says
+      // what the equation gives at t = 0, where the table shows the initial amount.
+      { text: `$d=${rateStr}(1+${initial})^t$`, isCorrect: false, reason: `switches the initial amount and the growth rate. At $t = 0$ it gives ${rateStr} dollars, not ${initial} dollars` },
+      { text: `$d=${initial}(1+${rateStr})^t$`, isCorrect: true, reason: '' },
+      { text: `$d=(1+${rateStr})^t$`, isCorrect: false, reason: `leaves out the initial amount. At $t = 0$ it gives 1 dollar, not ${initial} dollars` },
+      { text: `$d=(1+${initial})^t$`, isCorrect: false, reason: `puts the initial amount, ${initial}, where the growth rate belongs. At $t = 0$ it gives 1 dollar, not ${initial} dollars` }
     ];
 
     // STEP 6: Shuffle and assign letters
@@ -67,7 +72,7 @@ export const generator_606 = {
 
     // STEP 7: Build explanation with dynamic letters
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. An exponential relationship has the form $d = P(1+r)^t$, where $P$ is the initial amount and $r$ is the growth rate. At $t=0$ the table shows $d=${initial}$, so $P=${initial}$. Checking $t=1$: $d = ${initial}(1+${rateStr})^1 = ${initial} \\times ${growthFactor.toFixed(3)} = ${year1}$, which matches the table. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. An exponential relationship has the form $d = P(1+r)^t$, where $P$ is the initial amount and $r$ is the growth rate. At $t=0$ the table shows $d=${initial}$, so $P=${initial}$. At $t=1$ the table shows $d=${year1}$, so $1+r = \\frac{${year1}}{${initial}} = ${growthFactor.toFixed(3)}$ and $r = ${rateStr}$. Therefore, $d = ${initial}(1+${rateStr})^t$. Check $t=2$: $${initial}(${growthFactor.toFixed(3)})^2 ${year2Sign} ${year2}$, which matches the table. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`).join(' ')}`;
 
     // STEP 8: Return question data
     return {
