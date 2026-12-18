@@ -30,7 +30,9 @@ export const generator_592 = {
     
     const correctAnswer = initialHeight.toString();
     
-    const explanation = `The height from which the egg was thrown is the initial height when $t=0$. Substituting $t=0$: $h = -${gravityCoeff}(0)^{2} + ${velocityCoeff}(0) + ${initialHeight} = ${initialHeight}$ meters.`;
+    // Before: the explanation did not start with "The correct answer is N." and did not say why
+    // the coefficient of t is not the height. Now it does both.
+    const explanation = `The correct answer is ${initialHeight}. The egg is thrown at time $t = 0$, so the height from which it was thrown is the value of $h$ when $t = 0$. Substituting $0$ for $t$ gives $h = -${gravityCoeff}(0)^{2} + ${velocityCoeff}(0) + ${initialHeight} = ${initialHeight}$. Therefore, the egg was thrown from a height of ${initialHeight} meters. The coefficient ${velocityCoeff} is not the height, because the term $${velocityCoeff}t$ equals $0$ when $t = 0$.`;
     
     return {
       questionText,
