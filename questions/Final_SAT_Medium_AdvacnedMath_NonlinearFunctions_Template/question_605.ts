@@ -13,7 +13,9 @@ export const generator_605 = {
   },
   
   generate: (): QuestionData => {
-    const coeff5 = getRandomInt(1, 3);
+    // Before: the x^5 coefficient could be 1, so a third of the draws printed "1x^5"; the explanation
+    // wrote "= 0 + 0 + 14" and did not open with the answer.
+    const coeff5 = getRandomInt(2, 4);
     const coeff1 = getRandomInt(5, 15);
     const constant = getRandomInt(10, 30);
     
@@ -26,7 +28,7 @@ export const generator_605 = {
       figureCode: null,
       options: [],
       correctAnswer: `${b}`,
-      explanation: `To find $b$, evaluate $f(0)$: $f(0) = ${coeff5}(0)^5 + ${coeff1}(0) + ${constant} = 0 + 0 + ${constant} = ${b}$. Since the point is $(0, b)$, we have $b = ${b}$.`
+      explanation: `The correct answer is ${b}. Since the graph of $y = f(x)$ passes through the point $(0, b)$, the value of $b$ is $f(0)$. Substituting $0$ for $x$ gives $f(0) = ${coeff5}(0)^5 + ${coeff1}(0) + ${constant}$. The first two terms are both equal to 0, so $f(0) = ${constant}$. Therefore, $b = ${b}$.`
     };
   }
 };
