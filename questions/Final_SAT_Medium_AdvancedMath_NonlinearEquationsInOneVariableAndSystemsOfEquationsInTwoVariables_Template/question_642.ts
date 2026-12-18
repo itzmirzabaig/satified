@@ -23,50 +23,36 @@ export const generator_642 = {
  },
 
  generate: (): QuestionData => {
-   // Quadratic in the form  w^2 + (2b)w - c = 0.
-   //   A = 1, B = 2b, C = -c
-   //   Discriminant D = (2b)^2 - 4(1)(-c) = 4b^2 + 4c = 4(b^2 + c)
-   //   sqrt(D) = 2*sqrt(b^2 + c)
-   //   w = (-2b +/- 2*sqrt(b^2+c)) / 2 = -b +/- sqrt(b^2 + c)
-   //
-   // ANSWER-FIRST CONSTRUCTION: we choose the simplified radical form
-   // sqrt(b^2 + c) = kRad * sqrt(mRad) with mRad square-free and kRad >= 2,
-   // so the radical genuinely simplifies (mirrors the original -6 + 2*sqrt(19),
-   // where sqrt(76) = 2*sqrt(19)).  Setting inside = kRad^2 * mRad guarantees:
-   //   - inside is never a perfect square (mRad square-free, mRad > 1),
-   //   - c = inside - b^2 is a clean positive integer.
+   // ANSWER-FIRST CONSTRUCTION: the solutions are  first +/- kRad*sqrt(mRad)
+   // with mRad square-free and kRad >= 2, so the radical genuinely simplifies.
+   // The equation is then  w^2 - 2*first*w + (first^2 - kRad^2*mRad) = 0.
+   //   Discriminant D = 4*kRad^2*mRad, so sqrt(D) = 2*kRad*sqrt(mRad).
+   // Before, the middle term was always positive, the constant was always
+   // negative and the keyed solution always had a plus sign. The explanation
+   // put the letter after the work, and one wrong choice just dropped the -b
+   // term; it is now the numerator before dividing by 2.
    const squareFree = [2, 3, 5, 6, 7, 10, 11, 13, 14, 15];
-
-   let b = 0, kRad = 0, mRad = 0, inside = 0, c = 0;
-   let tries = 0;
+   let half = 0, kRad = 0, mRad = 0, con = 0;
    do {
-     b = getRandomInt(4, 9);          // middle coefficient is 2b (8..18)
-     kRad = getRandomInt(2, 3);       // radical coefficient, >= 2 so it simplifies
+     half = getRandomInt(2, 9);
+     kRad = getRandomInt(2, 4);
      mRad = getRandomElement(squareFree);
-     inside = kRad * kRad * mRad;     // = b^2 + c  (never a perfect square)
-     c = inside - b * b;              // constant term (subtracted in the equation)
-   } while (c < 5 && tries++ < 50);
+     con = half * half - kRad * kRad * mRad;
+   } while (Math.abs(con) < 2 || Math.abs(con) > 99);
+   const first = half * getRandomElement([1, -1]);
+   const pm = getRandomElement(['+', '-']);
 
-   // Safety fallback if the bounded loop never found c >= 5 (keeps render finite).
-   if (c < 5) {
-     b = 5; kRad = 2; mRad = 15; inside = kRad * kRad * mRad; c = inside - b * b; // 60 - 25 = 35
-   }
-
-   const twoB = 2 * b;
-   const disc = 4 * inside;           // = (2b)^2 + 4c
-
-   // Correct simplified solution: -b + kRad*sqrt(mRad)
-   const correctText = `$-${b}+${kRad}\\sqrt{${mRad}}$`;
+   const B = -2 * first;
+   const disc = 4 * kRad * kRad * mRad;       // = B^2 - 4*con, never a perfect square
+   const signed = (n: number) => `${n > 0 ? '+' : '-'}${Math.abs(n)}`;
+   const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+   const sol = (f: number, k: number) => `${f}${pm}${k === 1 ? '' : k}\\sqrt{${mRad}}`;
 
    const optionsData = [
-     // Wrong sign on the -b term: +b + kRad*sqrt(mRad)
-     { text: `$${b}+${kRad}\\sqrt{${mRad}}$`, isCorrect: false },
-     // Dropped the -b term entirely: kRad*sqrt(mRad)
-     { text: `$${kRad}\\sqrt{${mRad}}$`, isCorrect: false },
-     // Forgot to keep the coefficient when simplifying: -b + sqrt(mRad)
-     { text: `$-${b}+\\sqrt{${mRad}}$`, isCorrect: false },
-     // Correct
-     { text: correctText, isCorrect: true }
+     { text: `$${sol(first, kRad)}$`, isCorrect: true, reason: '' },
+     { text: `$${sol(-first, kRad)}$`, isCorrect: false, reason: `$${sol(-first, kRad)}$ comes from using $b$ instead of $-b$ in the numerator of the quadratic formula` },
+     { text: `$${sol(first, 1)}$`, isCorrect: false, reason: `$${sol(first, 1)}$ comes from leaving out the factor of $${kRad}$ when simplifying the radical` },
+     { text: `$${sol(2 * first, 2 * kRad)}$`, isCorrect: false, reason: `$${sol(2 * first, 2 * kRad)}$ is only the numerator of the quadratic formula, before dividing by $2a=2$` }
    ];
 
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -75,25 +61,15 @@ export const generator_642 = {
    }));
 
    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-   const correctLetter = correctOption.letter;
-   const wrongSign = shuffledOptions.find(o => o.text === `$${b}+${kRad}\\sqrt{${mRad}}$`)!.letter;
-   const droppedB = shuffledOptions.find(o => o.text === `$${kRad}\\sqrt{${mRad}}$`)!.letter;
-   const notSimplified = shuffledOptions.find(o => o.text === `$-${b}+\\sqrt{${mRad}}$`)!.letter;
+   const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-   const explanation = `Use the quadratic formula on $w^2+${twoB}w-${c}=0$ with $a=1$, $b=${twoB}$, $c=-${c}$: ` +
-     `$w=\\frac{-${twoB}\\pm\\sqrt{${twoB}^2-4(1)(-${c})}}{2}=\\frac{-${twoB}\\pm\\sqrt{${disc}}}{2}$. ` +
-     `Factor the discriminant: $\\sqrt{${disc}}=\\sqrt{4\\cdot${inside}}=2\\sqrt{${inside}}$, and $\\sqrt{${inside}}=\\sqrt{${kRad * kRad}\\cdot${mRad}}=${kRad}\\sqrt{${mRad}}$. ` +
-     `So $w=\\frac{-${twoB}\\pm 2\\cdot${kRad}\\sqrt{${mRad}}}{2}=-${b}\\pm${kRad}\\sqrt{${mRad}}$. ` +
-     `Choice ${correctLetter} gives $-${b}+${kRad}\\sqrt{${mRad}}$, which is one of these solutions, so Choice ${correctLetter} is correct. ` +
-     `Choice ${wrongSign} has the wrong sign on the $-${b}$ term. ` +
-     `Choice ${droppedB} drops the $-${b}$ entirely. ` +
-     `Choice ${notSimplified} fails to carry the factor of ${kRad} out of the radical.`;
+   const explanation = `Choice ${correctOption.letter} is correct. By the quadratic formula, the solutions to $aw^2+bw+c=0$ are $w=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$. In the given equation, $a=1$, $b=${B}$, and $c=${con}$. The value under the square root is $b^2-4ac=${par(B)}^2-4(1)(${con})=${disc}$, so $w=\\frac{${2 * first}\\pm\\sqrt{${disc}}}{2}$. Since $${disc}=${4 * kRad * kRad}\\cdot${mRad}$, it follows that $\\sqrt{${disc}}=${2 * kRad}\\sqrt{${mRad}}$. Dividing both terms of the numerator by 2 gives $w=${first}\\pm${kRad}\\sqrt{${mRad}}$. One of these solutions is $${sol(first, kRad)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
    return {
-     questionText: `$$w^2+${twoB}w-${c}=0$$\nWhich of the following is a solution to the given equation?`,
+     questionText: `$$w^2${signed(B)}w${signed(con)}=0$$\nWhich of the following is a solution to the given equation?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: correctText,
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
