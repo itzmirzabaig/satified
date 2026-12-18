@@ -84,7 +84,7 @@ export const generator_577 = {
         <circle cx="${gx(0).toFixed(1)}" cy="${gy(yIntercept).toFixed(1)}" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5" />
         <text x="${(gx(0) + 8).toFixed(1)}" y="${(gy(yIntercept) + 4).toFixed(1)}" text-anchor="start" font-size="11" fill="currentColor">(0, ${yIntercept})</text>
         <circle cx="${gx(h).toFixed(1)}" cy="${gy(k).toFixed(1)}" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5" />
-        <text x="${gx(h).toFixed(1)}" y="${(gy(k) + 16).toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor">(${h}, ${k})</text>
+        <text x="${gx(h).toFixed(1)}" y="${(gy(k) - 10).toFixed(1)}" text-anchor="middle" font-size="11" fill="currentColor">(${h}, ${k})</text>
         ${xTicks.join('')}
         <text x="${(margin.left + plotW / 2).toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="11" fill="currentColor">Months after end of November 2012</text>
         <text transform="rotate(-90, 12, ${height / 2})" x="12" y="${height / 2}" text-anchor="middle" font-size="11" fill="currentColor">Active projects</text>
@@ -94,9 +94,9 @@ export const generator_577 = {
     const questionText = `The graph shown models the number of active projects a company was working on $x$ months after the end of November 2012, for values of $x$ from 0 to 6. According to the model, what is the predicted number of active projects the company was working on at the end of November 2012?`;
 
     const optionsData = [
-      { text: `0`, isCorrect: false, reason: `this is the value of $x$ that represents the end of November 2012, not the predicted number of active projects` },
-      { text: `${k}`, isCorrect: false, reason: `this is the minimum value of the model, shown at the labeled vertex $(${h}, ${k})$, not the value of the model at $x = 0$` },
-      { text: `${endValue}`, isCorrect: false, reason: `this is the predicted number of active projects 6 months after the end of November 2012, not at $x = 0$` },
+      { text: `0`, isCorrect: false, reason: `0 is the value of $x$ that represents the end of November 2012, not the predicted number of active projects` },
+      { text: `${k}`, isCorrect: false, reason: `${k} is the minimum value of the model, at the labeled vertex $(${h}, ${k})$, which is ${h} months after the end of November 2012, not at $x = 0$` },
+      { text: `${endValue}`, isCorrect: false, reason: `${endValue} is the value of the model at $x = 6$, the predicted number of active projects 6 months after the end of November 2012, not at $x = 0$` },
       { text: `${yIntercept}`, isCorrect: true, reason: `` }
     ];
 
@@ -110,7 +110,11 @@ export const generator_577 = {
     const correctAnswer = correctOption.text;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. The graph models the number of active projects $x$ months after the end of November 2012, so the end of November 2012 corresponds to $x = 0$. The value of the model at $x = 0$ is the y-intercept of the graph, which is the labeled point $(0, ${yIntercept})$. Therefore, the predicted number of active projects the company was working on at the end of November 2012 is ${yIntercept}. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. The graph models the number of active projects $x$ months after the end of November 2012, so the end of November 2012 corresponds to $x = 0$. The value of the model at $x = 0$ is the $y$-intercept of the graph, which is the labeled point $(0, ${yIntercept})$. Therefore, the predicted number of active projects the company was working on at the end of November 2012 is ${yIntercept}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+    // Fixed (review): reasons were joined with "is incorrect;" and began with
+    // "this is" instead of the value; "y-intercept" was plain text. The vertex
+    // label now sits above the vertex, since below it the label could cross the
+    // x-axis when k = 2 and the y-axis runs up to about 30.
 
     return {
       questionText: questionText,
