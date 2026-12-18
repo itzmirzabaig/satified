@@ -26,11 +26,29 @@ export const generator_612 = {
     //  - correct starts with valNeg1 > 0; distractor 1 starts with -val1 < 0
     //  - distractor 2 starts with val1 = valNeg1*base^2 >= 4*valNeg1 > valNeg1
     //  - distractor 3 starts with initial - base = base(valNeg1 - 1) > valNeg1 for valNeg1 >= 3
+    // Before: the stem asked for "tables" but each choice was a run of plain text
+    // ("x: -1, 0, 1; q(x): ...") with hyphens for minus signs, and the reasons were joined
+    // with semicolons and did not name their values. Now each choice is a real table
+    // (same style as Q1221) with every value in math, and each reason names the values
+    // and the slip that produces them.
+    const cell = 'border: 1px solid currentColor; padding: 6px; text-align: center;';
+    const table = (ys: number[]) =>
+      `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; font-size: 0.9em; width: 100%;">` +
+      `<thead><tr><th style="${cell}">$x$</th><th style="${cell}">$q(x)$</th></tr></thead><tbody>` +
+      [-1, 0, 1].map((x, i) => `<tr><td style="${cell}">$${x}$</td><td style="${cell}">$${ys[i]}$</td></tr>`).join('') +
+      `</tbody></table>`;
+    const list = (ys: number[]) => `$${ys[0]}$, $${ys[1]}$, and $${ys[2]}$`;
+
+    const timesX = [-val1, 0, val1];
+    const reversed = [val1, initial, valNeg1];
+    const linear = [initial - base, initial, initial + base];
+    const right = [valNeg1, initial, val1];
+
     const optionsData = [
-      { text: `$x$: -1, 0, 1; $q(x)$: -${val1}, 0, ${val1}`, isCorrect: false, reason: `it wrongly gives $q(0) = 0$ and a negative value at $x = -1$, but $q(x) = ${initial}(${base}^x)$ is positive for every value of $x$` },
-      { text: `$x$: -1, 0, 1; $q(x)$: ${val1}, ${initial}, ${valNeg1}`, isCorrect: false, reason: `it reverses the order of the values, showing exponential decay instead of exponential growth` },
-      { text: `$x$: -1, 0, 1; $q(x)$: ${initial - base}, ${initial}, ${initial + base}`, isCorrect: false, reason: `it treats the function as linear, adding ${base} for each increase of 1 in $x$ instead of multiplying by ${base}` },
-      { text: `$x$: -1, 0, 1; $q(x)$: ${valNeg1}, ${initial}, ${val1}`, isCorrect: true }
+      { text: table(timesX), isCorrect: false, reason: `the values ${list(timesX)} come from treating $${base}^x$ as $${base}x$, so that $q(x) = ${initial}(${base}x) = ${val1}x$, but $${base}^x$ means ${base} raised to the power $x$` },
+      { text: table(reversed), isCorrect: false, reason: `the values ${list(reversed)} come from dividing by ${base} each time $x$ increases by 1, which describes $q(x) = ${initial}(${base}^{-x})$ instead of $q(x) = ${initial}(${base}^x)$` },
+      { text: table(linear), isCorrect: false, reason: `the values ${list(linear)} come from adding ${base} each time $x$ increases by 1 instead of multiplying by ${base}, which treats $q$ as a linear function` },
+      { text: table(right), isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -38,12 +56,12 @@ export const generator_612 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `$x$: -1, 0, 1; $q(x)$: ${valNeg1}, ${initial}, ${val1}`;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctLetter = correctOption.letter;
+    const correctAnswer = correctOption.text;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. Substituting $x = -1$ into $q(x) = ${initial}(${base}^x)$ gives $q(-1) = \\frac{${initial}}{${base}} = ${valNeg1}$. Substituting $x = 0$ gives $q(0) = ${initial}(1) = ${initial}$. Substituting $x = 1$ gives $q(1) = ${initial}(${base}) = ${val1}$. The table in Choice ${correctLetter} matches these values. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Substituting $x = -1$ into $q(x) = ${initial}(${base}^x)$ gives $q(-1) = ${initial}(${base}^{-1}) = \\frac{${initial}}{${base}} = ${valNeg1}$. Substituting $x = 0$ gives $q(0) = ${initial}(1) = ${initial}$. Substituting $x = 1$ gives $q(1) = ${initial}(${base}) = ${val1}$. The table in choice ${correctLetter} matches these values. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
