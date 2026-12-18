@@ -23,48 +23,54 @@ export const generator_640 = {
  },
  
  generate: (): QuestionData => {
-   // STEP 1: Generate three roots (two positive, one negative for negative product)
-   const r1 = getRandomInt(2, 6);
-   const r2 = getRandomInt(2, 6);
-   const r3 = getRandomInt(-5, -2);
-   
-   const product = r1 * r2 * r3;
-   const sum = r1 + r2 + r3;
-   
-   // STEP 2: Create options
+   // STEP 1: three solutions with at least one of each sign.
+   // Before, the two positive solutions could be equal, as in
+   // (x-4)(x-4)(x+2)=0, which has only two solutions, so their product was not
+   // the keyed answer. The product was also always negative. Now the three
+   // solutions are always different and the product takes either sign.
+   const pick = () => getRandomInt(2, 8) * getRandomElement([1, -1]);
+   let r1 = 0, r2 = 0, r3 = 0, product = 0, sum = 0, partial = 0;
+   do {
+     r1 = pick();
+     r2 = pick();
+     r3 = pick();
+     product = r1 * r2 * r3;
+     sum = r1 + r2 + r3;
+     partial = r1 * r2;
+   } while (
+     new Set([r1, r2, r3].map(Math.abs)).size < 3 ||
+     Math.max(r1, r2, r3) < 0 || Math.min(r1, r2, r3) > 0 ||
+     sum === 0 || new Set([product, -product, sum, partial]).size < 4
+   );
+
+   const bare = (r: number) => (r > 0 ? `x-${r}` : `x+${-r}`);
+   const par = (n: number) => `(${n})`;
+
+   // STEP 2: options
    const optionsData = [
-     { text: `$${-product}$`, isCorrect: false, type: "sign_error" }, // Sign error
-     { text: `$${sum}$`, isCorrect: false, type: "sum" }, // Sum instead of product
-     { text: `$${r1 * r2}$`, isCorrect: false, type: "partial" }, // Partial product
-     { text: `$${product}$`, isCorrect: true, type: "correct" }
+     { text: `$${product}$`, isCorrect: true, reason: '' },
+     { text: `$${-product}$`, isCorrect: false, reason: `$${-product}$ is the product of $${-r1}$, $${-r2}$, and $${-r3}$, the numbers inside the factors, which have the opposite signs of the solutions` },
+     { text: `$${sum}$`, isCorrect: false, reason: `$${sum}$ is the sum of the solutions, not their product` },
+     { text: `$${partial}$`, isCorrect: false, reason: `$${partial}$ is the product of only $${r1}$ and $${r2}$, which leaves out the solution $${r3}$` }
    ];
-   
+
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
      ...opt,
      letter: String.fromCharCode(65 + index)
    }));
-   
-   const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-   const correctLetter = correctOption.letter;
 
-   // Identify each distractor by its actual type in the shuffled order, so the
-   // explanation's reason always matches the letter the student sees.
-   const signErrorLetter = shuffledOptions.find(opt => opt.type === "sign_error").letter;
-   const sumLetter = shuffledOptions.find(opt => opt.type === "sum").letter;
-   const partialLetter = shuffledOptions.find(opt => opt.type === "partial").letter;
+   const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+   const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
    // STEP 3: Build explanation
-   const factor1 = `(x-${r1})`;
-   const factor2 = `(x-${r2})`;
-   const factor3 = r3 >= 0 ? `(x-${r3})` : `(x+${Math.abs(r3)})`;
+   const step = (r: number) => `setting $${bare(r)}=0$ gives $x=${r}$`;
+   const explanation = `Choice ${correctOption.letter} is correct. If a product of factors is 0, then at least one of the factors is 0. In the given equation, ${step(r1)}, ${step(r2)}, and ${step(r3)}. The product of the solutions is $${par(r1)}${par(r2)}${par(r3)}=${product}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
-   const explanation = `The solutions are $x=${r1}$, $x=${r2}$, and $x=${r3}$. Their product is $(${r1})(${r2})(${r3}) = ${product}$, so Option ${correctLetter} is correct. Option ${signErrorLetter} ($${-product}$) has the wrong sign, dropping the negative from the root $x=${r3}$. Option ${sumLetter} ($${sum}$) is the sum of the solutions, not their product. Option ${partialLetter} ($${r1 * r2}$) is only the product of the two positive solutions.`;
-   
    return {
-     questionText: `What is the product of the solutions to the equation $${factor1}${factor2}${factor3}=0$?`,
+     questionText: `What is the product of the solutions to the equation $(${bare(r1)})(${bare(r2)})(${bare(r3)})=0$?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: product.toString(),
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
