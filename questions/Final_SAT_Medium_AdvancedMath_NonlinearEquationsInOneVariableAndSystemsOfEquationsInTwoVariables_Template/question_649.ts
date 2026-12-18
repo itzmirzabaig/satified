@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,25 +22,28 @@ export const generator_649 = {
    difficulty: "Medium"
  },
  
+ // FIX: the question asked for x - 1 on every draw, and the explanation did not
+ // open with the answer. Now the expression varies (x - 4, x + 3, ...) and the
+ // explanation starts with the correct answer.
  generate: (): QuestionData => {
-   // STEP 1: Generate random values matching original magnitude
-   // Original uses |4x - 4| = 112, asks for positive value of x-1
-   // Generalize: |ax - a| = C where C is divisible by a
-   const a = getRandomInt(2, 6); // Coefficient inside absolute value
-   const result = a * getRandomInt(20, 35); // Triple-digit divisible by a (e.g., 112 = 4*28)
-   
-   // STEP 2: Calculate answer
-   // |ax - a| = result => |a(x-1)| = result => a|x-1| = result => |x-1| = result/a
-   const absValue = result / a;
-   // Positive value of x-1 is absValue
-   
-   // STEP 3: Return question data
+   // STEP 1: |ax + am| = C, where C is a multiple of a, asks for the positive
+   // value of x + m (m may be negative). Original: |4x - 4| = 112, x - 1.
+   const a = getRandomInt(2, 6);
+   const m = getRandomElement([-1, 1]) * getRandomInt(1, 7);
+   const answer = getRandomInt(15, 35); // |x + m|, a whole number
+   const result = a * answer;
+
+   const sign = m < 0 ? '-' : '+';
+   const expr = `x ${sign} ${Math.abs(m)}`;
+   const inside = `${a}x ${sign} ${a * Math.abs(m)}`;
+
+   // STEP 2: Return question data
    return {
-     questionText: `If $|${a}x - ${a}| = ${result}$, what is the positive value of $x - 1$?`,
+     questionText: `If $|${inside}| = ${result}$, what is the positive value of $${expr}$?`,
      figureCode: null,
      options: [], // Fill-in-the-blank
-     correctAnswer: absValue.toString(),
-     explanation: `The given equation is $|${a}x - ${a}| = ${result}$. Factoring out $${a}$ from the term inside the absolute value brackets yields $|${a}(x - 1)| = ${result}$. Using the property $|ab| = |a| \\cdot |b|$, we can separate the constants: $|${a}| \\cdot |x - 1| = ${result}$, so $${a} \\cdot |x - 1| = ${result}$. Divide both sides by $${a}$: $|x - 1| = ${absValue}$. This means that $x - 1$ is either $${absValue}$ or $-${absValue}$. The question asks for the positive value of $x - 1$. Therefore, the positive value of $x - 1$ is $${absValue}$.`
+     correctAnswer: answer.toString(),
+     explanation: `The correct answer is ${answer}. The value inside the absolute value bars has a common factor of ${a}, so the given equation can be written as $|${a}(${expr})| = ${result}$. The absolute value of a product is the product of the absolute values, so $${a} \\cdot |${expr}| = ${result}$. Dividing both sides by ${a} gives $|${expr}| = ${answer}$. This means that $${expr} = ${answer}$ or $${expr} = -${answer}$. The question asks for the positive value of $${expr}$, which is ${answer}.`
    };
  }
 };
