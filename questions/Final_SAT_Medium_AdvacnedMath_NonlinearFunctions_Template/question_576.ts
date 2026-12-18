@@ -34,17 +34,21 @@ export const generator_576 = {
     const K = (m * v * v) / 2;        // kinetic energy, exact integer
 
     // STEP 2: Build question text
-    const questionText = `An object's kinetic energy, in joules, is equal to the product of one-half the object's mass, in kilograms, and the square of the object's speed, in meters per second. What is the speed, in meters per second, of an object with a mass of ${m} kilograms and a kinetic energy of ${K} joules?`;
+    const questionText = `An object's kinetic energy, in joules, is equal to the product of half the object's mass, in kilograms, and the square of the object's speed, in meters per second. What is the speed, in meters per second, of an object with a mass of ${m} kilograms and a kinetic energy of ${K} joules?`;
 
     // STEP 3: Create options with tracking.
     // Collision-free by construction for v >= 4 and m >= 2:
     //   v < v²/2 < v² < m·v² = 2K, so all four values are always distinct.
     const optionsData = [
       { text: `${v}`, isCorrect: true, reason: "" },
-      { text: `${(v * v) / 2}`, isCorrect: false, reason: `this is $\\frac{K}{m} = ${(v * v) / 2}$, the result of dividing by the mass without first multiplying by 2 and without taking the square root` },
-      { text: `${v * v}`, isCorrect: false, reason: `this is $v^2 = ${v * v}$; the square root was not taken` },
-      { text: `${2 * K}`, isCorrect: false, reason: `this is $mv^2 = ${2 * K}$, which is twice the kinetic energy, not the speed` }
+      { text: `${(v * v) / 2}`, isCorrect: false, reason: `${(v * v) / 2} is $\\frac{${K}}{${m}}$, the result of dividing the kinetic energy by the mass without first multiplying by 2 and without taking the square root` },
+      { text: `${v * v}`, isCorrect: false, reason: `${v * v} is the value of $v^2$, the square of the speed; the square root was not taken` },
+      { text: `${2 * K}`, isCorrect: false, reason: `${2 * K} is $2(${K})$, the value of $mv^2$, which is twice the kinetic energy; it was not divided by the mass of ${m} and the square root was not taken` }
     ];
+    // Fixed: the stem said "one-half" (hyphenated), the reasons were joined with
+    // "is incorrect;" and began with "this is", and the explanation said
+    // "multiplying both sides by 2 and dividing by 2" when m = 2. Now the stem says
+    // "half", each reason starts with its value, and the steps are separate.
 
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -58,7 +62,7 @@ export const generator_576 = {
 
     // STEP 5: Build explanation with dynamic letters and live values
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. Kinetic energy is given by $K = \\frac{1}{2}mv^2$, where $m$ is the mass in kilograms and $v$ is the speed in meters per second. Substituting $K = ${K}$ and $m = ${m}$ gives $\\frac{1}{2}(${m})v^2 = ${K}$. Multiplying both sides by 2 and dividing by ${m} gives $v^2 = \\frac{2(${K})}{${m}} = ${v * v}$. Taking the positive square root gives $v = ${v}$ meters per second. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Kinetic energy is given by $K = \\frac{1}{2}mv^2$, where $m$ is the mass in kilograms and $v$ is the speed in meters per second. Substituting $K = ${K}$ and $m = ${m}$ gives $\\frac{1}{2}(${m})v^2 = ${K}$. Multiplying both sides by 2 gives $${m}v^2 = ${2 * K}$, and dividing both sides by ${m} gives $v^2 = \\frac{${2 * K}}{${m}} = ${v * v}$. Taking the positive square root gives $v = ${v}$ meters per second. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     // STEP 6: Return question data
     return {
