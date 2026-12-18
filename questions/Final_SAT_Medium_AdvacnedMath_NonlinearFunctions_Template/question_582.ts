@@ -10,9 +10,9 @@ import type { QuestionData } from '../../study/types';
  * - Type: Exponential function table evaluation
  * - Number ranges: base coefficient a in [2,5], shift b in [1,5]; x = 1,2,3
  *   giving y values in [11,43]
- * - Difficulty: Medium - evaluating an exponential function at a table value
- * - Distractor patterns: forgot the shift, forgot the coefficient, added
- *   instead of multiplied
+ * - Difficulty: Medium - choosing the exponential equation that fits a table
+ * - Distractor patterns: line through the first two rows, coefficient and
+ *   constant swapped, doubling from the first row
  * - Figure generation: HTML table showing (x, y) for x = 1, 2, 3
  */
 
@@ -26,9 +26,18 @@ export const generator_582 = {
   },
 
   generate: (): QuestionData => {
+    // Fixed: the stem gave the equation and asked for y when x = 3, but the
+    // table already showed the row x = 3, so the answer could be read off the
+    // table; the reasons named no values. Now (as in the original SAT item) the
+    // student must find which equation relates y to x. Each wrong equation is
+    // a real slip that matches some rows but fails one: the line through the
+    // first two rows, the coefficient and constant swapped (a never equals b),
+    // and assuming y doubles from the first row.
     // Coefficient and shift for y = a(2^x) + b
     const a = getRandomInt(2, 5);
-    const b = getRandomInt(1, 5);
+    // b starts at 2 so the swapped choice never shows a coefficient of 1
+    let b = getRandomInt(2, 6);
+    while (b === a) b = getRandomInt(2, 6);
 
     // Table values for x = 1, 2, 3
     const y1 = a * Math.pow(2, 1) + b;
@@ -38,24 +47,20 @@ export const generator_582 = {
     // Build the table the stem refers to (encodes the actual values).
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">$x$</th><th style="border: 1px solid currentColor; padding: 8px;">$y$</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">1</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">2</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y2}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">3</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y3}</td></tr></tbody></table>`;
 
-    const questionText = `The table shows three values of $x$ and their corresponding values of $y$ for the equation $y=${a}(2)^{x}+${b}$. What is the value of $y$ when $x=3$?`;
+    const questionText = `The table shows three values of $x$ and their corresponding values of $y$. Which of the following equations relates $y$ to $x$?`;
 
-    const correctAnswer = y3.toString();
+    const correctAnswer = `$y=${a}(2)^{x}+${b}$`;
 
-    // Distractors from common errors. Across a in [2,5], b in [1,5] each is
-    // distinct from the correct answer and from one another:
-    //   d1 = 8a      (differs from y3 = 8a + b by b >= 1)
-    //   d2 = a + b   (<= 10, well below y3 >= 17)
-    //   d3 = 8 + b   (equals y3 only if a = 1, but a >= 2)
-    const distractor1 = (a * Math.pow(2, 3)).toString();       // forgot to add the shift b
-    const distractor2 = (a + b).toString();                     // added instead of multiplied
-    const distractor3 = (Math.pow(2, 3) + b).toString();        // dropped the coefficient a
+    // Each wrong equation fits some rows of the table but not all of them.
+    const lin = (x: number) => 2 * a * x + b;          // line through rows x = 1 and x = 2
+    const swp = (x: number) => b * Math.pow(2, x) + a;  // coefficient and constant swapped
+    const dbl = (x: number) => y1 * Math.pow(2, x - 1); // y doubles from the first row
 
     const optionsData = [
-      { text: distractor1, isCorrect: false, reason: "forgets to add the constant term" },
-      { text: distractor2, isCorrect: false, reason: "adds the coefficient and constant instead of multiplying" },
-      { text: distractor3, isCorrect: false, reason: "drops the coefficient of the power" },
-      { text: correctAnswer, isCorrect: true }
+      { text: `$y=${2 * a}x+${b}$`, isCorrect: false, reason: `$y=${2 * a}x+${b}$ is the line through the first two rows, $(1, ${y1})$ and $(2, ${y2})$, but when $x=3$ it gives $${2 * a}(3)+${b}=${lin(3)}$, not ${y3}` },
+      { text: `$y=${b}(2)^{x}+${a}$`, isCorrect: false, reason: `$y=${b}(2)^{x}+${a}$ swaps the coefficient and the constant, and when $x=1$ it gives $${b}(2)+${a}=${swp(1)}$, not ${y1}` },
+      { text: `$y=${y1}(2)^{x-1}$`, isCorrect: false, reason: `$y=${y1}(2)^{x-1}$ assumes that $y$ doubles each time $x$ increases by 1, but when $x=2$ it gives $${y1}(2)=${dbl(2)}$, not ${y2}` },
+      { text: correctAnswer, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -66,7 +71,7 @@ export const generator_582 = {
     const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. Substituting $x=3$ into $y=${a}(2)^{x}+${b}$: $y=${a}(2)^{3}+${b}=${a}(8)+${b}=${a * 8}+${b}=${y3}$, which matches the table. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. An equation relates $y$ to $x$ only if every row of the table makes it true. Substituting each value of $x$ into $y=${a}(2)^{x}+${b}$ gives $${a}(2)+${b}=${y1}$ when $x=1$, $${a}(2)^{2}+${b}=${y2}$ when $x=2$, and $${a}(2)^{3}+${b}=${y3}$ when $x=3$. These are the values of $y$ in the table. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText,
