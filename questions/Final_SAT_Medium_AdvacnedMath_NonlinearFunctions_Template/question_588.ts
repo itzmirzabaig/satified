@@ -14,14 +14,22 @@ export const generator_588 = {
     const initial = getRandomInt(2, 8) * 10000;
     const doublingTime = getRandomInt(400, 1200);
     
-    // Fixed: \\frac instead of \\\\frac
-    const questionText = `The function $f(t) = ${initial}(2)^{\\frac{t}{${doublingTime}}}$ gives the number of bacteria in a population $t$ minutes after an initial observation. How much time, in minutes, does it take for the number of bacteria in the population to double?`;
-    
+    // Before: the initial count (20000 to 80000) had no comma in math, and the reasons named
+    // no values. Now {,} in math and each reason starts with its value and names the slip.
+    const initTex = initial.toLocaleString('en-US').replace(/,/g, '{,}');
+    const initTxt = initial.toLocaleString('en-US');
+    // Doubling times of 1,000 and up also get commas (1,063 in text, 1{,}063 in math).
+    const dTxt = doublingTime.toLocaleString('en-US');
+    const dTex = dTxt.replace(/,/g, '{,}');
+    const d2Txt = (2 * doublingTime).toLocaleString('en-US');
+    const d2Tex = d2Txt.replace(/,/g, '{,}');
+    const questionText = `The function $f(t) = ${initTex}(2)^{\\frac{t}{${dTex}}}$ gives the number of bacteria in a population $t$ minutes after an initial observation. How much time, in minutes, does it take for the number of bacteria in the population to double?`;
+
     const optionsData = [
-      { text: `$2$`, isCorrect: false, reason: "confuses the base (growth factor) with the time" },
-      { text: `$${doublingTime}$`, isCorrect: true },
-      { text: `$${2 * doublingTime}$`, isCorrect: false, reason: "incorrectly doubles the doubling time, which would be the time to quadruple" },
-      { text: `$${initial}$`, isCorrect: false, reason: "confuses the initial population with the doubling time" }
+      { text: `$2$`, isCorrect: false, reason: `2 is the growth factor in the base of the power, not the time it takes to double` },
+      { text: `$${dTex}$`, isCorrect: true, reason: '' },
+      { text: `$${d2Tex}$`, isCorrect: false, reason: `${d2Txt} is twice the doubling time, which is when the exponent equals 2 and the population has quadrupled` },
+      { text: `$${initTex}$`, isCorrect: false, reason: `${initTxt} is the number of bacteria at the initial observation, not a time` }
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -31,11 +39,10 @@ export const generator_588 = {
     
     const correctOption = shuffledOptions.find(opt => opt.isCorrect);
     const correctLetter = correctOption!.letter;
-    const correctAnswer = `${doublingTime}`;
+    const correctAnswer = `$${dTex}$`; // same text as the correct option, so the grader matches it
     
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    // Fixed: \\frac instead of \\\\frac throughout
-    const explanation = `Choice ${correctLetter} is correct. The function is of the form $f(t) = a(2)^{\\frac{t}{d}}$, where $a$ is the initial amount and $d$ is the doubling time period. The population doubles when the factor $(2)^{\\frac{t}{${doublingTime}}}$ becomes $2^1 = 2$. For the factor to be $2$, the exponent $\\frac{t}{${doublingTime}}$ must equal $1$. Solving $\\frac{t}{${doublingTime}} = 1$ yields $t = ${doublingTime}$. Therefore, it takes ${doublingTime} minutes for the population to double. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. At $t = 0$, the population is $f(0) = ${initTex}(2)^{0} = ${initTex}$. The population has doubled when the factor $(2)^{\\frac{t}{${dTex}}}$ equals $2$, which happens when the exponent $\\frac{t}{${dTex}}$ equals $1$. Solving $\\frac{t}{${dTex}} = 1$ gives $t = ${dTex}$, and then $f(${dTex}) = ${initTex}(2) = ${(2 * initial).toLocaleString('en-US').replace(/,/g, '{,}')}$, which is twice the initial count. Therefore, it takes ${dTxt} minutes for the population to double. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
     
     return {
       questionText: questionText,
