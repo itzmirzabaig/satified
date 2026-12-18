@@ -22,35 +22,44 @@ export const generator_581 = {
   },
   
   generate: (): QuestionData => {
-    const a = getRandomInt(15, 25); // constant in numerator
+    // Fixed: the numbers 19 and 5 in f never changed and an unused constant was
+    // drawn; a shift of 5 down gave "+ 0"; options had no $...$; two wrong
+    // choices subtracted the vertical shift inside the numerator (not a real
+    // slip, and one combined two slips) and no reason named a value. Now c and
+    // k vary, the constant term stays positive, the wrong choices are the
+    // left shift, the upward shift and the two shifts swapped (h differs from
+    // v so they are distinct), each with its values named.
+    const c = getRandomInt(10, 25);
+    const k = getRandomInt(7, 12);
     const verticalShift = getRandomInt(2, 5);
-    const horizontalShift = getRandomInt(3, 6);
-    
-    const c = 19; // from original
-    const k = 5;  // from original
-    
-    const questionText = `The function $f$ is defined by $f(x)=\\frac{a-${c}}{x}+${k}$, where $a$ is a constant. The graph of $y=f(x)$ in the $xy$-plane is translated $${verticalShift}$ units down and $${horizontalShift}$ units to the right to produce the graph of $y = g(x)$. Which equation defines function $g$?`;
-    
-    const correctFormula = `g(x) = \\frac{a-${c}}{x-${horizontalShift}} + ${k - verticalShift}`;
-    
+    let horizontalShift = getRandomInt(2, 6);
+    while (horizontalShift === verticalShift) horizontalShift = getRandomInt(2, 6);
+    const h = horizontalShift;
+    const v = verticalShift;
+
+    const questionText = `The function $f$ is defined by $f(x)=\\frac{a-${c}}{x}+${k}$, where $a$ is a constant. The graph of $y=f(x)$ in the $xy$-plane is translated ${v} units down and ${h} units to the right to produce the graph of $y = g(x)$. Which equation defines function $g$?`;
+
+    const g = (den: string, kk: number) => `$g(x) = \\frac{a-${c}}{${den}} + ${kk}$`;
+    const correctFormula = g(`x-${h}`, k - v);
+
     const optionsData = [
-      { text: `g(x) = \\frac{a-${c}}{x+${horizontalShift}} + ${k - verticalShift}`, isCorrect: false, reason: "shifts left instead of right" },
-      { text: `g(x) = \\frac{a-${c}}{x-${horizontalShift}} + ${k - verticalShift}`, isCorrect: true },
-      { text: `g(x) = \\frac{a-${c + verticalShift}}{x+${horizontalShift}} + ${k}`, isCorrect: false, reason: "shifts left and incorrectly modifies numerator" },
-      { text: `g(x) = \\frac{a-${c + verticalShift}}{x-${horizontalShift}} + ${k}`, isCorrect: false, reason: "incorrectly modifies numerator instead of subtracting from constant term" }
+      { text: correctFormula, isCorrect: true, reason: '' },
+      { text: g(`x+${h}`, k - v), isCorrect: false, reason: `$x + ${h}$ in the denominator moves the graph ${h} units to the left, not to the right` },
+      { text: g(`x-${h}`, k + v), isCorrect: false, reason: `${k + v} is $${k} + ${v}$, which moves the graph ${v} units up instead of down` },
+      { text: g(`x-${v}`, k - h), isCorrect: false, reason: `$x - ${v}$ and the constant ${k - h}, which is $${k} - ${h}$, swap the two translations, moving the graph ${v} units to the right and ${h} units down` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
-    const explanation = `Choice ${correctLetter} is correct. Translating right by ${horizontalShift} replaces $x$ with $(x-${horizontalShift})$. Translating down by ${verticalShift} subtracts ${verticalShift} from the function. Starting from $f(x)=\\frac{a-${c}}{x}+${k}$, we get $g(x)=\\frac{a-${c}}{(x-${horizontalShift})}+${k}-${verticalShift}=\\frac{a-${c}}{x-${horizontalShift}}+${k-verticalShift}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
+
+    const explanation = `Choice ${correctLetter} is correct. Translating a graph ${h} units to the right replaces $x$ with $x-${h}$ in the definition of the function. Translating a graph ${v} units down subtracts ${v} from every output of the function. Starting from $f(x)=\\frac{a-${c}}{x}+${k}$, this gives $g(x)=\\frac{a-${c}}{x-${h}}+${k}-${v}$, which is $g(x)=\\frac{a-${c}}{x-${h}}+${k - v}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText,
       figureCode: null,
