@@ -28,11 +28,14 @@ export const generator_557 = {
     
     const correctAnswer = `$(w+${diff})$`;
     
+    // Fixed: reasons named no values ("it represents the area, not a dimension") and
+    // the explanation wrote "Area = length × width" outside math. Now each reason
+    // starts with its expression and the explanation is in math.
     const optionsData = [
-      { text: `$w(w+${diff})$`, isCorrect: false, reason: "represents the area, not a dimension" },
-      { text: `$w$`, isCorrect: false, reason: "represents the width, not the length" },
-      { text: `$${diff}$`, isCorrect: false, reason: "represents only the difference, not the full length" },
-      { text: `$(w+${diff})$`, isCorrect: true }
+      { text: `$w(w+${diff})$`, isCorrect: false, reason: `$w(w+${diff})$ is the whole expression for the area $A$, which is the length times the width, not the length alone` },
+      { text: `$w$`, isCorrect: false, reason: `$w$ is the width of the cutting board, the factor the length is multiplied by, not the length` },
+      { text: `$${diff}$`, isCorrect: false, reason: `${diff} is how many centimeters longer the length is than the width; the length itself is $w+${diff}$` },
+      { text: `$(w+${diff})$`, isCorrect: true, reason: '' }
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -44,7 +47,7 @@ export const generator_557 = {
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
     
-    const explanation = `Choice ${correctLetter} is correct. Area = length × width. Since area = $w(w+${diff})$ and width = $w$, the length must be $(w+${diff})$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. The area of a rectangle is its length times its width. The area of the cutting board is $A=w(w+${diff})$, and its width is $w$. So $w(w+${diff})$ is the width $w$ times $(w+${diff})$, which means the length is $(w+${diff})$ centimeters. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
     
     return {
       questionText,
