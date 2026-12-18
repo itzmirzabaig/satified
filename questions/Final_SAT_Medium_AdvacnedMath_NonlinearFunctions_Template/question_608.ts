@@ -11,34 +11,40 @@ export const generator_608 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
     const tNice = getRandomInt(10, 20);
     const h0 = 16 * tNice * tNice;
-    
-    const wrongA = (tNice / 2).toFixed(2);
-    
-    const questionText = `The function $h(t) = -16t^2 + b$ estimates an object's height, in feet, above the ground $t$ seconds after the object is dropped, where $b$ is a constant. The function estimates that the object is $${h0}$ feet above the ground when it is dropped at $t = 0$. Approximately how many seconds after being dropped does the function estimate the object will hit the ground?`;
-    
+    // Before: heights of 1,600 and up printed without a comma, the stem said "approximately" for an
+    // exact whole answer with .00 on every choice, and two wrong choices were half the answer and 7
+    // times the answer ("conceptual or calculation errors"). Now each wrong choice is a real slip:
+    // stopping at t^2, skipping the division by 16, or dividing the square root by 16 instead of 4.
+    const h0Math = h0.toLocaleString('en-US').replace(/,/g, '{,}');
+    const tSq = tNice * tNice;
+    const sqrtH0 = 4 * tNice;
+    const quarter = tNice / 4;
+
+    const questionText = `The function $h(t) = -16t^2 + b$ estimates an object's height, in feet, above the ground $t$ seconds after the object is dropped, where $b$ is a constant. The function estimates that the object is $${h0Math}$ feet above the ground when it is dropped at $t = 0$. How many seconds after being dropped does the function estimate the object will hit the ground?`;
+
     const optionsData = [
-      { text: `$${wrongA}$`, isCorrect: false, reason: `this would be the time at which the height is $${Math.round(-16 * Math.pow(tNice/2, 2) + h0)}$ feet, not when it hits the ground` },
-      { text: `$${tNice.toFixed(2)}$`, isCorrect: true },
-      { text: `$${(tNice * 7).toFixed(2)}$`, isCorrect: false, reason: "results from conceptual or calculation errors" },
-      { text: `$${(tNice * tNice).toFixed(2)}$`, isCorrect: false, reason: "this equals $t^2$, not $t$" }
+      { text: `$${tNice}$`, isCorrect: true, reason: '' },
+      { text: `$${tSq}$`, isCorrect: false, reason: `$${tSq}$ is the value of $t^2$, so it leaves out taking the square root to find $t$` },
+      { text: `$${sqrtH0}$`, isCorrect: false, reason: `$${sqrtH0}$ is the square root of $${h0Math}$, which skips dividing by $16$ before taking the square root` },
+      { text: `$${quarter}$`, isCorrect: false, reason: `$${quarter}$ comes from taking the square root of $${h0Math}$ and then dividing by $16$, but $\\sqrt{${h0Math} \\div 16}$ equals $\\sqrt{${h0Math}} \\div 4$, not $\\sqrt{${h0Math}} \\div 16$` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `${tNice.toFixed(2)}`;
-    
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctLetter = correctOption.letter;
+    const correctAnswer = correctOption.text;
+
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. When the object hits the ground, $h(t) = 0$. Substituting $h(t) = -16t^2 + ${h0}$: $0 = -16t^2 + ${h0}$. Adding $16t^2$ to both sides: $16t^2 = ${h0}$. Dividing by 16: $t^2 = ${h0/16}$. Taking the square root: $t = ${Math.sqrt(h0/16)} = ${tNice}$. Therefore, the object hits the ground after approximately ${tNice.toFixed(2)} seconds. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
-    
+    const explanation = `Choice ${correctLetter} is correct. At $t = 0$, $h(0) = b$, so $b = ${h0Math}$ and $h(t) = -16t^2 + ${h0Math}$. The object hits the ground when $h(t) = 0$, so $0 = -16t^2 + ${h0Math}$. Adding $16t^2$ to both sides gives $16t^2 = ${h0Math}$. Dividing both sides by $16$ gives $t^2 = ${tSq}$. Since $t$ is a time after the drop, it is positive, so $t = \\sqrt{${tSq}} = ${tNice}$. The function estimates that the object hits the ground $${tNice}$ seconds after it is dropped. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: questionText,
       figureCode: null,
