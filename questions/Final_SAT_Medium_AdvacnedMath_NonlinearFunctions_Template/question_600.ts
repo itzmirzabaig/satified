@@ -1,18 +1,18 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 
 
 /**
  * Question 600
- * 
- * ORIGINAL ANALYSIS:
- * - Number ranges: [y = 4(2^x), y-intercept (0,4), points (1,8), (2,16), (3,32), (4,64)]
- * - Difficulty factors: [Graph matching for exponential, key points verification]
- * - Distractor patterns: [A/B: decreasing functions, C: wrong base or scale]
- * - Constraints: [Must pass through (0,4) and double each x increment]
- * - Question type: [Figure→Multiple Choice Text]
- * - Figure generation: [Mafs Graph]
+ *
+ * Before: the stem asked "Which of the following is the graph", but the figure above the choices
+ * already showed the correct graph (dots only, with odd tick labels such as 78 and 152), and the
+ * choices were sentences ("Graph of a decreasing exponential function."), two of them saying the
+ * same thing. Now there is no figure in the stem; the four choices are graphs drawn as SVG, each
+ * a real slip: the correct y = c(b^x), the coefficient and base switched y = b(c^x), the
+ * product taken first y = (cb)^x, and the reciprocal base y = c(1/b)^x. Each graph labels two of
+ * its points so it can be checked against the equation.
  */
 
 export const generator_600 = {
@@ -23,125 +23,114 @@ export const generator_600 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: y = 4(2^x)
-    // Randomize: coefficient (2-6), base (2 or 3)
-    const coeff = getRandomInt(2, 6); // 2 to 6
-    const base = getRandomInt(2, 3); // 2 or 3
-    
-    // STEP 2: Calculate key points
-    const y0 = coeff;
-    const y1 = coeff * base;
-    const y2 = coeff * base * base;
-    const y3 = coeff * Math.pow(base, 3);
-    const y4 = coeff * Math.pow(base, 4);
-    const maxY = y4 * 1.1;
-    
-    // STEP 3: Build Mafs code
-    const _svg_0 = maxY;
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 400 300" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=_svg_0;
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      let s='';
-      // Border
-      s+='<rect x="'+P+'" y="'+P+'" width="'+(W-2*P)+'" height="'+(H-2*P)+'" fill="none" stroke="currentColor" stroke-width="0.5" opacity="0.3"/>';
-      // X axis
-      const y0=Math.max(ymin,Math.min(ymax,0));
-      s+='<line x1="'+P+'" y1="'+my(y0)+'" x2="'+(W-P)+'" y2="'+my(y0)+'" stroke="currentColor" stroke-width="1.5"/>';
-      // Y axis
-      const x0=Math.max(xmin,Math.min(xmax,0));
-      s+='<line x1="'+mx(x0)+'" y1="'+P+'" x2="'+mx(x0)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
-      // X tick labels
-      const xstep=Math.ceil((xmax-xmin)/8);
-      for(let x=Math.ceil(xmin/xstep)*xstep;x<=xmax;x+=xstep){
-        s+='<line x1="'+mx(x)+'" y1="'+my(y0)+'" x2="'+mx(x)+'" y2="'+(my(y0)+4)+'" stroke="currentColor" stroke-width="1"/>';
-        s+='<text x="'+mx(x)+'" y="'+(my(y0)+15)+'" text-anchor="middle" font-size="10" fill="currentColor">'+x+'</text>';
+    // coefficient c and base b, different so that switching them gives a different graph
+    let c: number, b: number;
+    do {
+      c = getRandomInt(2, 6);
+      b = getRandomInt(2, 4);
+    } while (c === b);
+    const cb = c * b;
+
+    // One shared window for all four graphs
+    const xmin = -2, xmax = 2;
+    const rawTop = cb * 1.3;
+    const steps = [1, 2, 4, 5, 10];
+    const ystep = steps.find((s) => rawTop / s <= 8) ?? 10;
+    const ymax = Math.ceil(rawTop / ystep) * ystep;
+    const ymin = -ystep;
+
+    const graph = (f: (x: number) => number, pts: [number, number][]): string => {
+      const W = 220, H = 200, L = 30, R = 10, T = 10, B = 22;
+      // coordinates rounded to one decimal place to keep the SVG source short
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      const mx = (x: number) => r1(L + (x - xmin) / (xmax - xmin) * (W - L - R));
+      const my = (y: number) => r1(T + (ymax - y) / (ymax - ymin) * (H - T - B));
+      let s = '';
+      // grid
+      for (let x = xmin; x <= xmax; x++) {
+        s += `<line x1="${mx(x)}" y1="${my(ymin)}" x2="${mx(x)}" y2="${my(ymax)}" stroke="currentColor" stroke-width="0.5" opacity="0.2"/>`;
       }
-      // Y tick labels
-      const ystep=Math.ceil((ymax-ymin)/6);
-      for(let y=Math.ceil(ymin/ystep)*ystep;y<=ymax;y+=ystep){
-        s+='<line x1="'+(mx(x0)-4)+'" y1="'+my(y)+'" x2="'+mx(x0)+'" y2="'+my(y)+'" stroke="currentColor" stroke-width="1"/>';
-        s+='<text x="'+(mx(x0)-8)+'" y="'+(my(y)+3)+'" text-anchor="end" font-size="10" fill="currentColor">'+y+'</text>';
+      for (let y = ymin; y <= ymax; y += ystep) {
+        s += `<line x1="${mx(xmin)}" y1="${my(y)}" x2="${mx(xmax)}" y2="${my(y)}" stroke="currentColor" stroke-width="0.5" opacity="0.2"/>`;
       }
-      return s;
-    })()}${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=(maxY);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      const cx=mx(0),cy=my((y0));
-      return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-    })()}${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=(maxY);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      const cx=mx(1),cy=my((y1));
-      return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-    })()}${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=(maxY);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      const cx=mx(2),cy=my((y2));
-      return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-    })()}${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=(maxY);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      const cx=mx(3),cy=my((y3));
-      return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-    })()}${(() => {
-      const xmin=-1,xmax=5;
-      const ymin=-5,ymax=(maxY);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      const cx=mx(4),cy=my((y4));
-      return '<circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-    })()}</svg></div>`;
-    
-    // STEP 4: Build question text
-    const questionText = `Which of the following is the graph in the xy-plane of the given equation? $$y = ${coeff}(${base}^x)$$`;
-    
-    // STEP 5: Create options with tracking
+      // axes
+      s += `<line x1="${mx(xmin)}" y1="${my(0)}" x2="${mx(xmax)}" y2="${my(0)}" stroke="currentColor" stroke-width="1.2"/>`;
+      s += `<line x1="${mx(0)}" y1="${my(ymin)}" x2="${mx(0)}" y2="${my(ymax)}" stroke="currentColor" stroke-width="1.2"/>`;
+      s += `<text x="${mx(xmax) - 2}" y="${my(0) - 4}" text-anchor="end" font-size="11" font-style="italic" fill="currentColor">x</text>`;
+      s += `<text x="${mx(0) + 5}" y="${my(ymax) + 10}" font-size="11" font-style="italic" fill="currentColor">y</text>`;
+      // tick labels
+      for (let x = xmin; x <= xmax; x++) {
+        if (x === 0) continue;
+        s += `<text x="${mx(x)}" y="${my(0) + 12}" text-anchor="middle" font-size="9" fill="currentColor">${x}</text>`;
+      }
+      for (let y = ystep; y <= ymax; y += ystep) {
+        s += `<text x="${mx(0) - 4}" y="${my(y) + 3}" text-anchor="end" font-size="9" fill="currentColor">${y}</text>`;
+      }
+      s += `<text x="${mx(0) - 4}" y="${my(0) + 12}" text-anchor="end" font-size="9" fill="currentColor">O</text>`;
+      // curve, clipped to the window
+      const segs: string[][] = [];
+      let cur: string[] = [];
+      for (let x = xmin; x <= xmax + 1e-9; x += 0.02) {
+        const y = f(x);
+        if (y > ymax) { if (cur.length) segs.push(cur); cur = []; continue; }
+        cur.push(`${mx(x)},${my(y)}`);
+      }
+      if (cur.length) segs.push(cur);
+      segs.forEach((p) => { s += `<path d="M${p.join('L')}" fill="none" stroke="#2563eb" stroke-width="2"/>`; });
+      // labeled points
+      pts.forEach(([px, py]) => {
+        s += `<circle cx="${mx(px)}" cy="${my(py)}" r="3" fill="#2563eb"/>`;
+        // the label at x = 0 goes right of the y-axis; others go left of their point, clear of the tick labels
+        const right = px === 0;
+        s += `<text x="${mx(px) + (right ? 6 : -6)}" y="${my(py) - 5}" text-anchor="${right ? 'start' : 'end'}" font-size="10" fill="currentColor">(${px}, ${py})</text>`;
+      });
+      // offsets such as my(y) + 3 can bring back float noise (126.30000000000001): round every decimal
+      s = s.replace(/\d+\.\d+/g, (m) => String(Math.round(parseFloat(m) * 10) / 10));
+      return `<div style="width:100%;max-width:220px;"><svg viewBox="0,0,${W},${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${s}</svg></div>`;
+    };
+
     const optionsData = [
-      { text: `Graph of a decreasing exponential function.`, isCorrect: false, reason: "the given equation shows growth, not decay" },
-      { text: `Graph of a decreasing exponential function with a different base.`, isCorrect: false, reason: "the given equation shows growth, not decay" },
-      { text: `Graph of an exponential function with a growth factor greater than ${base}.`, isCorrect: false, reason: `the growth factor is exactly ${base}, not greater` },
-      { text: `Graph of an exponential function with a y-intercept at (0, ${y0}) and points (1, ${y1}), (2, ${y2}), (3, ${y3}), and (4, ${y4}).`, isCorrect: true }
+      {
+        text: graph((x) => c * Math.pow(b, x), [[0, c], [1, cb]]),
+        isCorrect: true,
+        reason: ''
+      },
+      {
+        text: graph((x) => b * Math.pow(c, x), [[0, b], [1, cb]]),
+        isCorrect: false,
+        reason: `its graph passes through $(0, ${b})$, so it is the graph of $y = ${b}(${c}^x)$, which switches the coefficient and the base`
+      },
+      {
+        text: graph((x) => Math.pow(cb, x), [[0, 1], [1, cb]]),
+        isCorrect: false,
+        reason: `its graph passes through $(0, 1)$, so it is the graph of $y = ${cb}^x$, which multiplies ${c} by ${b} before applying the exponent`
+      },
+      {
+        text: graph((x) => c * Math.pow(1 / b, x), [[-1, cb], [0, c]]),
+        isCorrect: false,
+        reason: `its graph decreases as $x$ increases and passes through $(-1, ${cb})$, so it is the graph of $y = ${c}\\left(\\frac{1}{${b}}\\right)^x$, which uses the reciprocal of the base`
+      }
     ];
-    
-    // STEP 6: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `Graph of an exponential function with a y-intercept at (0, ${y0}) and points (1, ${y1}), (2, ${y2}), (3, ${y3}), and (4, ${y4}).`;
-    
-    // STEP 7: Build explanation with dynamic letters
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. The y-intercept is $(0, ${y0})$ because $y=${coeff}(${base}^0)=${coeff}$. For each increase of 1 in $x$, $y$ is multiplied by ${base}. Thus, the graph passes through $(1, ${y1})$, $(2, ${y2})$, $(3, ${y3})$, and $(4, ${y4})$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
-    
-    // STEP 8: Return question data
+
+    const questionText = `Which of the following is the graph in the $xy$-plane of the given equation? $$y = ${c}(${b}^x)$$`;
+
+    const explanation = `Choice ${correctOption.letter} is correct. Substituting $x = 0$ gives $y = ${c}(${b}^0) = ${c}(1) = ${c}$, so the graph passes through $(0, ${c})$. Substituting $x = 1$ gives $y = ${c}(${b}) = ${cb}$, so the graph passes through $(1, ${cb})$. Because the base ${b} is greater than 1, $y$ increases as $x$ increases. Only the graph in choice ${correctOption.letter} is increasing and passes through both of these points. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: questionText,
-      figureCode: mafsCode,
+      figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
