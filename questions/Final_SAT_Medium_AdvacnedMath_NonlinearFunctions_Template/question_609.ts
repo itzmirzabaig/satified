@@ -21,15 +21,22 @@ export const generator_609 = {
     const rateStr = rateDecimal.toFixed(2); // "0.03".."0.08"
     const factorStr = growthFactor.toFixed(2); // "1.03".."1.08"
 
-    const questionText = `The function $S(n) = ${base}(a)^n$ models the annual salary, in dollars, of an employee $n$ years after starting a job, where $a$ is a constant. If the employee's salary increases by ${rate}% each year, what is the value of $a$?`;
+    // Before: the salary printed without a comma (50000), reasons did not start with their values,
+    // said "decimal-point error" (hyphenated) and were joined with semicolons. The 0.7 style choice
+    // needed two slips at once, so it is replaced by 1 - r, the factor for a decrease.
+    const baseMath = base.toLocaleString('en-US').replace(/,/g, '{,}');
+    const decayFactor = (1 - rateDecimal).toFixed(2);
+    const bigFactor = (1 + rate / 10).toFixed(1);
 
-    // Option values for rate 3..8: 0.03..0.08, 0.3..0.8, 1.03..1.08, 1.3..1.8
+    const questionText = `The function $S(n) = ${baseMath}(a)^n$ models the annual salary, in dollars, of an employee $n$ years after starting a job, where $a$ is a constant. If the employee's salary increases by ${rate}% each year, what is the value of $a$?`;
+
+    // Option values for rate 3..8: 0.03..0.08, 0.92..0.97, 1.03..1.08, 1.3..1.8
     // — the four ranges never overlap, so options are always distinct.
     const optionsData = [
-      { text: `$${rateStr}$`, isCorrect: false, reason: "this is the growth rate written as a decimal, not the growth factor $a$" },
-      { text: `$${(rateDecimal * 10).toFixed(1)}$`, isCorrect: false, reason: `it results from a decimal-point error when converting ${rate}% to a decimal` },
-      { text: `$${factorStr}$`, isCorrect: true },
-      { text: `$${(1 + rate / 10).toFixed(1)}$`, isCorrect: false, reason: `this would represent a ${rate * 10}% annual increase, not ${rate}%` }
+      { text: `$${rateStr}$`, isCorrect: false, reason: `$${rateStr}$ is the growth rate $r$ written as a decimal, not the growth factor $a = 1 + r$` },
+      { text: `$${decayFactor}$`, isCorrect: false, reason: `$${decayFactor}$ is $1 - ${rateStr}$, the factor for a salary that decreases by ${rate}% each year` },
+      { text: `$${factorStr}$`, isCorrect: true, reason: '' },
+      { text: `$${bigFactor}$`, isCorrect: false, reason: `$${bigFactor}$ adds $1$ to ${rate} divided by $10$ instead of $100$, so it describes an increase of ${rate * 10}% each year, not ${rate}%` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -42,7 +49,7 @@ export const generator_609 = {
     const correctAnswer = `$${factorStr}$`;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. An exponential growth model has the form $S(n) = S_0(a)^n$, where $S_0$ is the starting value and the constant $a$ is the growth factor $a = 1 + r$, with $r$ equal to the annual growth rate written as a decimal. An increase of ${rate}% per year means $r = ${rateStr}$, so $a = 1 + ${rateStr} = ${factorStr}$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. An exponential growth model has the form $S(n) = S_0(a)^n$, where $S_0$ is the starting value and the constant $a$ is the growth factor $a = 1 + r$, with $r$ equal to the annual growth rate written as a decimal. An increase of ${rate}% per year means $r = ${rateStr}$, so $a = 1 + ${rateStr} = ${factorStr}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
