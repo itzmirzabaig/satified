@@ -43,12 +43,17 @@ export const generator_583 = {
     const initialProse = initial.toLocaleString('en-US');            // e.g. "15,000"
     const initialTex = initialProse.replace(/,/g, '{,}');            // e.g. "15{,}000"
 
-    const questionText = `A model predicts that the population of a certain town was ${initialProse} in 2005. The model also predicts that each year for the next 5 years, the population $p$ increased by ${rate}% of the previous year's population. Which equation best represents this model, where $x$ is the number of years after 2005 and $x \\leq 5$?`;
+    // Fixed: the year was always 2005 and the reasons did not name their
+    // values ("reverses the roles of ... the base of the exponent"). Now the
+    // start year varies and each reason starts with the value it misuses.
+    const startYear = getRandomInt(2001, 2012);
+    const rateStr = (rate / 100).toFixed(2); // "0.03".."0.06"
+    const questionText = `A model predicts that the population of a certain town was ${initialProse} in ${startYear}. The model also predicts that each year for the next 5 years, the population $p$ increased by ${rate}% of the previous year's population. Which equation best represents this model, where $x$ is the number of years after ${startYear} and $x \\leq 5$?`;
 
     const optionsData = [
-      { text: `$p = ${decayStr}(${initialTex})^x$`, isCorrect: false, reason: `reverses the roles of the initial population and the base of the exponent, and uses a decay factor instead of a growth factor` },
-      { text: `$p = ${growthStr}(${initialTex})^x$`, isCorrect: false, reason: `reverses the roles of the initial population and the base of the exponent` },
-      { text: `$p = ${initialTex}(${decayStr})^x$`, isCorrect: false, reason: `uses the base ${decayStr}, which would model a ${rate}% decrease each year, not a ${rate}% increase` },
+      { text: `$p = ${decayStr}(${initialTex})^x$`, isCorrect: false, reason: `${decayStr} is the factor for a ${rate}% decrease, not an increase, and it is used as the coefficient while the initial population, ${initialProse}, is raised to the power $x$` },
+      { text: `$p = ${growthStr}(${initialTex})^x$`, isCorrect: false, reason: `${growthStr} is the correct growth factor but is used as the coefficient, while the initial population, ${initialProse}, is raised to the power $x$, so the two are swapped` },
+      { text: `$p = ${initialTex}(${decayStr})^x$`, isCorrect: false, reason: `${decayStr} is $1 - ${rateStr}$, which would model a ${rate}% decrease each year, not a ${rate}% increase` },
       { text: `$p = ${initialTex}(${growthStr})^x$`, isCorrect: true, reason: `` }
     ];
 
@@ -62,7 +67,7 @@ export const generator_583 = {
     const correctAnswer = correctOption.text;
 
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. An exponential growth model can be written as $p = a(b)^x$, where $a$ is the initial population and $b$ is the growth factor for each year. The model predicts the population was ${initialProse} in 2005, so the initial value is ${initialProse}. Because the population increases by ${rate}% each year, each year's population is ${100 + rate}% of the previous year's population, so the growth factor is $b = ${growthStr}$. Therefore, the equation $p = ${initialTex}(${growthStr})^x$ best represents the model. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. An exponential growth model can be written as $p = a(b)^x$, where $a$ is the initial population and $b$ is the growth factor for each year. The model predicts the population was ${initialProse} in ${startYear}, so the initial value is ${initialProse}. Because the population increases by ${rate}% each year, each year's population is ${100 + rate}% of the previous year's population, so the growth factor is $b = 1 + ${rateStr} = ${growthStr}$. Therefore, the equation $p = ${initialTex}(${growthStr})^x$ best represents the model. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
