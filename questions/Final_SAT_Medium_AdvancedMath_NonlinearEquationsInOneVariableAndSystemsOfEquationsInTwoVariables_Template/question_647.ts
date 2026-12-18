@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,47 +22,61 @@ export const generator_647 = {
    difficulty: "Medium"
  },
  
+ // FIX: the choices were display math ($$...$$), so they were tall and the list
+ // did not fit in the card; the constant was always 9; and the reasons did not
+ // say what was done to which quantity. Now the choices are inline math, the
+ // constant and the letters vary, and each reason names its expression and slip.
+ // FIX: the choices were display math ($$...$$), so they were tall and the list
+ // did not fit in the card; the constant was always 9; and the reasons did not
+ // say what was done to which quantity. Now the choices are inline math, the
+ // constant and the letters vary, and each reason names its expression and slip.
  generate: (): QuestionData => {
-   // STEP 1: Generate random values
-   const coeff = getRandomInt(2, 12); // Coefficient like 8
-   
-   // STEP 2: Create correct answer and distractors
-   const correctText = `$$a = \\frac{x}{${coeff}(b+9)}$$`;
-   
-   const distractors = [
-     { text: `$$a = \\frac{x}{${coeff}} - (b + 9)$$`, reason: "incorrectly subtracts instead of dividing by the binomial" },
-     { text: `$$a = \\frac{${coeff}(b+9)}{x}$$`, reason: "takes the reciprocal of the correct expression" },
-     { text: `$$a = ${coeff}x(b + 9)$$`, reason: "incorrectly multiplies instead of dividing" }
-   ];
-   
-   // STEP 3: Create options array with tracking
+   // STEP 1: Generate random values: p = coeff * q(r + k), solve for q.
+   const [p, q, r] = getRandomElement([
+     ['x', 'a', 'b'],
+     ['y', 'm', 'n'],
+     ['w', 'r', 't'],
+     ['z', 'u', 'v'],
+     ['c', 'd', 'f']
+   ]);
+   const coeff = getRandomInt(2, 12);
+   let k = getRandomInt(2, 12);
+   let tries = 0;
+   while (k === coeff && tries++ < 50) k = getRandomInt(2, 12);
+   if (k === coeff) k = coeff + 1;
+
+   // STEP 2: Create the correct answer and the wrong choices.
+   const right = `${q} = \\frac{${p}}{${coeff}(${r} + ${k})}`;
+   const minus = `${q} = \\frac{${p}}{${coeff}} - (${r} + ${k})`;
+   const flipped = `${q} = \\frac{${coeff}(${r} + ${k})}{${p}}`;
+   const product = `${q} = ${coeff}${p}(${r} + ${k})`;
+
    const optionsData = [
-     { text: distractors[0].text, isCorrect: false, reason: distractors[0].reason },
-     { text: correctText, isCorrect: true, reason: "correctly isolates a by dividing both sides by the coefficient and binomial" },
-     { text: distractors[1].text, isCorrect: false, reason: distractors[1].reason },
-     { text: distractors[2].text, isCorrect: false, reason: distractors[2].reason }
+     { text: `$${right}$`, isCorrect: true, reason: '' },
+     { text: `$${minus}$`, isCorrect: false, reason: `$${minus}$ is the result of dividing both sides by ${coeff} and then subtracting $(${r} + ${k})$ instead of dividing by it` },
+     { text: `$${flipped}$`, isCorrect: false, reason: `$${flipped}$ is the reciprocal of the correct expression, with the numerator and the denominator switched` },
+     { text: `$${product}$`, isCorrect: false, reason: `$${product}$ is the result of multiplying $${p}$ by $${coeff}(${r} + ${k})$ instead of dividing $${p}$ by it` }
    ];
-   
-   // STEP 4: Shuffle and assign letters
+
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
      ...opt,
      letter: String.fromCharCode(65 + index)
    }));
-   
+
    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-   const correctLetter = correctOption.letter;
    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-   
-   // STEP 5: Build explanation
-   // Keep every math span inline ($...$) and balanced; divide both sides by the
-   // whole coefficient-binomial product to isolate a.
-   const explanation = `Choice ${correctLetter} is correct. To express $a$ in terms of $b$ and $x$, isolate $a$ in the given equation $x = ${coeff}a(b + 9)$. Dividing both sides by the product of ${coeff} and $(b + 9)$ gives $a = \\frac{x}{${coeff}(b+9)}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-   
+
+   // STEP 3: Build explanation
+   const explanation = `Choice ${correctOption.letter} is correct. In the given equation, $${p} = ${coeff}${q}(${r} + ${k})$, the variable $${q}$ is multiplied by ${coeff} and by $(${r} + ${k})$. Since $${r}$ is positive, $${coeff}(${r} + ${k})$ is not 0, so both sides can be divided by $${coeff}(${r} + ${k})$. This gives $\\frac{${p}}{${coeff}(${r} + ${k})} = ${q}$, which is the same as $${right}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
+   const inOrder = [p, q, r].sort();
+   const givens = [r, p].sort();
+
    return {
-     questionText: `$$x = ${coeff}a(b + 9)$$\nThe given equation relates the positive numbers $a$, $b$, and $x$. Which equation correctly expresses $a$ in terms of $b$ and $x$?`,
+     questionText: `$$${p} = ${coeff}${q}(${r} + ${k})$$\nThe given equation relates the positive numbers $${inOrder[0]}$, $${inOrder[1]}$, and $${inOrder[2]}$. Which equation correctly expresses $${q}$ in terms of $${givens[0]}$ and $${givens[1]}$?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: correctText,
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
