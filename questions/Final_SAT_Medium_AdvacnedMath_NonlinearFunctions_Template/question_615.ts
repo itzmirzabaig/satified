@@ -5,7 +5,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 615
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [area: 270, base = height + 12, solution: height = 18]
  * - Difficulty factors: [Triangle area formula, setting up quadratic, solving]
@@ -13,7 +13,23 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Area = 0.5 * base * height, base = h + 12]
  * - Question type: [No Figure→Multiple Choice Text]
  * - Figure generation: [None - word problem]
+ *
+ * FIXED: the explanation wrote \\frac inside math (a TeX line break followed by the word
+ * "frac"), the wrong choices were h / 1.2, h * 1.7 and 2h, each with the reason "may result
+ * from conceptual or calculation errors", and the reasons were joined with semicolons.
+ * Now every wrong choice is a real slip: the given difference d, the base h + d, and the
+ * height found by leaving out the 1/2 in the area formula. That last slip only gives a whole
+ * number for some triangles, so the draw comes from the list of (h, d) pairs, found by search,
+ * where h(h + d) / 2 = h'(h' + d) for a whole number h'.
  */
+
+// [height h, difference d, slip height h'] with h(h + d) / 2 = h'(h' + d).
+const TRIANGLES: [number, number, number][] = [
+  [9, 3, 6], [12, 4, 8], [15, 5, 10], [18, 6, 12], [8, 7, 5], [21, 7, 14], [48, 7, 33],
+  [24, 8, 16], [27, 9, 18], [30, 10, 20], [33, 11, 22], [36, 12, 24], [39, 13, 26],
+  [10, 14, 6], [16, 14, 10], [42, 14, 28], [45, 15, 30], [48, 16, 32], [7, 17, 4],
+  [28, 17, 18], [15, 21, 9], [24, 21, 15], [12, 23, 7], [33, 23, 21]
+];
 
 export const generator_615 = {
   metadata: {
@@ -23,53 +39,34 @@ export const generator_615 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: area = 270, difference = 12, solution h = 18
-    // Randomize: difference (8-15), solution h (15-25)
-    // CONSTRAINT: base * h must be even so that area = 0.5 * base * h is an
-    // exact integer and h is an exact root of h^2 + diff*h - 2*area = 0.
-    let h = getRandomInt(15, 25); // height
-    let diff = getRandomInt(8, 15); // base = height + diff
-    let tries = 0;
-    while (((h * (h + diff)) % 2 !== 0) && tries++ < 50) {
-      h = getRandomInt(15, 25);
-      diff = getRandomInt(8, 15);
-    }
+    const [h, diff, hSlip] = getRandomElement(TRIANGLES);
     const base = h + diff;
     const area = (base * h) / 2;
-    
-    // STEP 2: Calculate derived values
-    // Verify: 0.5 * (h+diff) * h = area
-    // h² + diff*h - 2*area = 0
-    
-    // STEP 3: Build question text
-    const questionText = `The area of a triangle is ${area} square centimeters. The length of the base of the triangle is ${diff} centimeters greater than the height of the triangle. What is the height, in centimeters, of the triangle?`;
-    
-    // STEP 4: Create options with tracking
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    const questionText = `The area of a triangle is ${area.toLocaleString('en-US')} square centimeters. The length of the base of the triangle is ${diff} centimeters greater than the height of the triangle. What is the height, in centimeters, of the triangle?`;
+
     const optionsData = [
-      { text: `${Math.floor(h/1.2)}`, isCorrect: false, reason: "may result from conceptual or calculation errors" },
-      { text: `${h}`, isCorrect: true },
-      { text: `${Math.floor(h * 1.7)}`, isCorrect: false, reason: "may result from conceptual or calculation errors" },
-      { text: `${h * 2}`, isCorrect: false, reason: "may result from conceptual or calculation errors" }
+      { text: `${h}`, isCorrect: true, reason: '' },
+      { text: `${diff}`, isCorrect: false, reason: `${diff} is how many centimeters greater the base is than the height, not the height itself` },
+      { text: `${base}`, isCorrect: false, reason: `${base} is the length of the base, $h + ${diff} = ${h} + ${diff}$, not the height` },
+      { text: `${hSlip}`, isCorrect: false, reason: `${hSlip} comes from leaving out the $\\frac{1}{2}$ in the area formula: solving $h(h + ${diff}) = ${m(area)}$ gives $h = ${hSlip}$, since $${hSlip}(${hSlip + diff}) = ${m(area)}$` }
     ];
-    
-    // STEP 5: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `${h}`;
-    
-    // STEP 6: Build explanation with dynamic letters
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctLetter = correctOption.letter;
+    const correctAnswer = correctOption.text;
+
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. Let $h$ be the height. The base is $h + ${diff}$. Using the area formula $A = \\\\frac{1}{2}bh$: $${area} = \\\\frac{1}{2}(h + ${diff})(h)$. Multiplying by 2: $${2*area} = h^2 + ${diff}h$. Rearranging: $h^2 + ${diff}h - ${2*area} = 0$. Factoring: $(h + ${h + diff})(h - ${h}) = 0$ (or using quadratic formula). Since height must be positive, $h = ${h}$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
-    
-    // STEP 7: Return question data
+    const explanation = `Choice ${correctLetter} is correct. Let $h$ be the height of the triangle, in centimeters. Then the base is $h + ${diff}$. The area of a triangle is $A = \\frac{1}{2}bh$, so $${m(area)} = \\frac{1}{2}(h + ${diff})h$. Multiplying both sides by $2$ gives $${m(2 * area)} = h^2 + ${diff}h$, or $h^2 + ${diff}h - ${m(2 * area)} = 0$. Factoring gives $(h + ${base})(h - ${h}) = 0$, so $h = -${base}$ or $h = ${h}$. Since a height must be positive, $h = ${h}$. Check: the base is $${h} + ${diff} = ${base}$, and $\\frac{1}{2}(${base})(${h}) = ${m(area)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: questionText,
       figureCode: null,
