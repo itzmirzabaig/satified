@@ -1,16 +1,25 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 620
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [coefficients: 4, 20, 25 creating perfect square pattern]
  * - Difficulty factors: [Recognizing perfect square trinomial pattern, factoring with coefficients]
- * - Distractor patterns: [A: incorrectly factored, C: divided GCF instead of factoring, D: didn't factor coefficients]
  * - Constraints: [Must generate perfect square trinomial a²x² + 2abxy + b²y² = (ax + by)²]
  * - Question type: [Conceptual→Multiple Choice Text]
  * - Figure generation: [None - conceptual question]
+ *
+ * REVIEW FIX:
+ * - The choices were plain text while the stem was set in math; they are now
+ *   wrapped in $...$.
+ * - The reasons were vague ("may be the result of incorrectly factoring") and
+ *   named no values; each one now starts with its expression and shows the
+ *   slip. The choice (2A)a + Bb comes from factoring only the last two terms,
+ *   since 2AB ab + B² b² = Bb(2A a + B b).
+ * - The coefficients now share no common factor, so the correct factor is
+ *   never a form such as 2a + 4b that can be factored further.
  */
 
 export const generator_620 = {
@@ -21,126 +30,55 @@ export const generator_620 = {
     skill: "Equivalent Expressions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate base coefficients for perfect square pattern (ax + by)²
-    // Original uses 2 and 5, giving (2a + 5b)² = 4a² + 20ab + 25b²
-    // Generate new values in similar range (2-6) to preserve difficulty.
-    // GUARD: coefA must differ from coefB. If coefA === coefB === k, the
-    // polynomial is k²(a+b)², so (a+b) [distractor A] and (k²a+k²b)
-    // [distractor D] both become genuine factors alongside the correct
-    // (ka+kb) — three simultaneously-valid answers. Requiring coefA ≠ coefB
-    // makes (coefA a + coefB b) the unique binomial-square factorization, so
-    // no distractor divides the polynomial.
-    const coefA = getRandomInt(2, 5);  // Will be squared for first term
-    let coefB = getRandomInt(2, 5);    // Will be squared for last term
-    let guard = 0;
-    while (coefB === coefA && guard++ < 50) {
-      coefB = getRandomInt(2, 5);
+    const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+
+    // Perfect square pattern (Aa + Bb)². A must differ from B: if A = B = k the
+    // polynomial is k²(a + b)², and the choices a + b and k²a + k²b would both
+    // be factors too. Requiring gcd(A, B) = 1 with A, B >= 2 rules that out.
+    let A = 4, B = 3;
+    for (let tries = 0; tries < 100; tries++) {
+      const x = getRandomInt(2, 7);
+      const y = getRandomInt(2, 7);
+      if (gcd(x, y) !== 1) continue;
+      A = x; B = y;
+      break;
     }
-    
-    // STEP 2: Calculate perfect square trinomial coefficients
-    const firstTermCoeff = coefA * coefA;      // a²
-    const lastTermCoeff = coefB * coefB;       // b²
-    const middleTermCoeff = 2 * coefA * coefB; // 2ab
-    
-    // STEP 3: Format the polynomial expression with proper LaTeX
-    // Handle coefficient 1 omission for cleaner display
-    const firstTermDisplay = firstTermCoeff === 1 ? "a^2" : `${firstTermCoeff}a^2`;
-    const lastTermDisplay = lastTermCoeff === 1 ? "b^2" : `${lastTermCoeff}b^2`;
-    
-    // Format middle term with proper sign handling
-    const middleTermDisplay = `${middleTermCoeff}ab`;
-    
-    const polynomial = `${firstTermDisplay} + ${middleTermDisplay} + ${lastTermDisplay}`;
-    
-    // STEP 4: Create correct answer and distractors
-    // Correct factor: (coefA * a + coefB * b)
-    const correctFactor = `(${coefA}a + ${coefB}b)`;
-    
-    // DISTRACTOR ANALYSIS (SAT patterns):
-    // A: (a + b) - Generic factor, ignores coefficients completely
-    // C: (4a + 5b) - Divides middle and last terms by GCF instead of factoring properly
-    //    (e.g., takes 20ab/5 = 4ab, 25b²/5 = 5b, then combines with a)
-    // D: (4a + 25b) - Squares coefficients but doesn't take square roots
-    
-    // Generate distractor C coefficients (dividing approach pattern)
-    const distractorCA = coefA * 2;  // Pattern: doubles first coefficient
-    const distractorCB = coefB;      // Keeps second coefficient
-    
-    // Create options with tracking
+
+    const first = A * A;
+    const last = B * B;
+    const middle = 2 * A * B;
+    const polynomial = `${first}a^2 + ${middle}ab + ${last}b^2`;
+
+    const factor = `${A}a + ${B}b`;
+    const noCoeffs = `a + b`;
+    const lastTwoOnly = `${2 * A}a + ${B}b`;
+    const noRoots = `${first}a + ${last}b`;
+
     const optionsData = [
-      { 
-        text: "(a + b)", 
-        isCorrect: false, 
-        reason: "may be the result of incorrectly factoring the polynomial without considering the coefficients" 
-      },
-      { 
-        text: `(${coefA}a + ${coefB}b)`, 
-        isCorrect: true
-      },
-      { 
-        text: `(${distractorCA}a + ${distractorCB}b)`, 
-        isCorrect: false,
-        reason: "may be the result of dividing the second and third terms of the polynomial by their greatest common factor"
-      },
-      { 
-        text: `(${firstTermCoeff}a + ${lastTermCoeff}b)`, 
-        isCorrect: false,
-        reason: "may be the result of not factoring the coefficients (using squared values instead of square roots)"
-      }
+      { text: `$${factor}$`, isCorrect: true, reason: '' },
+      { text: `$${noCoeffs}$`, isCorrect: false, reason: `$${noCoeffs}$ ignores the coefficients, since $(a + b)^2$ is only $a^2 + 2ab + b^2$` },
+      { text: `$${lastTwoOnly}$`, isCorrect: false, reason: `$${lastTwoOnly}$ is the result of factoring only the last two terms, $${middle}ab + ${last}b^2 = ${B}b(${lastTwoOnly})$, and leaving out the first term` },
+      { text: `$${noRoots}$`, isCorrect: false, reason: `$${noRoots}$ uses the coefficients $${first}$ and $${last}$ instead of their square roots, $${A}$ and $${B}$` }
     ];
-    
-    // STEP 5: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 6: Build explanation with dynamic letters
-    const explanation = `Choice ${correctLetter} is correct. The first and last terms of the polynomial are both squares such that $${firstTermCoeff}a^{2}=(${coefA}a)^{2}$ and $${lastTermCoeff}b^{2}=(${coefB}b)^{2}$. The second term is twice the product of the square root of the first and last terms: $${middleTermCoeff}ab=2(${coefA}a)(${coefB}b)$. Therefore, the polynomial is the square of a binomial such that $${polynomial}=(${coefA}a+${coefB}b)^{2}$, and $(${coefA}a+${coefB}b)$ is a factor.\n\nChoice ${incorrectOptions[0].letter} is incorrect and ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect and ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect and ${incorrectOptions[2].reason}.`;
-    
+
+    const explanation = `Choice ${correctOption.letter} is correct. The first and last terms of the polynomial are perfect squares, since $${first}a^2 = (${A}a)^2$ and $${last}b^2 = (${B}b)^2$. The middle term is twice the product of $${A}a$ and $${B}b$, since $2(${A}a)(${B}b) = ${middle}ab$. Therefore, the polynomial is the square of a binomial, $${polynomial} = (${factor})^2$, and $${factor}$ is a factor. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: `Which of the following is a factor of the polynomial $${polynomial}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctFactor,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
 };
-
-/**
- * Question 620
- * 
- * ORIGINAL ANALYSIS:
- * - Number ranges: [p coefficient: 3, p constant: 4, v coefficient: 1, v constant: 5]
- * - Difficulty factors: [Substituting expressions, expanding products, combining like terms, distributing negatives]
- * - Distractor patterns: [A: calculation error in combining terms, C: only calculated pv without rest, D: added instead of subtracting 2p]
- * - Constraints: [Must ensure clean integer arithmetic throughout]
- * - Question type: [Substitution→Multiple Choice Text]
- * - Figure generation: [None - algebraic manipulation question]
- */
-
-// Helper function to format quadratic expressions properly
-function formatQuadratic(a: number, b: number, c: number): string {
-  const aTerm = a === 1 ? "x^2" : a === -1 ? "-x^2" : `${a}x^2`;
-  
-  let bTerm = "";
-  if (b === 1) bTerm = " + x";
-  else if (b === -1) bTerm = " - x";
-  else if (b > 0) bTerm = ` + ${b}x`;
-  else if (b < 0) bTerm = ` - ${Math.abs(b)}x`;
-  
-  let cTerm = "";
-  if (c > 0) cTerm = ` + ${c}`;
-  else if (c < 0) cTerm = ` - ${Math.abs(c)}`;
-  
-  return `${aTerm}${bTerm}${cTerm}`;
-}
-
-// File: generators/equivalent-expressions/b8caaf84.ts
