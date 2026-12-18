@@ -24,20 +24,27 @@ export const generator_638 = {
 
   generate: (): QuestionData => {
     // Generate equation (x+a)(x+b) = (x-a)(x-b) + c
-    // Expand: x² + (a+b)x + ab = x² - (a+b)x + ab + c
+    // Expand: x^2 + (a+b)x + ab = x^2 - (a+b)x + ab + c
     // Simplify: 2(a+b)x = c => x = c/(2(a+b))
-    const a = getRandomInt(2, 4);
-    const b = getRandomInt(3, 5);
-    // Choose c to ensure integer solution
-    const xSol = getRandomInt(1, 3);
-    const c = 2 * (a + b) * xSol;
+    // Before, the wrong choices were 0, -a and -(c - a) with no reasons (the
+    // last two are not student slips) and the answer was always 1, 2 or 3.
+    let a = 0, b = 0;
+    do {
+      a = getRandomInt(2, 7);
+      b = getRandomInt(2, 9);
+    } while (a === b);
+    const s = a + b;
+    // Choose c to ensure a nonzero integer solution of either sign
+    const xSol = getRandomInt(2, 6) * getRandomElement([1, -1]);
+    const c = 2 * s * xSol;
+    const cTerm = `${c > 0 ? '+' : '-'}${Math.abs(c)}`;
 
-    // Create options
+    // x, 2x, -x and 0 are always four different values because x is not 0.
     const optionsData = [
-      { text: `$${xSol}$`, isCorrect: true },
-      { text: `$0$`, isCorrect: false },
-      { text: `-$${a}$`, isCorrect: false },
-      { text: `-$${c - a}$`, isCorrect: false }
+      { text: `$${xSol}$`, isCorrect: true, reason: '' },
+      { text: `$${2 * xSol}$`, isCorrect: false, reason: `$${2 * xSol}$ comes from leaving out the term $-${s}x$ on the right side, which gives $${s}x=${c}$ instead of $${2 * s}x=${c}$` },
+      { text: `$${-xSol}$`, isCorrect: false, reason: `$${-xSol}$ comes from a sign error when collecting the $x$ terms, which gives $-${2 * s}x=${c}$ instead of $${2 * s}x=${c}$` },
+      { text: `$0$`, isCorrect: false, reason: `$0$ comes from leaving out the $${c}$ on the right side, which gives $${2 * s}x=0$ instead of $${2 * s}x=${c}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -45,16 +52,16 @@ export const generator_638 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption.letter;
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `$$(x+${a})(x+${b})=(x-${a})(x-${b})+${c}$$
+      questionText: `$$(x+${a})(x+${b})=(x-${a})(x-${b})${cTerm}$$
 Which of the following is a solution to the given equation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: xSol.toString(),
-      explanation: `Expand both sides: $x^2+${a+b}x+${a*b}=x^2-${a+b}x+${a*b}+${c}$. Simplify: $${2*(a+b)}x=${c}$. $x=${xSol}$.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Multiplying out the left side gives $(x+${a})(x+${b})=x^2+${s}x+${a * b}$. Multiplying out the product on the right side gives $(x-${a})(x-${b})=x^2-${s}x+${a * b}$. So the equation can be written as $x^2+${s}x+${a * b}=x^2-${s}x+${a * b}${cTerm}$. Subtracting $x^2$ and $${a * b}$ from both sides gives $${s}x=-${s}x${cTerm}$. Adding $${s}x$ to both sides gives $${2 * s}x=${c}$. Dividing both sides by $${2 * s}$ gives $x=${xSol}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
