@@ -1,37 +1,33 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
- * Helper function to format linear expressions like "3x + 2" or "5x - 4"
+ * Helper function to format linear expressions like "3x + 2" or "x - 4".
+ * Here a >= 1 and b is never 0.
  */
 function formatLinearExpression(a: number, b: number): string {
-  if (b === 0) {
-    return a === 1 ? 'x' : `${a}x`;
-  }
-  if (a === 0) {
-    return `${b}`;
-  }
-  
-  const sign = b > 0 ? '+' : '-';
-  const absB = Math.abs(b);
-  
-  if (a === 1) {
-    return `x ${sign} ${absB}`;
-  }
-  
-  return `${a}x ${sign} ${absB}`;
+  return `${a === 1 ? '' : a}x ${b > 0 ? '+' : '-'} ${Math.abs(b)}`;
 }
 
 /**
  * Question 621
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [rational expression with linear numerator and denominator]
- * - Difficulty factors: [Simplifying rational expressions, factoring common terms, domain restrictions]
- * - Distractor patterns: [Canceling terms instead of factors, forgetting domain restriction, incorrect sign distribution]
+ * - Difficulty factors: [Simplifying rational expressions, factoring common terms]
  * - Constraints: [Must have common factor to cancel, resulting expression must be simpler]
  * - Question type: [Simplification→Multiple Choice Text]
  * - Figure generation: [None - algebraic simplification]
+ *
+ * REVIEW FIX:
+ * - One choice was a constant that could print as 2/1, and another was a "sign
+ *   error" in an expression that had no minus signs. The wrong choices are now
+ *   real slips: dividing only the numerator, only the x terms, or only the
+ *   constant terms by the common factor.
+ * - The stem said "the expression below" although the expression sits beside
+ *   the words; it is now part of the sentence.
+ * - Constants can now be negative, options are wrapped in $...$, and each
+ *   reason starts with its expression and names the slip.
  */
 
 export const generator_621 = {
@@ -42,98 +38,66 @@ export const generator_621 = {
     skill: "Equivalent Expressions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
     const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+    const signed = (v: number) => (getRandomInt(0, 1) === 0 ? v : -v);
 
-    // STEP 1: Generate the fully-simplified form first: (mx + n) / (px + q).
-    // Two well-posedness guards (bounded retry):
-    //   (1) mq !== np  — otherwise (mx+n) and (px+q) are proportional, so the
-    //       "answer" collapses to the constant m/p and would tie distractor A.
-    //   (2) gcd(m,n,p,q) === 1 — otherwise (mx+n)/(px+q) still shares an integer
-    //       common factor and is NOT fully reduced, so it wouldn't be the unique
-    //       simplest form.
-    // Together these make (mx+n)/(px+q) the one genuinely-simplest equivalent.
-    let m = getRandomInt(1, 4);
-    let n = getRandomInt(1, 6);
-    let p = getRandomInt(1, 4);
-    let q = getRandomInt(1, 6);
-    let guard = 0;
-    while ((m * q === n * p || gcd(gcd(m, n), gcd(p, q)) !== 1) && guard++ < 50) {
-      m = getRandomInt(1, 4);
-      n = getRandomInt(1, 6);
-      p = getRandomInt(1, 4);
-      q = getRandomInt(1, 6);
+    // Simplified form: (mx + n) / (px + q), with two guards:
+    //   (1) mq !== np, otherwise the fraction is a constant and the choices
+    //       that divide only some terms would be equivalent to it too.
+    //   (2) gcd(m, n, p, q) === 1, otherwise it could be reduced further.
+    let m = 4, n = 5, p = 2, q = 3;
+    for (let tries = 0; tries < 200; tries++) {
+      const mm = getRandomInt(1, 4);
+      const nn = signed(getRandomInt(1, 6));
+      const pp = getRandomInt(1, 4);
+      const qq = signed(getRandomInt(1, 6));
+      if (mm * qq === nn * pp) continue;
+      if (gcd(gcd(mm, nn), gcd(pp, qq)) !== 1) continue;
+      m = mm; n = nn; p = pp; q = qq;
+      break;
     }
 
-    // Choose common factor (usually simple)
-    const commonFactor = getRandomInt(2, 4);
+    // Common factor
+    const k = getRandomInt(2, 4);
 
-    // STEP 2: Build original expression by multiplying by common factor
-    // Numerator: commonFactor * (mx + n) = (commonFactor*m)x + (commonFactor*n)
-    const numA = commonFactor * m;
-    const numB = commonFactor * n;
+    const frac = (top: string, bottom: string) => `\\dfrac{${top}}{${bottom}}`;
+    const num = formatLinearExpression(k * m, k * n);
+    const den = formatLinearExpression(k * p, k * q);
+    const simpleNum = formatLinearExpression(m, n);
+    const simpleDen = formatLinearExpression(p, q);
+    const original = frac(num, den);
+    const simplified = frac(simpleNum, simpleDen);
 
-    // Denominator: commonFactor * (px + q) = (commonFactor*p)x + (commonFactor*q)
-    const denC = commonFactor * p;
-    const denD = commonFactor * q;
+    // None of these is equivalent to the original. The first is the original
+    // divided by k (k >= 2). The other two agree with it only if mq = np.
+    const topOnly = frac(simpleNum, den);
+    const xTermsOnly = frac(formatLinearExpression(m, k * n), formatLinearExpression(p, k * q));
+    const constantsOnly = frac(formatLinearExpression(k * m, n), formatLinearExpression(k * p, q));
 
-    // STEP 3: Format expressions
-    const originalNum = formatLinearExpression(numA, numB);
-    const originalDen = formatLinearExpression(denC, denD);
-    const simplifiedNum = formatLinearExpression(m, n);
-    const simplifiedDen = formatLinearExpression(p, q);
-
-    const originalExpr = `\\frac{${originalNum}}{${originalDen}}`;
-    const correctAnswer = `\\frac{${simplifiedNum}}{${simplifiedDen}}`;
-
-    // STEP 4: Generate distractors. Every distractor must be genuinely NOT
-    // equivalent to the given expression for every draw (the stem asks "which
-    // is equivalent", so an equivalent distractor would be a second right
-    // answer). None of these reduces to (mx+n)/(px+q) given the guards above.
-
-    // Distractor A: cancels terms instead of factors — cancels the x-terms and
-    // the constants separately, yielding the constant m/p (shown reduced).
-    // Not equivalent because mq !== np means (mx+n)/(px+q) is non-constant.
-    const gA = gcd(m, p);
-    const distractorA = `\\frac{${m / gA}}{${p / gA}}`;
-
-    // Distractor B: cancels the common factor from the numerator only, leaving
-    // the original denominator. Not equivalent because the denominator keeps
-    // the factor of commonFactor (commonFactor >= 2).
-    const distractorB = `\\frac{${simplifiedNum}}{${originalDen}}`;
-
-    // Distractor C: sign error on the numerator's constant term (mx - n).
-    // Not equivalent because n >= 1, so mx - n != mx + n.
-    const wrongNum2 = formatLinearExpression(m, -n);
-    const distractorC = `\\frac{${wrongNum2}}{${simplifiedDen}}`;
-
-    // Create options
     const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "results from canceling terms instead of common factors" },
-      { text: correctAnswer, isCorrect: true },
-      { text: distractorB, isCorrect: false, reason: "cancels the common factor from the numerator but not the denominator" },
-      { text: distractorC, isCorrect: false, reason: "results from a sign error when simplifying" }
+      { text: `$${simplified}$`, isCorrect: true, reason: '' },
+      { text: `$${topOnly}$`, isCorrect: false, reason: `$${topOnly}$ is the result of dividing the numerator by $${k}$ but not the denominator` },
+      { text: `$${xTermsOnly}$`, isCorrect: false, reason: `$${xTermsOnly}$ is the result of dividing only the $x$ terms by $${k}$ and leaving the constants $${k * n}$ and $${k * q}$ unchanged` },
+      { text: `$${constantsOnly}$`, isCorrect: false, reason: `$${constantsOnly}$ is the result of dividing only the constants by $${k}$ and leaving the $x$ terms $${k * m}x$ and $${k * p}x$ unchanged` }
     ];
-    
-    // STEP 5: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 6: Build explanation (fixed LaTeX formatting - removed $$ display math)
-    const explanation = `Choice ${correctLetter} is correct. The numerator $${originalNum}$ can be factored as $${commonFactor}(${simplifiedNum})$, and the denominator $${originalDen}$ can be factored as $${commonFactor}(${simplifiedDen})$. Therefore, $${originalExpr} = \\frac{${commonFactor}(${simplifiedNum})}{${commonFactor}(${simplifiedDen})} = ${correctAnswer}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
+
+    const explanation = `Choice ${correctOption.letter} is correct. Every term of the numerator and the denominator has a factor of $${k}$. The numerator can be rewritten as $${num} = ${k}(${simpleNum})$, and the denominator can be rewritten as $${den} = ${k}(${simpleDen})$. Dividing both the numerator and the denominator by $${k}$ gives $${original} = ${frac(`${k}(${simpleNum})`, `${k}(${simpleDen})`)} = ${simplified}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `Which of the following is equivalent to the expression below? $${originalExpr}$`,
+      questionText: `Which of the following is equivalent to $${original}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
