@@ -82,9 +82,11 @@ export const generator_587 = {
     // "+" and "-" forms differ, and the two rational forms differ from both).
     const optionsData = [
       { text: `$g(x) = \\frac{${n}}{x} + ${shift}$`, isCorrect: true, reason: "" },
-      { text: `$g(x) = \\frac{${n}}{x} - ${shift}$`, isCorrect: false, reason: `it defines $f(x) - ${shift}$, which shifts the graph down ${shift} units instead of up` },
-      { text: `$g(x) = \\frac{${n}}{x + ${shift}}$`, isCorrect: false, reason: `replacing $x$ with $x + ${shift}$ shifts the graph ${shift} units to the left, a horizontal shift, not a vertical one` },
-      { text: `$g(x) = \\frac{${n + shift}}{x}$`, isCorrect: false, reason: `changing the numerator from ${n} to ${n + shift} stretches the graph vertically; it does not move every point up ${shift} units` }
+      // Fixed: the explanation joined each wrong choice with a semicolon
+      // ("is incorrect; ...") and the reasons did not start with their values.
+      { text: `$g(x) = \\frac{${n}}{x} - ${shift}$`, isCorrect: false, reason: `$\\frac{${n}}{x} - ${shift}$ is $f(x) - ${shift}$, which shifts the graph down ${shift} units instead of up` },
+      { text: `$g(x) = \\frac{${n}}{x + ${shift}}$`, isCorrect: false, reason: `$\\frac{${n}}{x + ${shift}}$ replaces $x$ with $x + ${shift}$, which shifts the graph ${shift} units to the left, a horizontal shift, not a vertical one` },
+      { text: `$g(x) = \\frac{${n + shift}}{x}$`, isCorrect: false, reason: `$\\frac{${n + shift}}{x}$ adds ${shift} to the numerator ${n} instead of to the whole function, which stretches the graph vertically and moves the point $(1, ${n})$ to $(1, ${n + shift})$ but moves the point $(2, ${n / 2})$ only to $(2, ${(n + shift) / 2})$, not up ${shift} units` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -96,7 +98,7 @@ export const generator_587 = {
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const explanation = `Choice ${correctLetter} is correct. Shifting a graph up ${shift} units adds ${shift} to every output value of the function, so $g(x) = f(x) + ${shift} = \\frac{${n}}{x} + ${shift}$. For example, $f(1) = ${n}$, so the marked point $(1, ${n})$ on the graph of $f$ moves to $(1, ${n + shift})$ on the graph of $g$, and the horizontal asymptote moves from $y = 0$ to $y = ${shift}$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctLetter} is correct. Shifting a graph up ${shift} units adds ${shift} to every output value of the function, so $g(x) = f(x) + ${shift} = \\frac{${n}}{x} + ${shift}$. For example, $f(1) = ${n}$, so the marked point $(1, ${n})$ on the graph of $f$ moves to $(1, ${n + shift})$ on the graph of $g$, and the horizontal asymptote moves from $y = 0$ to $y = ${shift}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText,
