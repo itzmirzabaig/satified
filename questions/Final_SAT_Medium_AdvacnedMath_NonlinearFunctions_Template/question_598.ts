@@ -11,100 +11,141 @@ export const generator_598 = {
     skill: "Nonlinear Functions",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    const r1 = -1 * getRandomInt(2, 4);
-    const r2 = 0;
-    const r3 = getRandomInt(2, 4);
-    
-    const b = -(r1 + r3);
-    const c = r1 * r3;
-    
-    // Calculate viewBox bounds
-    const xMin = Math.min(r1, r2, r3) - 2;
-    const xMax = Math.max(r1, r2, r3) + 2;
+    // Before: the answer was always Three (three roots, one at the origin), the wrong choices had
+    // no real slips ("the graph clearly crosses the x-axis at three distinct points") and were joined
+    // with "is incorrect;". Now two kinds of graph are drawn: three x-intercepts with one at the
+    // origin (answer Three), or a cubic with both turning points on the same side of the x-axis that
+    // crosses it once away from the origin (answer One). Each wrong choice is a real counting slip.
+    const kind: 'three' | 'one' = getRandomElement(['three', 'three', 'one']);
+    const flip = getRandomElement([1, -1]);
+
+    let base: (x: number) => number;
+    let xMin: number, xMax: number;
+    let roots: number[];
+    let a: number;
+    let turnSide = '';
+    let rootOne = 0;
+
+    if (kind === 'three') {
+      // Outer roots of similar size so both humps of the curve are clearly visible
+      let r1: number, r3: number;
+      do {
+        r1 = -getRandomInt(2, 4);
+        r3 = getRandomInt(2, 4);
+      } while (Math.abs(r1 + r3) > 1);
+      roots = [r1, 0, r3];
+      base = (x) => (x - r1) * x * (x - r3);
+      xMin = r1 - 2;
+      xMax = r3 + 2;
+      // Scale so the curve's peaks between the outer roots reach about 4
+      let peak = 0;
+      for (let x = r1; x <= r3; x += 0.02) peak = Math.max(peak, Math.abs(base(x)));
+      a = flip * 4 / peak;
+    } else {
+      // g(x) = (x - r)((x - h)^2 + 1), with r far enough from h that g has two turning points,
+      // both on the same side of the x-axis. Mirrored (x -> -x) half the time.
+      const h = getRandomElement([-1, 0, 1]);
+      const d = getRandomElement([3, 4]);
+      const mirror = getRandomElement([1, -1]);
+      const g = (x: number) => (x - (h - d)) * ((x - h) ** 2 + 1);
+      base = (x) => g(mirror * x);
+      rootOne = mirror * (h - d);
+      roots = [rootOne];
+      // Turning points of g, found numerically where the slope changes sign
+      const tps: number[] = [];
+      let prev = 0;
+      for (let x = -8; x <= 8; x += 0.001) {
+        const dv = (g(x + 0.0005) - g(x - 0.0005));
+        if (x > -8 && Math.sign(dv) !== Math.sign(prev) && prev !== 0) tps.push(mirror * x);
+        prev = dv;
+      }
+      const lo = Math.min(rootOne, ...tps), hi = Math.max(rootOne, ...tps);
+      xMin = Math.floor(lo) - 2;
+      xMax = Math.ceil(hi) + 2;
+      const ext = Math.max(...tps.map((t) => Math.abs(base(t))));
+      a = flip * 5 / ext;
+      turnSide = a * base(tps[0]) > 0 ? 'above' : 'below';
+    }
     const yMin = -8;
     const yMax = 8;
-    
-    const _svg_0 = yMax; const _svg_1 = yMin; const _svg_2 = xMax; const _svg_3 = xMin;
+    const f = (x: number) => a * base(x);
+
     const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 400 300" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">${(() => {
-      const xmin=_svg_3,xmax=_svg_2;
-      const ymin=_svg_1,ymax=_svg_0;
+      const xmin=xMin,xmax=xMax;
+      const ymin=yMin,ymax=yMax;
       const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
+      const mx=(x: number)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
+      const my=(y: number)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
       let s='';
       // Border
       s+='<rect x="'+P+'" y="'+P+'" width="'+(W-2*P)+'" height="'+(H-2*P)+'" fill="none" stroke="currentColor" stroke-width="0.5" opacity="0.3"/>';
       // X axis
-      const y0=Math.max(ymin,Math.min(ymax,0));
-      s+='<line x1="'+P+'" y1="'+my(y0)+'" x2="'+(W-P)+'" y2="'+my(y0)+'" stroke="currentColor" stroke-width="1.5"/>';
+      s+='<line x1="'+P+'" y1="'+my(0)+'" x2="'+(W-P)+'" y2="'+my(0)+'" stroke="currentColor" stroke-width="1.5"/>';
       // Y axis
-      const x0=Math.max(xmin,Math.min(xmax,0));
-      s+='<line x1="'+mx(x0)+'" y1="'+P+'" x2="'+mx(x0)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
-      // X tick labels
+      s+='<line x1="'+mx(0)+'" y1="'+P+'" x2="'+mx(0)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
+      // X tick labels (0 skipped: the origin is labeled once, below left of the axes)
       const xstep=Math.ceil((xmax-xmin)/8);
       for(let x=Math.ceil(xmin/xstep)*xstep;x<=xmax;x+=xstep){
-        s+='<line x1="'+mx(x)+'" y1="'+my(y0)+'" x2="'+mx(x)+'" y2="'+(my(y0)+4)+'" stroke="currentColor" stroke-width="1"/>';
-        s+='<text x="'+mx(x)+'" y="'+(my(y0)+15)+'" text-anchor="middle" font-size="10" fill="currentColor">'+x+'</text>';
+        if (x===0) continue;
+        s+='<line x1="'+mx(x)+'" y1="'+my(0)+'" x2="'+mx(x)+'" y2="'+(my(0)+4)+'" stroke="currentColor" stroke-width="1"/>';
+        s+='<text x="'+mx(x)+'" y="'+(my(0)+15)+'" text-anchor="middle" font-size="10" fill="currentColor">'+x+'</text>';
       }
       // Y tick labels
-      const ystep=Math.ceil((ymax-ymin)/6);
-      for(let y=Math.ceil(ymin/ystep)*ystep;y<=ymax;y+=ystep){
-        s+='<line x1="'+(mx(x0)-4)+'" y1="'+my(y)+'" x2="'+mx(x0)+'" y2="'+my(y)+'" stroke="currentColor" stroke-width="1"/>';
-        s+='<text x="'+(mx(x0)-8)+'" y="'+(my(y)+3)+'" text-anchor="end" font-size="10" fill="currentColor">'+y+'</text>';
+      for(let y=-6;y<=6;y+=3){
+        if (y===0) continue;
+        s+='<line x1="'+(mx(0)-4)+'" y1="'+my(y)+'" x2="'+mx(0)+'" y2="'+my(y)+'" stroke="currentColor" stroke-width="1"/>';
+        s+='<text x="'+(mx(0)-8)+'" y="'+(my(y)+3)+'" text-anchor="end" font-size="10" fill="currentColor">'+y+'</text>';
       }
-      return s;
-    })()}${(() => {
-      const xmin=(xMin),xmax=(xMax);
-      const ymin=(yMin),ymax=(yMax);
-      const rootA=(r1),rootB=(r2),rootC=(r3);
-      const W=400,H=300,P=45;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      // Base cubic through the three roots
-      const base=(x)=>(x-rootA)*(x-rootB)*(x-rootC);
-      // Scale so the curve's peaks reach ~6 (stay inside ymin..ymax=+/-8)
-      let peak=0;
-      for(let x=xmin;x<=xmax;x+=0.05){const v=Math.abs(base(x));if(v>peak)peak=v;}
-      const a=peak>0?6/peak:1;
-      const f=(x)=>a*base(x);
-      // Plot the cubic as a polyline, clipped to the visible y-range
+      s+='<text x="'+(mx(0)-6)+'" y="'+(my(0)+13)+'" text-anchor="end" font-size="10" fill="currentColor">O</text>';
+      // Curve, clipped to the visible y-range
       let pts='';
-      for(let x=xmin;x<=xmax+1e-9;x+=0.1){
+      const segs: string[] = [];
+      for(let x=xmin;x<=xmax+1e-9;x+=0.05){
         const y=f(x);
-        if(y<ymin-0.5||y>ymax+0.5)continue;
+        if(y<ymin||y>ymax){ if(pts) segs.push(pts.trim()); pts=''; continue; }
         pts+=mx(x).toFixed(2)+','+my(y).toFixed(2)+' ';
       }
-      let g='<polyline points="'+pts.trim()+'" fill="none" stroke="#2563eb" stroke-width="2"/>';
-      // Mark the three x-intercepts
-      [rootA,rootB,rootC].forEach((rt)=>{
-        g+='<circle cx="'+mx(rt).toFixed(2)+'" cy="'+my(0).toFixed(2)+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>';
-      });
-      return g;
+      if(pts) segs.push(pts.trim());
+      segs.forEach((p)=>{ s+='<polyline points="'+p+'" fill="none" stroke="#2563eb" stroke-width="2"/>'; });
+      return s;
     })()}</svg></div>`;
-    
-    const questionText = `The graph of $y = f(x)$ is shown, where the function $f$ is defined by $f(x) = ax^3 + bx^2 + cx + d$ and $a, b, c,$ and $d$ are constants. For how many values of $x$ does $f(x) = 0$?`;
-    
-    const optionsData = [
-      { text: `One`, isCorrect: false, reason: "the graph clearly crosses the x-axis at three distinct points" },
-      { text: `Two`, isCorrect: false, reason: "the graph crosses the x-axis at three distinct points, not two" },
-      { text: `Three`, isCorrect: true },
-      { text: `Four`, isCorrect: false, reason: "a cubic function can have at most three real roots" }
-    ];
-    
+
+    const questionText = `The graph of $y = f(x)$ is shown, where the function $f$ is defined by $f(x) = ax^3 + bx^2 + cx + d$ and $a$, $b$, $c$, and $d$ are constants. For how many values of $x$ does $f(x) = 0$?`;
+
+    let optionsData: { text: string; isCorrect: boolean; reason: string }[];
+    let work: string;
+    if (kind === 'three') {
+      const [r1, , r3] = roots;
+      optionsData = [
+        { text: `One`, isCorrect: false, reason: `1 counts only the point where $x = 0$ (the origin) instead of every point where $y = f(x) = 0$` },
+        { text: `Two`, isCorrect: false, reason: `2 counts only the $x$-intercepts $(${r1}, 0)$ and $(${r3}, 0)$ and misses the one at the origin` },
+        { text: `Three`, isCorrect: true, reason: '' },
+        { text: `Four`, isCorrect: false, reason: `4 counts the origin twice, once as an $x$-intercept and once as the $y$-intercept, but it gives only one value of $x$` }
+      ];
+      work = `The solutions of $f(x) = 0$ are the $x$-coordinates of the points where the graph meets the $x$-axis. The graph crosses the $x$-axis at three points: $(${r1}, 0)$, $(0, 0)$, and $(${r3}, 0)$. So $f(x) = 0$ for the three values $x = ${r1}$, $x = 0$, and $x = ${r3}$.`;
+    } else {
+      optionsData = [
+        { text: `Zero`, isCorrect: false, reason: `0 comes from checking only whether the graph passes through the origin; it does not, but it still crosses the $x$-axis at $(${rootOne}, 0)$` },
+        { text: `One`, isCorrect: true, reason: '' },
+        { text: `Two`, isCorrect: false, reason: `2 is the number of turning points of the graph, not the number of points where it meets the $x$-axis` },
+        { text: `Three`, isCorrect: false, reason: `3 is the degree of $f$, the most zeros a cubic function can have, but this graph meets the $x$-axis only once` }
+      ];
+      work = `The solutions of $f(x) = 0$ are the $x$-coordinates of the points where the graph meets the $x$-axis. The graph crosses the $x$-axis only at $(${rootOne}, 0)$. Both turning points of the graph lie ${turnSide} the $x$-axis, so the graph never comes back to it. So $f(x) = 0$ for exactly one value of $x$, $x = ${rootOne}$.`;
+    }
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const correctAnswer = `Three`;
-    
+
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const correctAnswer = correctOption.text;
+
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const explanation = `Choice ${correctLetter} is correct. The equation $f(x) = 0$ corresponds to the points where the graph of the function intersects the x-axis. As seen in the figure, the graph crosses the x-axis at three distinct points: $(${r1}, 0)$, $(0, 0)$, and $(${r3}, 0)$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`;
-    
+    const explanation = `Choice ${correctOption.letter} is correct. ${work} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: questionText,
       figureCode: mafsCode,
