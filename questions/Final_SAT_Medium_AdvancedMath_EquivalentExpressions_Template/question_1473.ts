@@ -41,7 +41,9 @@ export const generator_1473 = {
       const mid = aa * dd + bb * cc;
       const altMid = aa * dd - bb * cc;
       const sumMid = aa + cc;
-      if (mid === 0 || altMid === 0) continue;
+      // Review fix: a middle coefficient of 1 or -1 printed "1x" / "-1x", so
+      // those draws are now rejected along with 0.
+      if (Math.abs(mid) <= 1 || Math.abs(altMid) <= 1) continue;
       if (altMid === mid || sumMid === mid || altMid === sumMid) continue;
       a = aa; c = cc; b = bb; d = dd;
       break;
@@ -90,23 +92,25 @@ export const generator_1473 = {
     }));
     
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterFor = (text: string) => shuffledOptions.find(o => o.text === text)!.letter;
+
+    // Review fix: the explanation used a markdown list (**First terms:** ...)
+    // and its reasons did not name their values; it is now plain sentences in
+    // the standard format, and each reason starts with its expression.
+    const reasonFor: Record<string, string> = {
+      [d1Text]: `$${d1}$ is the result of subtracting the inner product $${b * c}x$ from the outer product $${a * d}x$ instead of adding them`,
+      [d2Text]: `$${d2}$ uses the sum of the leading coefficients, $${a} + ${c} = ${a + c}$, as the coefficient of $x$ instead of adding the outer and inner products`,
+      [d3Text]: `$${d3}$ has the wrong sign on the constant term, since $(${b})(${d}) = ${term3}$, not $${-term3}$`
+    };
+    const incorrectOptions = shuffledOptions
+      .filter(o => !o.isCorrect)
+      .map(o => ({ letter: o.letter, reason: reasonFor[o.text] }));
 
     return {
       questionText: `Which of the following is equivalent to the expression $(${bin1})(${bin2})$?`,
       figureCode: null,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct.
-
-To expand the expression $(${bin1})(${bin2})$, multiply each term in the first binomial by each term in the second binomial (FOIL method):
-
-1.  **First terms:** $(${a}x)(${c}x) = ${term1}x^2$ 2.  **Outer terms:** $(${a}x)(${d}) = ${a*d}x$ 3.  **Inner terms:** $(${b})(${c}x) = ${b*c}x$ 4.  **Last terms:** $(${b})(${d}) = ${term3}$ 
-Combine the like terms: $${a*d}x ${b*c >= 0 ? '+' : '-'} ${Math.abs(b*c)}x = ${term2}x$.
-
-So the product is $${correctPoly}$.
-
-Choice ${letterFor(d1Text)} is incorrect because it results from subtracting the inner product from the outer product instead of adding them when combining the middle terms. Choice ${letterFor(d2Text)} is incorrect because it adds the leading coefficients of the two binomials, $${a} + ${c} = ${a + c}$, and uses that sum as the coefficient of the middle term instead of combining the outer and inner products. Choice ${letterFor(d3Text)} is incorrect because it results from a sign error on the constant term: $(${b})(${d}) = ${term3}$, not $${-term3}$.`
+      explanation: `Choice ${correctOption.letter} is correct. Multiply each term of $${bin1}$ by each term of $${bin2}$. The first terms give $(${a}x)(${c}x) = ${term1}x^2$, the outer terms give $(${a}x)(${d}) = ${a * d}x$, the inner terms give $(${b})(${c}x) = ${b * c}x$, and the last terms give $(${b})(${d}) = ${term3}$. Combining the like terms gives $${a * d}x ${b * c >= 0 ? '+' : '-'} ${Math.abs(b * c)}x = ${term2}x$, so the product is $${correctPoly}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
