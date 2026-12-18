@@ -1,4 +1,4 @@
-import { getRandomInt, isPerfectSquare, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -6,20 +6,8 @@ import type { QuestionData } from '../../study/types';
 *
 * Solve x^2 + p x + q = 0 with the quadratic formula.
 * Roots: (-p ± sqrt(disc)) / 2, where disc = p^2 - 4q.
-* p, q are small negative integers; disc is forced to be a POSITIVE NON-SQUARE
-* so the roots are genuinely irrational (the item tests exact use of the
-* formula and radical simplification, not factoring).
-*
-* FIXES:
-* - correctAnswer now exactly equals the correct option string (both wrapped
-*   in $...$). Previously the answer lacked $ delimiters -> CORRECT_MISMATCH.
-* - Distractors rebuilt so none can collide with the correct answer or each
-*   other for any draw (structurally distinct + numerically distinct):
-*     B forgets to divide by 2, C uses +b instead of -b, D guesses integers.
-* - Forced non-square discriminant (bounded retry) so the radical never
-*   reduces to an integer and the "integer factors" distractor stays distinct.
-* - Explanation reasons are matched to each distractor and use post-shuffle
-*   letters.
+* p is odd and disc has no perfect square factor, so the roots are irrational
+* and already in simplest form.
 */
 
 export const generator_637 = {
@@ -32,39 +20,40 @@ export const generator_637 = {
  },
 
  generate: (): QuestionData => {
-   // STEP 1: pick p, q so disc = p^2 - 4q is positive and NOT a perfect square.
-   let p = -1, q = -1, disc = 5;
-   let tries = 0;
+   // STEP 1: pick p, q for x^2 + p x + q = 0.
+   // Before, p = -2 gave the answer (2 + sqrt(8))/2, which is not simplified,
+   // only a few equations were possible, and one wrong choice was a random pair
+   // of integers. Now p is odd, and both the discriminant and the value found
+   // with the sign slip (b^2 + 4ac) have no perfect square factor, so every
+   // radical on the page is in simplest form and none is a whole number.
+   const squareFree = (n: number) => {
+     if (n < 2) return false;
+     for (let k = 2; k * k <= n; k++) if (n % (k * k) === 0) return false;
+     return true;
+   };
+   let p = 0, q = 0, disc = 0, wrongDisc = 0;
    do {
-     p = getRandomInt(-3, -1); // negative coefficient of x
-     q = getRandomInt(-3, -1); // negative constant => two real roots of opposite sign
-     disc = p * p - 4 * q;     // q < 0 => disc = p^2 + 4|q| > 0
-   } while (isPerfectSquare(disc) && tries++ < 50);
+     p = getRandomElement([3, 5, 7, 9]) * getRandomElement([1, -1]);
+     q = getRandomInt(1, 11) * getRandomElement([1, -1]);
+     disc = p * p - 4 * q;
+     wrongDisc = p * p + 4 * q;
+   } while (!squareFree(disc) || !squareFree(wrongDisc));
 
-   const negP = -p; // 1..3, always != p
-
-   // Render the x-term cleanly: -1 -> "-x", 1 -> "+x", else "+/-k x".
-   const pTerm = p === -1 ? '-x' : p === 1 ? '+x' : `${p >= 0 ? '+' : ''}${p}x`;
-   const qTerm = `${q >= 0 ? '+' : ''}${q}`;
+   const negP = -p;
+   const pTerm = `${p > 0 ? '+' : '-'}${Math.abs(p)}x`;
+   const qTerm = `${q > 0 ? '+' : '-'}${Math.abs(q)}`;
+   const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
 
    // STEP 2: options. Each is a compound "$x=..$ and $x=..$" string.
-   const correctText = `$x=\\frac{${negP}+\\sqrt{${disc}}}{2}$ and $x=\\frac{${negP}-\\sqrt{${disc}}}{2}$`;
-
-   // B: forgot to divide by 2 (dropped the denominator).
-   const optNoDiv = `$x=${negP}+\\sqrt{${disc}}$ and $x=${negP}-\\sqrt{${disc}}$`;
-   // C: sign error, used b instead of -b in the numerator.
-   const optSignErr = `$x=\\frac{${p}+\\sqrt{${disc}}}{2}$ and $x=\\frac{${p}-\\sqrt{${disc}}}{2}$`;
-   // D: tried to factor into two integers (the real roots are irrational).
-   // d1 > 0 and d2 < 0 are always distinct.
-   const d1 = getRandomInt(1, 4);
-   const d2 = getRandomInt(-4, -1);
-   const optIntGuess = `$x=${d1}$ and $x=${d2}$`;
+   const half = (first: number, d: number) =>
+     `$x=\\frac{${first}+\\sqrt{${d}}}{2}$ and $x=\\frac{${first}-\\sqrt{${d}}}{2}$`;
+   const correctText = half(negP, disc);
 
    const optionsData = [
      { text: correctText, isCorrect: true, reason: '' },
-     { text: optNoDiv, isCorrect: false, reason: 'results from forgetting to divide the entire numerator by 2' },
-     { text: optSignErr, isCorrect: false, reason: 'results from using $+b$ instead of $-b$ in the numerator' },
-     { text: optIntGuess, isCorrect: false, reason: 'results from trying to factor into integers, but the discriminant is not a perfect square, so the roots are irrational' }
+     { text: `$x=${negP}+\\sqrt{${disc}}$ and $x=${negP}-\\sqrt{${disc}}$`, isCorrect: false, reason: `$${negP}\\pm\\sqrt{${disc}}$ is only the numerator of the quadratic formula, before dividing by $2a=2$` },
+     { text: half(p, disc), isCorrect: false, reason: `$\\frac{${p}\\pm\\sqrt{${disc}}}{2}$ comes from using $b$ instead of $-b$ in the numerator` },
+     { text: half(negP, wrongDisc), isCorrect: false, reason: `$\\frac{${negP}\\pm\\sqrt{${wrongDisc}}}{2}$ comes from using $b^2+4ac$ instead of $b^2-4ac$ under the square root` }
    ];
 
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -73,15 +62,10 @@ export const generator_637 = {
    }));
 
    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-   const correctLetter = correctOption.letter;
    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
    // STEP 3: explanation (numbers from live vars, letters post-shuffle).
-   const distractorText = incorrectOptions
-     .map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`)
-     .join(' ');
-
-   const explanation = `Choice ${correctLetter} is correct. Using the quadratic formula, $x = \\frac{-(${p}) \\pm \\sqrt{(${p})^2 - 4(1)(${q})}}{2(1)} = \\frac{${negP} \\pm \\sqrt{${disc}}}{2}$. Since ${disc} is not a perfect square, the two solutions are $\\frac{${negP}+\\sqrt{${disc}}}{2}$ and $\\frac{${negP}-\\sqrt{${disc}}}{2}$. ${distractorText}`;
+   const explanation = `Choice ${correctOption.letter} is correct. By the quadratic formula, the solutions to $ax^2+bx+c=0$ are $x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$. In the given equation, $a=1$, $b=${p}$, and $c=${q}$. The value under the square root is $b^2-4ac=${par(p)}^2-4(1)(${q})=${disc}$, and $-b=${negP}$. So $x=\\frac{${negP}\\pm\\sqrt{${disc}}}{2}$, which means the two solutions are ${correctText}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
    return {
      questionText: `What are the solutions to the equation $x^{2}${pTerm}${qTerm}=0$?`,
