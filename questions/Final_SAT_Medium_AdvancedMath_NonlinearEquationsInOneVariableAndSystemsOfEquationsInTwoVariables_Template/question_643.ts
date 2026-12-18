@@ -14,8 +14,8 @@ import type { QuestionData } from '../../study/types';
 *
 * FIX: The original returned several comma-separated values as the answer,
 * which the grader (single typed number/fraction) cannot accept. We now ask
-* for the LEAST possible value of a, which is a single, uniquely-determined
-* integer: the smallest sum among the factor pairs of the constant.
+* for the least or the greatest possible value of a, which is a single,
+* uniquely determined integer.
 */
 
 export const generator_643 = {
@@ -30,16 +30,15 @@ export const generator_643 = {
  generate: (): QuestionData => {
    // x^2 - a x + product = 0 with two positive-integer roots p, q means
    //   p + q = a,  p * q = product,  a > 0.
-   // Every factor pair (p, q) of `product` yields a valid a = p + q.
-   // We ask for the LEAST such a, which is the sum of the factor pair
-   // closest to sqrt(product) -> a single unique integer answer.
+   // Every factor pair (p, q) of `product` yields a valid a = p + q, so the
+   // least (or greatest) such a is a single unique integer.
    //
-   // Curated composite constants, each with at least two distinct factor
-   // pairs so "least possible" is a genuine (non-trivial) choice. Every value
-   // here has its MINIMAL-sum pair made of two DISTINCT factors, so the two
-   // solutions are always distinct positive integers (36 is excluded because
-   // its closest pair is 6x6, a repeated root).
-   const product = getRandomElement([12, 18, 20, 24, 28, 30, 40]);
+   // None of these constants is a perfect square, so the two solutions are
+   // always different, and each has at least three factor pairs.
+   // Before, only 7 constants were used and the question always asked for the
+   // least value; the explanation left the answer to its second to last sentence.
+   const product = getRandomElement([12, 18, 20, 24, 28, 30, 32, 40, 42, 45, 48, 50, 54, 56, 60]);
+   const word = getRandomElement(['least', 'greatest']);
 
    // All unordered factor pairs (p <= q) and their sums.
    const pairs: Array<[number, number]> = [];
@@ -47,25 +46,18 @@ export const generator_643 = {
      if (product % p === 0) pairs.push([p, product / p]);
    }
    const sums = pairs.map(([p, q]) => p + q);
-   const minSum = Math.min(...sums);
-   const maxSum = Math.max(...sums); // = 1 + product (the pair 1 x product)
+   const answer = word === 'least' ? Math.min(...sums) : Math.max(...sums);
+   const [pAns, qAns] = pairs[sums.indexOf(answer)];
 
-   // The factor pair achieving the least sum (closest to sqrt(product)).
-   const [pMin, qMin] = pairs[sums.indexOf(minSum)];
-
-   const pairList = pairs
-     .map(([p, q]) => `$(${p},\\,${q})$`)
-     .join(', ');
+   const list = (items: string[]) => `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+   const sumList = list(pairs.map(([p, q]) => `$${p}+${q}=${p + q}$`));
 
    return {
-     questionText: `In the equation $x^2-ax+${product}=0$, $a$ is a constant and $a>0$. If the equation has two positive integer solutions, what is the least possible value of $a$?`,
+     questionText: `In the equation $x^2-ax+${product}=0$, $a$ is a constant and $a>0$. If the equation has two positive integer solutions, what is the ${word} possible value of $a$?`,
      figureCode: null,
      options: [],
-     correctAnswer: String(minSum),
-     explanation: `If the two solutions are $p$ and $q$, then $x^2-ax+${product}=(x-p)(x-q)$, so $p+q=a$ and $pq=${product}$. ` +
-       `The positive factor pairs of ${product} are ${pairList}, giving the sums ${sums.slice().sort((x, y) => x - y).join(', ')}. ` +
-       `The smallest sum comes from the pair closest together, $(${pMin},\\,${qMin})$, so the least possible value is $a=${pMin}+${qMin}=${minSum}$. ` +
-       `(The largest possible value would be $a=1+${product}=${maxSum}$.)`
+     correctAnswer: String(answer),
+     explanation: `The correct answer is ${answer}. If the two solutions are $p$ and $q$, then $x^2-ax+${product}=(x-p)(x-q)=x^2-(p+q)x+pq$. Matching the two sides gives $a=p+q$ and $pq=${product}$, so $a$ is the sum of two positive integers whose product is ${product}. The sums of the factor pairs of ${product} are ${sumList}. The ${word} of these sums is $${answer}$, when the solutions are $${pAns}$ and $${qAns}$, so the ${word} possible value of $a$ is $${answer}$.`
    };
  }
 };
