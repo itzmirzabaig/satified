@@ -5,9 +5,7 @@ import type { QuestionData } from '../../study/types';
  * Question 658
  *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [m: 3-6, p: 2-5, k: 2-3]
  * - Difficulty factors: [Infinite solutions condition with fractions]
- * - Distractor patterns: [reports m, adds m+k, over-counts by k]
  * - Constraints: [For infinitely many solutions: a = m*k AND n = m*p]
  * - Question type: [Multiple Choice Text]
  *
@@ -16,16 +14,16 @@ import type { QuestionData } from '../../study/types';
  * both sides must be identical, which forces TWO conditions:
  *   coefficient of x:  m = a/k        =>  a = m*k
  *   constant term:     n = (a*p)/k = (m*k*p)/k = m*p
- * So the constant n is NOT free: it must equal m*p for the "infinitely many
- * solutions" premise to be true at all. We therefore construct n = m*p rather
- * than drawing it independently (the original independent draw made the premise
- * impossible for almost every draw). The question asks for a = m*k.
+ * So n must equal m*p, or the premise of the question is false.
  *
- * DISTINCTNESS: with m in [3,6], k in [2,3] the answer a = m*k and the three
- * distractors m, m+k, a+k are pairwise distinct for every draw:
- *   a  > m      because k >= 2  => m*k >= 2m > m
- *   a  > m+k    because (m-1)(k-1) >= 2  => m*k > m+k
- *   a+k differs from a, m, m+k by a positive amount in every case
+ * REVIEW FIX:
+ * - Two wrong choices were m + k and a + k, dismissed as "over-counts the
+ *   product by k". They are now m/k (divided instead of multiplied) and nk
+ *   (matched a/k with the constant term).
+ * - The reasons were one sentence joined with semicolons that named no choice
+ *   letters; each wrong choice now has its own.
+ * - m and p can now be negative, so the answer is not always the second or
+ *   third smallest positive number.
  */
 
 export const generator_658 = {
@@ -38,25 +36,27 @@ export const generator_658 = {
   },
 
   generate: (): QuestionData => {
-    // Equation form: m*x + n = a(x + p)/k
-    // Infinite solutions => a = m*k and n = m*p (see MATH NOTE above).
-    const m = getRandomInt(3, 6);
-    const p = getRandomInt(2, 5);
-    const k = getRandomInt(2, 3);
-    const n = m * p;          // forced by the constant-term condition
+    const signed = (v: number) => (v < 0 ? `- ${-v}` : `+ ${v}`);
+    const sign = () => (getRandomInt(0, 1) === 0 ? 1 : -1);
+
+    // m is a multiple of k, so the choice m/k is a whole number. The four
+    // choices mk, m, m/k and nk = mkp are always different because k >= 2 and
+    // p is a whole number other than -1, 0 and 1.
+    const k = getRandomInt(2, 5);
+    const j = sign() * getRandomInt(1, 3);
+    const m = k * j;
+    const p = sign() * getRandomInt(2, 7);
+    const n = m * p;          // forced by the constant terms
     const a = m * k;          // the value being asked for
 
-    // Deterministic, provably-distinct distractors (see DISTINCTNESS note):
-    const distReportsM = m;       // reports the coefficient, forgot to multiply by k
-    const distAdds     = m + k;   // added m and k instead of multiplying
-    const distOverBy   = a + k;   // multiplied correctly then over-counted by k
+    const right = `\\dfrac{a(x ${signed(p)})}{${k}}`;
+    const equation = `${m}x ${signed(n)} = ${right}`;
 
-    const correctText = `${a}`;
     const optionsData = [
-      { text: `${distReportsM}`, isCorrect: false },
-      { text: `${distAdds}`, isCorrect: false },
-      { text: `${a}`, isCorrect: true },
-      { text: `${distOverBy}`, isCorrect: false }
+      { text: `$${a}$`, isCorrect: true, reason: '' },
+      { text: `$${m}$`, isCorrect: false, reason: `$${m}$ is the value of $\\dfrac{a}{${k}}$, not the value of $a$` },
+      { text: `$${j}$`, isCorrect: false, reason: `$${j}$ is the result of dividing $${m}$ by $${k}$ instead of multiplying $${m}$ by $${k}$` },
+      { text: `$${n * k}$`, isCorrect: false, reason: `$${n * k}$ is the result of setting $\\dfrac{a}{${k}}$ equal to the constant term $${n}$ instead of to the coefficient of $x$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -64,15 +64,17 @@ export const generator_658 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const explanation = `Choice ${correctOption.letter} is correct. A linear equation has infinitely many solutions only when its two sides are the same expression. Since $\\dfrac{a(x ${signed(p)})}{${k}} = \\dfrac{a}{${k}}(x ${signed(p)})$ and $${m}x ${signed(n)} = ${m}(x ${signed(p)})$, the two sides are the same when $\\dfrac{a}{${k}} = ${m}$. Multiplying both sides by $${k}$ gives $a = ${a}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `\\( ${m}x + ${n} = \\frac{a(x + ${p})}{${k}} \\) In the given equation, \\(a\\) is a constant. If the equation has infinitely many solutions, what is the value of \\(a\\)?`,
+      questionText: `$$${equation}$$\nIn the given equation, $a$ is a constant. If the equation has infinitely many solutions, what is the value of $a$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. For an equation to have infinitely many solutions, the two sides must be identical after expanding. Distributing on the right gives \\( ${m}x + ${n} = \\frac{a}{${k}}x + \\frac{${p}a}{${k}} \\). Matching the coefficients of \\(x\\): \\( ${m} = \\dfrac{a}{${k}} \\), so \\( a = ${m} \\times ${k} = ${a} \\). (The constant terms agree as well, since \\( \\dfrac{${p}\\cdot ${a}}{${k}} = ${n} \\).) The value \\( ${distReportsM} \\) is only the coefficient of \\(x\\) (multiplying by \\( ${k} \\) was skipped); \\( ${distAdds} \\) comes from adding \\( ${m} \\) and \\( ${k} \\) instead of multiplying; and \\( ${distOverBy} \\) over-counts the product by \\( ${k} \\).`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
