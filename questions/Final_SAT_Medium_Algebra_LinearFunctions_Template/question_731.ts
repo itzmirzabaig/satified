@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,58 +23,84 @@ export const generator_731 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values, retrying until all four option
-    // values (correct answer + 3 distractors) are distinct to 2 decimals.
-    // Without this guard the -rate and (initial - rate*400) distractors, or
-    // -rate and the correct result, can coincide as strings for some draws.
-    let initial = 0;
-    let rate = 0;
-    let x = 0;
-    let result = 0;
-    let optTexts: string[] = [];
-    let tries = 0;
-    do {
-      // Initial value: 50-60
-      initial = Math.round((Math.random() * 10 + 50) * 100) / 100;
-      // Rate: 0.10-0.25
-      rate = Math.round((Math.random() * 0.15 + 0.10) * 100) / 100;
-      // Evaluation point: 300-350
-      x = getRandomInt(300, 350);
-      // Answer
-      result = Math.round((initial - rate * x) * 100) / 100;
-      optTexts = [
-        initial.toFixed(2),
-        result.toFixed(2),
-        (-rate).toFixed(2),
-        (initial - rate * 400).toFixed(2)
-      ];
-    } while (new Set(optTexts).size < 4 && tries++ < 50);
+    // Fixed: the model started at 50 to 60 degrees Celsius and was evaluated on day 300 to 350,
+    // so many draws gave hot water near 50 C or temperatures far below freezing (such as
+    // -18.58 C), which is false for surface water; ordinals printed as "323th" and "342th";
+    // one wrong choice was "using wrong x value or calculation error" (no real slip) and no
+    // reason named its value; the explanation used a colon list; and it always asked for f(x).
+    // Now the model is in degrees Fahrenheit for 0 to 90 days after September 1 (about 68 to 76 F
+    // falling 0.20 to 0.35 F per day, as a lake cools in fall), every value is exact in
+    // hundredths, each wrong choice is a real slip whose reason names its value, and it asks
+    // either for the temperature on one day or for the drop in temperature between two days.
+    const f2 = (h: number) => (h / 100).toFixed(2); // exact: h is an integer number of hundredths
+    const water = getRandomElement(['a lake', 'a pond', 'a reservoir']);
+    const place = water.slice(2);
 
-    // STEP 2: Create options
-    const optionsData = [
-      { text: initial.toFixed(2), isCorrect: false, reason: "just gives the initial value without applying the rate" },
-      { text: result.toFixed(2), isCorrect: true },
-      { text: (-rate).toFixed(2), isCorrect: false, reason: "gives the rate of change instead of the function value" },
-      { text: (initial - rate * 400).toFixed(2), isCorrect: false, reason: "results from using wrong x value or calculation error" }
-    ];
-    
-    // STEP 4: Shuffle and assign letters
+    let questionText = '';
+    let solution = '';
+    let optionsData: { h: number; isCorrect: boolean; reason: string }[] = [];
+    const askTemp = Math.random() < 0.5;
+
+    for (let tries = 0; tries < 100; tries++) {
+      const B = getRandomInt(6800, 7600); // initial temperature in hundredths of a degree
+      const R = getRandomInt(20, 35);     // drop per day in hundredths of a degree
+      const bT = f2(B);
+      const rT = f2(R);
+      const f = (x: number) => B - R * x;
+      const intro = `The function $f(x) = ${bT} - ${rT}x$ gives the estimated surface water temperature $f(x)$, in degrees Fahrenheit, of ${water} $x$ days after September 1, where $0 \\le x \\le 90$.`;
+
+      if (askTemp) {
+        // Variant A: temperature on one day.
+        const x = getRandomInt(30, 90);
+        const drop = R * x;
+        questionText = `${intro} Based on the model, what is the estimated surface water temperature, in degrees Fahrenheit, of the ${place} ${x} days after September 1?`;
+        solution = `Substitute $${x}$ for $x$ in the function: $f(${x}) = ${bT} - ${rT}(${x}) = ${bT} - ${f2(drop)} = ${f2(f(x))}$. So the estimated temperature is $${f2(f(x))}$ degrees Fahrenheit.`;
+        optionsData = [
+          { h: f(x), isCorrect: true, reason: '' },
+          { h: B + drop, isCorrect: false,
+            reason: `$${f2(B + drop)}$ is $${bT} + ${f2(drop)}$, which adds the drop of $${rT}(${x})$ instead of subtracting it` },
+          { h: drop, isCorrect: false,
+            reason: `$${f2(drop)}$ is $${rT}(${x})$, the amount the temperature drops in ${x} days, not the temperature itself` },
+          { h: B, isCorrect: false,
+            reason: `$${bT}$ is $f(0)$, the estimated temperature on September 1, which leaves out the drop over ${x} days` }
+        ];
+      } else {
+        // Variant B: drop in temperature between two days.
+        const x1 = getRandomInt(10, 45);
+        const x2 = x1 + getRandomInt(15, 90 - x1 < 45 ? 90 - x1 : 45);
+        const d = x2 - x1;
+        const diff = R * d;
+        questionText = `${intro} Based on the model, by how many degrees Fahrenheit does the estimated surface water temperature of the ${place} decrease from ${x1} days after September 1 to ${x2} days after September 1?`;
+        solution = `The estimated temperatures are $f(${x1}) = ${bT} - ${rT}(${x1}) = ${f2(f(x1))}$ and $f(${x2}) = ${bT} - ${rT}(${x2}) = ${f2(f(x2))}$. The decrease is $${f2(f(x1))} - ${f2(f(x2))} = ${f2(diff)}$ degrees. This matches $${rT}(${x2} - ${x1}) = ${rT}(${d}) = ${f2(diff)}$, since the temperature drops $${rT}$ degrees each day.`;
+        optionsData = [
+          { h: diff, isCorrect: true, reason: '' },
+          { h: R * x2, isCorrect: false,
+            reason: `$${f2(R * x2)}$ is $${rT}(${x2})$, the drop from September 1 to day $${x2}$ rather than from day $${x1}$` },
+          { h: f(x2), isCorrect: false,
+            reason: `$${f2(f(x2))}$ is $f(${x2})$, the estimated temperature ${x2} days after September 1, not the decrease` },
+          { h: R, isCorrect: false,
+            reason: `$${rT}$ is the decrease for only $1$ day, not for the $${d}$ days from day $${x1}$ to day $${x2}$` }
+        ];
+      }
+      if (new Set(optionsData.map(o => o.h)).size === 4) break;
+    }
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
+      text: f2(opt.h),
+      isCorrect: opt.isCorrect,
+      reason: opt.reason,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 5: Return question data
+
     return {
-      questionText: `The function $f(x) = ${initial.toFixed(2)} - ${rate.toFixed(2)}x$ gives the estimated surface water temperature $f(x)$, in degrees Celsius, of a body of water on the $x$th day of the year. Based on the model, what is the estimated surface water temperature, in degrees Celsius, of this body of water on the ${x}th day of the year?`,
+      questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: result.toFixed(2),
-      explanation: `Choice ${correctLetter} is correct. Substituting ${x} for $x$: $f(${x}) = ${initial.toFixed(2)} - ${rate.toFixed(2)}(${x}) = ${initial.toFixed(2)} - ${(rate * x).toFixed(2)} = ${result.toFixed(2)}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
