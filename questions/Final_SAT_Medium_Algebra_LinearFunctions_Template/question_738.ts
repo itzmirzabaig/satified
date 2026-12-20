@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -28,48 +28,65 @@ export const generator_738 = {
     difficulty: "Medium"
   },
 
+  // Fixed (second pass): the choices were plain numbers instead of $...$ math (so a negative
+  // choice showed a hyphen), no reason named its value, and every draw had a positive slope,
+  // a negative x-intercept and a positive y-intercept and asked for a + b. Now the slope and
+  // both intercepts can have either sign, it asks for a + b or a - b, each choice is typeset,
+  // and each reason names its value and the slip (sign of a flipped, a part left out,
+  // subtraction reversed, or adding instead of subtracting). A redraw loop keeps the four
+  // choices distinct.
   generate: (): QuestionData => {
-    // 1. Answer-first construction for clean integers.
-    //    m in [2,6]; |a| in [3,12]; a = -|a| (x-intercept), b = m*|a| (y-int).
-    //    Then a = -b/m exactly (integer), b in [6, 72].
-    const m = getRandomInt(2, 6);
-    const aAbs = getRandomInt(3, 12);
-    const a = -aAbs;          // x-intercept: (a, 0)
-    const b = m * aAbs;       // y-intercept constant: (0, b)
-    const answer = a + b;     // = aAbs*(m-1), a positive integer (m-1 >= 1)
+    const term = (c: number) => (c < 0 ? ` - ${Math.abs(c)}` : ` + ${c}`);
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
 
-    // 2. Distractors (all integers; pairwise distinct for every draw):
-    //    correct  = aAbs*(m-1)  (positive)
-    //    d_yInt   = b = aAbs*m           -> forgets the x-intercept term
-    //    d_absSum = aAbs + b = aAbs*(m+1) -> adds |a| instead of a
-    //    d_xInt   = a = -aAbs (negative) -> reports only the x-intercept
-    //    Gaps: correct vs d_yInt differ by aAbs>0; d_yInt vs d_absSum by aAbs;
-    //    correct is positive while d_xInt is negative; so all four differ.
-    const dYInt = b;
-    const dAbsSum = aAbs + b;
-    const dXInt = a;
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // 1. Answer-first construction: pick the integer x-intercept a and slope m, then the
+      //    constant term b = -m*a, so a = -b/m is always an exact integer.
+      const m = getRandomElement([1, -1]) * getRandomInt(2, 6);
+      const a = getRandomElement([1, -1]) * getRandomInt(2, 12);
+      const b = -m * a;
+      const isSum = getRandomElement([true, false]);
+      const asked = isSum ? 'a + b' : 'a - b';
+      const hx = `${m}x${term(b)}`;
+      const flipped = -a; // solving m x + b = 0 as x = b/m instead of -b/m
 
-    const optionsData = [
-      { text: answer.toString(), isCorrect: true },
-      { text: dYInt.toString(), isCorrect: false, reason: `is only the $y$-intercept $b$; it omits the $x$-intercept $a$` },
-      { text: dAbsSum.toString(), isCorrect: false, reason: `adds $\\lvert a \\rvert$ instead of the negative value $a$` },
-      { text: dXInt.toString(), isCorrect: false, reason: `is only the $x$-intercept $a$; it omits the $y$-intercept $b$` }
-    ];
+      // 2. Options: the answer and three real slips.
+      type Opt = { value: number; isCorrect: boolean; reason: string };
+      const signReason = (v: number) =>
+        `$${v}$ uses $a = ${flipped}$, which has the wrong sign; solving $${hx} = 0$ gives $x = ${a}$, not $x = ${flipped}$`;
+      const optionsData: Opt[] = isSum
+        ? [
+            { value: a + b, isCorrect: true, reason: '' },
+            { value: flipped + b, isCorrect: false, reason: signReason(flipped + b) },
+            { value: b, isCorrect: false, reason: `$${b}$ is the value of $b$ alone; it leaves out $a = ${a}$` },
+            { value: a, isCorrect: false, reason: `$${a}$ is the value of $a$ alone; it leaves out $b = ${b}$` }
+          ]
+        : [
+            { value: a - b, isCorrect: true, reason: '' },
+            { value: flipped - b, isCorrect: false, reason: signReason(flipped - b) },
+            { value: b - a, isCorrect: false, reason: `$${b - a}$ is the value of $b - a$, which subtracts in the wrong order` },
+            { value: a + b, isCorrect: false, reason: `$${a + b}$ is the value of $a + b$, which adds $b$ instead of subtracting it` }
+          ];
+      if (new Set(optionsData.map(o => o.value)).size !== 4) continue;
 
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        text: `$${opt.value}$`,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+      const answer = correctOption.value;
+      const combine = isSum ? `${a} + ${par(b)}` : `${a} - ${par(b)}`;
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-
-    return {
-      questionText: `The function $h$ is defined by $h(x) = ${m}x + ${b}$. The graph of $y = h(x)$ in the $xy$-plane has an $x$-intercept at $(a, 0)$ and a $y$-intercept at $(0, b)$, where $a$ and $b$ are constants. What is the value of $a + b$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => o.text),
-      correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. The $x$-intercept is where $h(x) = ${m}x + ${b} = 0$, so $x = -\\frac{${b}}{${m}} = ${a}$; thus $a = ${a}$. The $y$-intercept is the constant term, so $b = ${b}$. Therefore $a + b = ${a} + ${b} = ${answer}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+      return {
+        questionText: `The function $h$ is defined by $h(x) = ${hx}$. The graph of $y = h(x)$ in the $xy$-plane has an $x$-intercept at $(a, 0)$ and a $y$-intercept at $(0, b)$, where $a$ and $b$ are constants. What is the value of $${asked}$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. The $y$-intercept is the point where $x = 0$, so $b = h(0) = ${b}$. The $x$-intercept is the point where $h(x) = 0$. Solving $${hx} = 0$ gives $${m}x = ${-b}$, so $x = \\frac{${-b}}{${m}} = ${a}$, and $a = ${a}$. Therefore, $${asked} = ${combine} = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_738: no valid draw');
   }
 };
