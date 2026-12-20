@@ -22,48 +22,41 @@ export const generator_671 = {
     difficulty: "Medium"
   },
 
+  // Fixed: the explanation multiplied by fractions such as 6/(-1) and 6/1 and used a
+  // common denominator that was not the least one (8 for 1/2 and 1/4). It now multiplies
+  // both sides by the least common denominator. The solution can also be negative.
   generate: (): QuestionData => {
-    // STEP 1: Generate equation with common-factor pattern.
-    //   Form: (1/a)(x+c) - (1/b)(x+c) = result
-    //   Factoring: (x+c) * (1/a - 1/b) = (x+c) * (b-a)/(ab) = result
-    // Pick a, b distinct so the coefficient (b-a)/(ab) is nonzero (a genuine
-    // linear equation with a unique solution).
-    const a = getRandomInt(2, 5);
-    let b = getRandomInt(2, 5);
-    let guard = 0;
-    while (b === a && guard++ < 50) b = getRandomInt(2, 5);
-    if (b === a) b = a === 5 ? 4 : a + 1; // deterministic fallback, still distinct
+    const gcd = (m: number, n: number): number => (n === 0 ? m : gcd(n, m % n));
 
-    const common = a * b;      // ab (positive)
-    const diff = b - a;        // b - a (nonzero; may be negative)
+    // (1/a)(x + c) - (1/b)(x + c) = result. With L the least common denominator,
+    // (p - q)(x + c) = L * result, where p = L/a and q = L/b. Choose x + c = k * L.
+    let a = 2, b = 3, c = 4, lcd = 6, p = 3, q = 2, k = 3, x = 14;
+    do {
+      a = getRandomInt(2, 8);
+      b = getRandomInt(2, 8);
+      c = getRandomInt(3, 12);
+      lcd = (a * b) / gcd(a, b);
+      p = lcd / a;
+      q = lcd / b;
+      k = getRandomInt(-4, 6);
+      x = k * lcd - c;
+    } while (a === b || k === 0 || lcd > 24 || Math.abs(x) < 2 || x < -40 || x > 80);
 
-    // STEP 2: Answer-first construction. Make (x + c) a multiple of ab so that
-    //   result = (x+c) * diff / ab = k * diff  is always a clean integer, and x
-    //   is a clean positive integer. Retry k/c until x lands in a nice range.
-    const c = getRandomInt(3, 10);
-    let k = getRandomInt(2, 6);
-    let targetX = k * common - c;
-    let tries = 0;
-    while ((targetX < 12 || targetX > 80) && tries++ < 50) {
-      k = getRandomInt(2, 6);
-      targetX = k * common - c;
-    }
-    // Guaranteed-valid fallback (k grows with ab so this always lands >= 12).
-    if (targetX < 12 || targetX > 80) {
-      k = 3;
-      targetX = k * common - c;
-    }
-
-    const result = k * diff;             // integer, nonzero (diff != 0, k > 0)
-    const sum = targetX + c;             // = k * common
-    const correctAnswer = targetX.toString();
+    const diff = p - q;            // nonzero because a and b are different
+    const result = k * diff;
+    const sum = k * lcd;           // x + c
+    const right = lcd * result;    // right side after clearing the fractions
+    const co = (n: number) => (n === 1 ? '' : n === -1 ? '-' : `${n}`);
+    const isolate = diff === 1
+      ? `Subtracting on the left side gives $x + ${c} = ${sum}$.`
+      : `Subtracting on the left side gives $${co(diff)}(x + ${c}) = ${right}$. Dividing both sides by $${diff}$ gives $x + ${c} = ${sum}$.`;
 
     return {
       questionText: `$$\\frac{1}{${a}}(x+${c})-\\frac{1}{${b}}(x+${c})=${result}$$ What value of $x$ is the solution to the given equation?`,
       figureCode: null,
       options: [],
-      correctAnswer: correctAnswer,
-      explanation: `The correct answer is ${correctAnswer}. Notice that the expression $x+${c}$ appears in both terms on the left-hand side of the equation. Factor out $(x+${c})$ from the left-hand side: $$(x+${c})\\left(\\frac{1}{${a}}-\\frac{1}{${b}}\\right)=${result}$$ Using a common denominator of ${common}: $$\\frac{1}{${a}}-\\frac{1}{${b}}=\\frac{${b}}{${common}}-\\frac{${a}}{${common}}=\\frac{${diff}}{${common}}$$ Substituting back: $$(x+${c})\\left(\\frac{${diff}}{${common}}\\right)=${result}$$ Multiplying both sides by $\\frac{${common}}{${diff}}$: $$x+${c}=${result}\\cdot\\frac{${common}}{${diff}}=${sum}$$ Therefore, $x=${sum}-${c}=${targetX}$.`
+      correctAnswer: x.toString(),
+      explanation: `The correct answer is ${x}. The least common denominator of $\\frac{1}{${a}}$ and $\\frac{1}{${b}}$ is $${lcd}$. Multiplying both sides of the equation by $${lcd}$ gives $${co(p)}(x + ${c}) - ${co(q)}(x + ${c}) = ${right}$. ${isolate} Subtracting $${c}$ from both sides gives $x = ${x}$.`
     };
   }
 };
