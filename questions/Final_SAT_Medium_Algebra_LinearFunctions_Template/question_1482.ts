@@ -1,14 +1,14 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 1482
- * 
+ *
  * ANALYSIS:
  * - Context: Linear Equation Solving.
- * - Function: f(x) = mx + b.
+ * - Function: f(x) = (A/B)x + C/B, both fractions in lowest terms.
  * - Task: Given f(x) = k, find x.
- * - Logic: k = mx + b => x = (k - b) / m.
+ * - Logic: multiply by B to get Ax + C = kB, so x = (kB - C) / A.
  */
 export const generator_1482 = {
   metadata: {
@@ -20,81 +20,41 @@ export const generator_1482 = {
   },
 
   generate: (): QuestionData => {
-    // 1. Math Setup
-    const mNum = getRandomInt(2, 9);
-    const mDen = getRandomInt(2, 9);
-    const bNum = getRandomInt(1, 15);
-    const bDen = mDen; // Keep denominators same for simplicity
-    
-    // f(x) = (mNum/mDen)x + (bNum/bDen)
-    // Solve f(x) = k
-    // Let's choose k such that x is an integer.
-    // k = (mNum/mDen)x + (bNum/mDen)
-    // k * mDen = mNum * x + bNum
-    // x = (k * mDen - bNum) / mNum
-    
-    // Pick integer x
-    const xSol = getRandomInt(1, 10);
-    const kNum = mNum * xSol + bNum;
-    const kVal = kNum / mDen; 
-    
-    // We display kVal. If integer, great. If fraction, display fraction?
-    // Usually "f(x) = 5".
-    // Let's ensure kVal is integer.
-    // This requires (mNum * x + bNum) is divisible by mDen.
-    
-    // Retry logic if not integer (or just construct it backwards)
-    // Let k be integer.
-    // k * mDen - bNum must be divisible by mNum.
-    // This is getting complex. Let's just pick integer coefficients.
-    
-    // Simpler: f(x) = m*x + b.
-    // But analysis says fractions "9/7 x + 8/7".
-    // Let's stick to the fraction form but ensure x is integer.
-    
-    // f(x) = \frac{A}{B}x + \frac{C}{B}
-    // f(x) = Target
-    // A/B x + C/B = Target
-    // Ax + C = Target * B
-    // Ax = Target * B - C
-    // x = (Target * B - C) / A
-    
-    const A = getRandomInt(2, 9);
-    const B = getRandomInt(2, 9);
-    const C = getRandomInt(1, 15);
-    const xTarget = getRandomInt(1, 8);
-    
-    const numerator = A * xTarget + C;
-    // We need numerator / B = Target (integer).
-    // So Target * B = A * x + C.
-    // This means Target = (A*x + C)/B.
-    // We need (Ax+C) to be divisible by B.
-    
-    // Let's force it:
-    // Calculate raw value, if not integer, adjust C.
-    // We want (A*x + C) % B === 0.
-    const remainder = (A * xTarget + C) % B;
-    const C_adjusted = C + (B - remainder) % B; // Add difference to make it divisible
-    const targetVal = (A * xTarget + C_adjusted) / B;
-    
+    // Fixed: the fractions were often unreduced or whole (7/7, 8/4, 4/4), the explanation did
+    // not start with "The correct answer is" and was a stack of bare equations, and x, k and
+    // the constant term were always positive. Now A/B and C/B are lowest-terms fractions
+    // (B shares no factor with A or C), the constant can be negative, x and k can be
+    // negative, and the steps are written in sentences.
+    const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+
+    let A = 0, B = 0, C = 0, xSol = 0, k = 0;
+    let tries = 0;
+    do {
+      B = getRandomInt(2, 9);
+      A = getRandomInt(2, 12);
+      xSol = getRandomInt(-6, 10);
+      k = getRandomInt(-9, 20);
+      C = k * B - A * xSol;      // makes f(xSol) = k exactly
+    } while (
+      tries++ < 200 &&
+      (gcd(A, B) !== 1 || xSol === 0 || k === 0 || C === 0 ||
+       Math.abs(C) > 40 || gcd(Math.abs(C), B) !== 1)
+    );
+
+    const cSign = C < 0 ? '-' : '+';
+    const cAbs = Math.abs(C);
+    const kB = k * B;
+    const ax = kB - C;           // equals A * xSol
+    const moveStep = C > 0
+      ? `Subtracting $${cAbs}$ from both sides gives $${A}x = ${ax}$.`
+      : `Adding $${cAbs}$ to both sides gives $${A}x = ${ax}$.`;
+
     return {
-      questionText: `The function $f$ is defined by $f(x) = \\frac{${A}}{${B}}x + \\frac{${C_adjusted}}{${B}}$. For what value of $x$ is $f(x) = ${targetVal}$?`,
+      questionText: `The function $f$ is defined by $f(x) = \\frac{${A}}{${B}}x ${cSign} \\frac{${cAbs}}{${B}}$. For what value of $x$ is $f(x) = ${k}$?`,
       figureCode: null,
       options: [], // Fill in blank
-      correctAnswer: xTarget.toString(),
-      explanation: `Set $f(x) = ${targetVal}$:
-      
-$\\frac{${A}}{${B}}x + \\frac{${C_adjusted}}{${B}} = ${targetVal}$
-
-Multiply the entire equation by ${B} to clear the denominators:
-$${A}x + ${C_adjusted} = ${targetVal * B}$
-
-Subtract ${C_adjusted} from both sides:
-$${A}x = ${targetVal * B} - ${C_adjusted}$
-$${A}x = ${A * xTarget}$
-
-Divide by ${A}:
-$x = ${xTarget}$`
+      correctAnswer: xSol.toString(),
+      explanation: `The correct answer is $${xSol}$. Substituting $${k}$ for $f(x)$ gives $\\frac{${A}}{${B}}x ${cSign} \\frac{${cAbs}}{${B}} = ${k}$. Multiplying both sides of this equation by $${B}$ gives $${A}x ${cSign} ${cAbs} = ${kB}$. ${moveStep} Dividing both sides by $${A}$ gives $x = ${xSol}$.`
     };
   }
 };
