@@ -13,8 +13,8 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None]
  *
  * The linear equation (price1) x + (price2) y = total is given; the coefficients
- * are the unit prices, so the answer is price2 - price1 = diff, a clean multiple
- * of 0.25. Currency is written as \$ throughout; the equation and variables live
+ * are the unit prices, so the answer is the gap between them, diff, a clean
+ * multiple of 0.25. Either material may be the pricier one. Currency is written as \$ throughout; the equation and variables live
  * in proper math spans. Generic role ("a landscaper") replaces the personal name.
  */
 
@@ -28,36 +28,52 @@ export const generator_685 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Prices as exact 2-decimal money values with a small positive gap.
-    // diff is a clean multiple of 0.25 (the answer). quarters counts the 0.25s.
-    const basePrice = getRandomInt(20, 50);
+    // Fixed: totals of \$1,000 or more had no comma, a difference of exactly 1 made the
+    // explanation say "Both 1 and 1 are accepted ways to enter this answer", the stem
+    // asked for a decimal or fraction even when the answer was a whole number, the
+    // subtraction was split into separate math pieces ($-$, $=$), and crushed stone was
+    // always the pricier item. Now commas are added, the entry note appears only when a
+    // fraction form differs, the subtraction is one expression, and either material can
+    // cost more.
+    const fmt = (v: number): string =>
+      v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const mathMoney = (v: number): string => fmt(v).replace(/,/g, '{,}');
+    const money = (v: number): string => `\\$${fmt(v)}`;
+
+    // STEP 1: Prices as exact multiples of 0.25 with a small positive gap.
+    // diff is the answer; quarters counts the 0.25s.
+    const lowPrice = getRandomInt(20, 50) + getRandomInt(0, 3) * 0.25;
     const quarters = getRandomInt(1, 5);           // 1..5
-    const diff = quarters * 0.25;                  // 0.25, 0.50, 0.75, 1.00, 1.25
-    const price1 = basePrice + 0.5;                // e.g. 24.50 (topsoil, per cubic yard)
-    const price2 = price1 + diff;                  // e.g. 24.75 (crushed stone, per ton)
+    const diff = quarters * 0.25;                  // 0.25, 0.5, 0.75, 1, 1.25
+    const highPrice = lowPrice + diff;
+    const stoneCostsMore = Math.random() < 0.5;
+    const price1 = stoneCostsMore ? lowPrice : highPrice;  // topsoil, per cubic yard
+    const price2 = stoneCostsMore ? highPrice : lowPrice;  // crushed stone, per ton
     const qty1 = getRandomInt(10, 20);
     const qty2 = getRandomInt(10, 20);
-    // total is a given dollar amount consistent with these unit prices; it is
-    // cosmetic (the answer depends only on the coefficients). Round to cents.
-    const total = Math.round((price1 * qty1 + price2 * qty2) * 100) / 100;
+    // total is consistent with these unit prices (all values are exact in binary,
+    // since they are multiples of 0.25); the answer depends only on the coefficients.
+    const total = price1 * qty1 + price2 * qty2;
 
-    // Currency helper: always render money with a literal, escaped dollar sign.
-    const money = (v: number): string => `\\$${v.toFixed(2)}`;
+    const more = stoneCostsMore ? 'a ton of crushed stone' : 'a cubic yard of topsoil';
+    const less = stoneCostsMore ? 'a cubic yard of topsoil' : 'a ton of crushed stone';
 
-    // Reduced fraction form of diff for the "ways to enter" note.
+    // Answer forms: decimal, and a reduced fraction only when diff is not whole.
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
     const g = gcd(quarters, 4);
     const fracNum = quarters / g;
     const fracDen = 4 / g;
-    const decStr = String(diff);                   // clean: "0.25","0.5","0.75","1","1.25"
-    const fracStr = fracDen === 1 ? `${fracNum}` : `${fracNum}/${fracDen}`;
+    const decStr = String(diff);                   // "0.25","0.5","0.75","1","1.25"
+    const altNote = fracDen === 1 ? '' : ` Both ${decStr} and ${fracNum}/${fracDen} are accepted ways to enter this answer.`;
+
+    const eq = `${mathMoney(price1)}x+${mathMoney(price2)}y=${mathMoney(total)}`;
 
     return {
-      questionText: `A landscaper ordered topsoil and crushed stone, which cost a total of ${money(total)}, for a garden. The equation $${price1.toFixed(2)}x+${price2.toFixed(2)}y=${total.toFixed(2)}$ represents the relationship between the number of cubic yards of topsoil, $x$, and the number of tons of crushed stone, $y$, that the landscaper ordered. How much more, in dollars, did a ton of crushed stone cost than a cubic yard of topsoil? (Enter your answer as a decimal or fraction.)`,
+      questionText: `For a garden, a landscaper ordered topsoil and crushed stone that cost a total of ${money(total)}. The equation $${eq}$ represents the relationship between the number of cubic yards of topsoil, $x$, and the number of tons of crushed stone, $y$, that the landscaper ordered. How much more, in dollars, did ${more} cost than ${less}?`,
       figureCode: null,
       options: [],
       correctAnswer: decStr,
-      explanation: `The correct answer is ${decStr}. The equation $${price1.toFixed(2)}x+${price2.toFixed(2)}y=${total.toFixed(2)}$ models the total cost, where $x$ is the number of cubic yards of topsoil and $y$ is the number of tons of crushed stone. Because $${price1.toFixed(2)}x$ is the total cost of the topsoil, the cost of one cubic yard of topsoil is ${money(price1)}. Likewise, because $${price2.toFixed(2)}y$ is the total cost of the crushed stone, the cost of one ton of crushed stone is ${money(price2)}. So a ton of crushed stone cost ${money(price2)} $-$ ${money(price1)} $=$ ${money(diff)} more than a cubic yard of topsoil. Both ${decStr} and ${fracStr} are accepted ways to enter this answer.`
+      explanation: `The correct answer is ${decStr}. The equation $${eq}$ models the total cost, where $x$ is the number of cubic yards of topsoil and $y$ is the number of tons of crushed stone. Because $${mathMoney(price1)}x$ is the total cost of the topsoil, the cost of one cubic yard of topsoil is ${money(price1)}. Likewise, because $${mathMoney(price2)}y$ is the total cost of the crushed stone, the cost of one ton of crushed stone is ${money(price2)}. Since $${mathMoney(highPrice)}-${mathMoney(lowPrice)}=${diff.toFixed(2)}$, ${more} cost ${money(diff)} more than ${less}.${altNote}`
     };
   }
 };
