@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,57 +22,76 @@ export const generator_743 = {
     difficulty: "Medium"
   },
   
+  // Fixed: reasons named no values ("has the wrong slope and y-intercept"), two wrong choices were
+  // made up (slope + 2 with intercept b + x2, slope - 1 with intercept b + y2) and could show "1x",
+  // the explanation printed a plain "y-intercept is 4", choices were not typeset, and every draw had
+  // a positive slope and intercept with the y-intercept point always listed first. Now the slope and
+  // intercept can have either sign, the function name and point order vary, choices are typeset, and
+  // each wrong choice is a real slip (run over rise, slope and intercept switched, the other point's
+  // y-coordinate used as the intercept) with a reason naming its value. A redraw loop keeps the
+  // choices distinct and avoids 1x, +0 and -1x.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // y-intercept point: (0, b) where b is single digit (2-6)
-    // Second point: (x2, y2) where x2 is single digit (5-9), and slope is a clean integer.
-    // The distractor "distD" uses x2 as its slope; guard against x2 === slope so that
-    // distD never collides with the correct equation (both would then read `${slope}x + ${b}`).
-    let b = getRandomInt(2, 6);
-    let x2 = getRandomInt(5, 9);
-    let slope = getRandomInt(2, 5); // slope between 2-5
-    let tries = 0;
-    while (x2 === slope && tries++ < 50) {
-      x2 = getRandomInt(5, 9);
-      slope = getRandomInt(2, 5);
+    const term = (c: number) => (c < 0 ? ` - ${Math.abs(c)}` : ` + ${c}`);
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const fn = getRandomElement(['f', 'g', 'h']);
+      const m = getRandomElement([1, -1]) * getRandomInt(2, 6);
+      const b = getRandomElement([1, -1]) * getRandomInt(2, 9);
+      const x2 = getRandomInt(2, 9);
+      const y2 = b + m * x2;
+      const dy = y2 - b;
+      if (b === m || y2 === 0) continue;
+
+      const eq = (coef: string, c: number) => `${fn}(x) = ${coef}x${term(c)}`;
+      const invTex = `${m < 0 ? '-' : ''}\\frac{1}{${Math.abs(m)}}`;
+      // The run-over-rise fraction, with the sign in front instead of in the denominator.
+      const invFrac = dy < 0 ? `-\\frac{${x2}}{${-dy}}` : `\\frac{${x2}}{${dy}}`;
+      const correctEq = eq(`${m}`, b);
+      const invEq = eq(invTex, b);
+      const swapEq = eq(`${b}`, m);
+      const y2Eq = eq(`${m}`, y2);
+
+      type Opt = { text: string; isCorrect: boolean; reason: string };
+      const optionsData: Opt[] = [
+        { text: correctEq, isCorrect: true, reason: '' },
+        {
+          text: invEq,
+          isCorrect: false,
+          reason: `$${invEq}$ uses $${invFrac} = ${invTex}$ as the slope, which divides the change in $x$, $${x2}$, by the change in $y$, $${dy}$, instead of the change in $y$ by the change in $x$`
+        },
+        {
+          text: swapEq,
+          isCorrect: false,
+          reason: `$${swapEq}$ switches the slope and the $y$-intercept; the slope is $${m}$ and the $y$-intercept is $${b}$, not the other way around`
+        },
+        {
+          text: y2Eq,
+          isCorrect: false,
+          reason: `$${y2Eq}$ uses $${y2}$, the $y$-coordinate of $(${x2}, ${y2})$, as the $y$-intercept; the $y$-intercept is the $y$-coordinate of the point where $x = 0$, which is $${b}$`
+        }
+      ];
+      if (new Set(optionsData.map(o => o.text)).size !== 4) continue;
+
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      const p0 = `$(0, ${b})$`;
+      const p2 = `$(${x2}, ${y2})$`;
+      const points = getRandomElement([true, false]) ? `${p0} and ${p2}` : `${p2} and ${p0}`;
+
+      return {
+        questionText: `In the $xy$-plane, the graph of the linear function $${fn}$ contains the points ${points}. Which equation defines $${fn}$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: `$${o.text}$` })),
+        correctAnswer: `$${correctEq}$`,
+        explanation: `Choice ${correctOption.letter} is correct. The point $(0, ${b})$ is on the $y$-axis, so the $y$-intercept of the graph is $${b}$. From $(0, ${b})$ to $(${x2}, ${y2})$, $y$ changes by $${y2} - ${par(b)} = ${dy}$ and $x$ changes by $${x2}$, so the slope is $m = \\frac{${dy}}{${x2}} = ${m}$. Therefore, $${correctEq}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
     }
-    const y2 = b + slope * x2; // ensure linear relationship
-
-    // STEP 2: Build distractor equations
-    // Correct: f(x) = slope*x + b
-    const correctEq = `f(x) = ${slope}x + ${b}`;
-    // Distractor A: wrong slope (slope+2), wrong intercept (b+x2)
-    const distA = `f(x) = ${slope + 2}x + ${b + x2}`;
-    // Distractor B: wrong slope (slope-1, always >=1), wrong intercept (b+y2)
-    const distB = `f(x) = ${slope - 1}x + ${b + y2}`;
-    // Distractor D: x2 as slope, correct intercept
-    const distD = `f(x) = ${x2}x + ${b}`;
-
-    // STEP 3: Create options with tracking
-    const optionsData = [
-      { text: distA, isCorrect: false, reason: "has the wrong slope and y-intercept" },
-      { text: distB, isCorrect: false, reason: "has the wrong slope and y-intercept" },
-      { text: correctEq, isCorrect: true },
-      { text: distD, isCorrect: false, reason: "has the correct y-intercept but the wrong slope" }
-    ];
-    
-    // STEP 4: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 5: Return question data
-    return {
-      questionText: `In the $xy$-plane, the graph of the linear function $f$ contains the points $(0, ${b})$ and $(${x2}, ${y2})$. Which equation defines $f$, where $y = f(x)$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEq,
-      explanation: `Choice ${correctLetter} is correct. The slope is $m = \\frac{${y2} - ${b}}{${x2} - 0} = \\frac{${y2 - b}}{${x2}} = ${slope}$. The y-intercept is ${b} from the point $(0, ${b})$. Thus $f(x) = ${slope}x + ${b}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    throw new Error('generator_743: no valid draw');
   }
 };
