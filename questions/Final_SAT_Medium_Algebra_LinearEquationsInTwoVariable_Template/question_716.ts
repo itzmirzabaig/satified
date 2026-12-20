@@ -1,4 +1,4 @@
-import { shuffle, getRandomInt } from '../../utils/math';
+import { shuffle, getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,66 +22,59 @@ export const generator_716 = {
     difficulty: "Medium"
   },
 
+  // Fixed: wrong choices were explained as "Choice B uses the wrong sign..." instead of
+  // "Choice B is incorrect because ...", the reasons named no slip values (the slope sign
+  // reason only said the line rises), the slope step showed a "- 0" term (3-0), and every
+  // draw had a positive slope, a negative y-intercept, the y-intercept point listed first
+  // and the other point to its right. Now each wrong choice is a real slip (subtraction
+  // orders mixed, sign of the y-intercept flipped, slope formula inverted) whose reason
+  // names its value, the slope and intercept signs vary, and the point order varies.
   generate: (): QuestionData => {
-    // Line k through (x1,y1)=(0,y1) and (x2,y2). Since x1=0, the intercept is
-    // exactly y1 and the slope is (y2-y1)/x2. Construct integers so y1<0 and
-    // slope>0; the correct equation is y = slope*x + y1  (=> "slope x - |y1|").
-    const x1 = 0;
-    const y1 = getRandomInt(-8, -2); // always negative => intercept term is "- |y1|"
-    const x2 = getRandomInt(1, 3);
-    const slope = getRandomInt(2, 6); // positive integer slope
-    const y2 = y1 + slope * (x2 - x1);
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // Line k through (0, b) and (c, b + m*c); slope m and intercept b are integers.
+      const b = getRandomElement([1, 1, -1]) * getRandomInt(2, 9);
+      const m = getRandomElement([1, 1, -1]) * getRandomInt(2, 6);
+      const c = getRandomElement([1, 1, -1]) * getRandomInt(1, 4);
+      const d = b + m * c;
+      if (d === 0) continue; // keeps "- 0" out of the slope step
 
-    const absY1 = Math.abs(y1); // y1 < 0 so absY1 >= 2
+      // The two points are listed in either order.
+      const interceptFirst = getRandomElement([true, true, false]);
+      const [p1x, p1y, p2x, p2y] = interceptFirst ? [0, b, c, d] : [c, d, 0, b];
 
-    // Correct: y = slope*x - absY1.
-    // Distractors are pairwise distinct from the answer and each other for every
-    // draw (slope >= 2 > 0 and absY1 >= 2 > 0, and 1/slope is never an integer):
-    //   - wrong slope sign:      -slope*x - absY1   (x-term sign differs)
-    //   - wrong intercept sign:   slope*x + absY1   (intercept sign differs)
-    //   - reciprocal slope:      (1/slope)*x - absY1 (x-term form differs)
-    const optionsData = [
-      {
-        text: `$y = ${slope}x - ${absY1}$`,
-        isCorrect: true,
-        reason: `is correct.`
-      },
-      {
-        text: `$y = -${slope}x - ${absY1}$`,
-        isCorrect: false,
-        reason: `uses the wrong sign for the slope. The line rises from left to right, so the slope is positive.`
-      },
-      {
-        text: `$y = ${slope}x + ${absY1}$`,
-        isCorrect: false,
-        reason: `uses the wrong sign for the $y$-intercept. Because the line passes through $(0, ${y1})$, the $y$-intercept is $${y1}$.`
-      },
-      {
-        text: `$y = \\frac{1}{${slope}}x - ${absY1}$`,
-        isCorrect: false,
-        reason: `inverts the slope. The slope is $\\frac{\\text{rise}}{\\text{run}}=${slope}$, not its reciprocal.`
-      }
-    ];
+      const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+      const constStr = (k: number) => (k < 0 ? ` - ${Math.abs(k)}` : ` + ${k}`);
+      const recip = `${m < 0 ? '-' : ''}\\frac{1}{${Math.abs(m)}}`;
+      const line = (slopeTex: string, k: number) => `$y = ${slopeTex}x${constStr(k)}$`;
 
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+      // Values are distinct by construction: |m| >= 2 so 1/m, -m and m differ, and
+      // b != 0 so b and -b differ.
+      const optionsData = [
+        { text: line(`${m}`, b), isCorrect: true, reason: '' },
+        { text: line(`${-m}`, b), isCorrect: false,
+          reason: `its slope, $${-m}$, comes from $\\frac{${d} - ${par(b)}}{0 - ${par(c)}}$, which subtracts the $y$-coordinates and the $x$-coordinates in opposite orders` },
+        { text: line(`${m}`, -b), isCorrect: false,
+          reason: `its $y$-intercept, $${-b}$, has the wrong sign, since the line passes through $(0, ${b})$` },
+        { text: line(recip, b), isCorrect: false,
+          reason: `its slope, $${recip}$, is the change in $x$ divided by the change in $y$, which inverts the slope formula` }
+      ];
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const incorrect = shuffledOptions.filter(opt => !opt.isCorrect);
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const distractorText = incorrect
-      .map(opt => `Choice ${opt.letter} ${opt.reason}`)
-      .join(' ');
-
-    return {
-      questionText: `In the $xy$-plane, line $k$ passes through the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$. Which equation defines line $k$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. Because the line passes through $(0, ${y1})$, its $y$-intercept is $${y1}$. The slope is $m=\\frac{${y2}-(${y1})}{${x2}-${x1}}=\\frac{${y2 - y1}}{${x2 - x1}}=${slope}$. So line $k$ is $y=${slope}x - ${absY1}$. ${distractorText}`
-    };
+      // The slope is worked as (b - d) / (0 - c), so no step shows a "- 0" term.
+      return {
+        questionText: `In the $xy$-plane, line $k$ passes through the points $(${p1x}, ${p1y})$ and $(${p2x}, ${p2y})$. Which equation defines line $k$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. An equation of a line can be written as $y = mx + b$, where $m$ is the slope and $b$ is the $y$-coordinate of the $y$-intercept. The slope of line $k$ is $m = \\frac{${b} - ${par(d)}}{0 - ${par(c)}} = \\frac{${b - d}}{${-c}} = ${m}$. The point $(0, ${b})$ has an $x$-coordinate of $0$, so it is the $y$-intercept and $b = ${b}$. Therefore, line $k$ is defined by ${line(`${m}`, b)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_716: no valid draw');
   }
 };
