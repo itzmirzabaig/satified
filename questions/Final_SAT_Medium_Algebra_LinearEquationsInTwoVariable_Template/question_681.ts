@@ -23,6 +23,8 @@ export const generator_681 = {
   },
 
   generate: (): QuestionData => {
+    const gcd = (m: number, n: number): number => (n === 0 ? m : gcd(n, m % n));
+
     // Line p: a*y + b*x = c  with  b = a*slope, so y = -slope*x + c/a.
     // Slope of p is -slope (a negative integer for slope in [2,12]).
     // Line r is perpendicular, so its slope is the negative reciprocal of
@@ -31,29 +33,21 @@ export const generator_681 = {
     const slope = getRandomInt(2, 12);
     const b = a * slope; // guarantees clean division when dividing by a
 
+    // Keep c/a in lowest terms. Before, c only had to avoid whole numbers, so
+    // the explanation could show an unreduced intercept such as 6/4.
     let c = getRandomInt(1, 20);
-    // Keep the y-intercept c/a from reducing to a whole number so the
-    // slope-intercept form clearly shows a fraction (purely cosmetic; the
-    // answer only depends on the slope). Bounded retry + fallback.
-    let tries = 0;
-    while (a !== 1 && c % a === 0 && tries++ < 50) {
-      c = getRandomInt(1, 20);
-    }
-    if (a !== 1 && c % a === 0) c = a + 1; // (a+1) % a === 1 for a >= 2
+    while (gcd(a, c) !== 1) c = getRandomInt(1, 20);
 
-    // Options.
-    // Correct: perpendicular slope = 1/slope.
-    // Distractor "slope of p": -slope.
-    // Distractor "reciprocal, wrong sign": -1/slope.
-    // Distractor "negation of slope of p": slope.
-    // For slope in [2,12] these are, respectively, a value in (0, 1/2],
-    // a negative integer, a value in [-1/2, 0), and a positive integer —
-    // all four are numerically distinct for every draw.
+    // Write "y", not "1y", when the coefficient is 1.
+    const yTerm = a === 1 ? 'y' : `${a}y`;
+
+    // Options: 1/slope (correct), -slope, -1/slope and slope. For slope in
+    // [2,12] these four values are always different.
     const optionsData = [
-      { text: `$-${slope}$`, isCorrect: false, reason: `is the slope of line \\( p \\) itself, not the negative reciprocal.` },
-      { text: `$-\\frac{1}{${slope}}$`, isCorrect: false, reason: `is the reciprocal of the slope of line \\( p \\) but keeps the wrong sign.` },
       { text: `$\\frac{1}{${slope}}$`, isCorrect: true, reason: '' },
-      { text: `$${slope}$`, isCorrect: false, reason: `is the negation of the slope of line \\( p \\), not its negative reciprocal.` }
+      { text: `$-${slope}$`, isCorrect: false, reason: `$-${slope}$ is the slope of line $p$ itself, which is also the slope of a line parallel to line $p$, not perpendicular to it` },
+      { text: `$-\\frac{1}{${slope}}$`, isCorrect: false, reason: `$-\\frac{1}{${slope}}$ is the reciprocal of the slope of line $p$ without the change of sign` },
+      { text: `$${slope}$`, isCorrect: false, reason: `$${slope}$ is the slope of line $p$ with its sign changed but without taking the reciprocal` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -62,20 +56,20 @@ export const generator_681 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // Interpolated y-intercept: a whole number when a === 1, else a fraction.
-    const interceptTeX = a === 1 ? `${c}` : `\\frac{${c}}{${a}}`;
-
-    const explanation = `Choice ${correctLetter} is correct. The equation of line \\( p \\) is \\( ${a}y+${b}x=${c} \\). Rewrite it in slope-intercept form \\( y=mx+b \\). Subtract \\( ${b}x \\) from both sides: \\( ${a}y=-${b}x+${c} \\). Divide every term by \\( ${a} \\): \\( y=-${slope}x+${interceptTeX} \\). So the slope of line \\( p \\) is \\( -${slope} \\). Line \\( r \\) is perpendicular to line \\( p \\), so its slope is the negative reciprocal of \\( -${slope} \\): \\( -\\frac{1}{-${slope}}=\\frac{1}{${slope}} \\). Therefore the slope of line \\( r \\) is \\( \\frac{1}{${slope}} \\). ${incorrectOptions.map(opt => `Choice ${opt.letter} is incorrect because it ${opt.reason}`).join(' ')}`;
+    // When a = 1 the equation is solved for y after one step, so there is no
+    // division step to show (before, it said "Divide every term by 1").
+    const divideStep = a === 1
+      ? ''
+      : ` Dividing every term by $${a}$ gives $y=-${slope}x+\\frac{${c}}{${a}}$.`;
 
     return {
-      questionText: `Line \\( p \\) is defined by \\( ${a}y+${b}x=${c} \\). Line \\( r \\) is perpendicular to line \\( p \\) in the \\( xy \\)-plane. What is the slope of line \\( r \\)?`,
+      questionText: `Line $p$ is defined by $${yTerm}+${b}x=${c}$. Line $r$ is perpendicular to line $p$ in the $xy$-plane. What is the slope of line $r$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: explanation
+      explanation: `Choice ${correctOption.letter} is correct. To find the slope of line $p$, rewrite its equation in the form $y=mx+b$, where $m$ is the slope. Subtracting $${b}x$ from both sides of $${yTerm}+${b}x=${c}$ gives $${yTerm}=-${b}x+${c}$.${divideStep} So the slope of line $p$ is $-${slope}$. The slopes of perpendicular lines have a product of $-1$, and $(-${slope})\\left(\\frac{1}{${slope}}\\right)=-1$, so the slope of line $r$ is $\\frac{1}{${slope}}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
