@@ -19,52 +19,50 @@ export const generator_1478 = {
     difficulty: "Easy"
   },
 
+  // Fixed: slopes were often not in simplest form (6/4, 8/2), the slope was always positive,
+  // and the explanation described the wrong choices without saying which letter each one was.
   generate: (): QuestionData => {
-    // 1. Math Setup
-    // The four options are {a/b, -b/a, b/a, -a/b}. Those are all distinct
-    // for nonzero a,b UNLESS a === b (then a/b = b/a = 1 and -b/a = -a/b = -1).
-    // Guard by requiring numerator !== denominator, so no distractor can
-    // collide with the correct slope or with another distractor for any draw.
-    let mNum = getRandomInt(2, 9);
-    let mDen = getRandomInt(2, 9);
-    let guard = 0;
-    while (mNum === mDen && guard++ < 50) {
-      mDen = getRandomInt(2, 9);
-    }
-    if (mNum === mDen) mDen = mNum === 2 ? 3 : 2; // deterministic fallback
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
-    const intercept = getRandomInt(1, 10);
+    // With no common factor, p/q, -p/q, q/p and -q/p are four different values.
+    let p = 2;
+    let q = 3;
+    do {
+      p = getRandomInt(2, 9);
+      q = getRandomInt(2, 9);
+    } while (gcd(p, q) !== 1);
 
-    // Equation: y = (num/den)x + b
-    const equation = `y = \\frac{${mNum}}{${mDen}}x + ${intercept}`;
-    const slopeStr = `\\frac{${mNum}}{${mDen}}`;
+    const neg = getRandomInt(0, 1) === 1;          // sign of the slope
+    const sign = neg ? '-' : '';
+    const flip = neg ? '' : '-';
+    const b = getRandomInt(1, 10) * (getRandomInt(0, 1) === 1 ? 1 : -1);
 
-    // 2. Options
-    const correctSlope = slopeStr;
-    const d1 = `-\\frac{${mDen}}{${mNum}}`; // Perpendicular (negative reciprocal)
-    const d2 = `\\frac{${mDen}}{${mNum}}`; // Reciprocal (no sign change)
-    const d3 = `-${slopeStr}`; // Negated slope
+    const slope = `$${sign}\\frac{${p}}{${q}}$`;
+    const opposite = `$${flip}\\frac{${p}}{${q}}$`;
+    const reciprocal = `$${sign}\\frac{${q}}{${p}}$`;
+    const perpendicular = `$${flip}\\frac{${q}}{${p}}$`;
+    const equation = `y = ${sign}\\frac{${p}}{${q}}x ${b < 0 ? '-' : '+'} ${Math.abs(b)}`;
 
     const optionsData = [
-      { text: correctSlope, isCorrect: true },
-      { text: d1, isCorrect: false },
-      { text: d2, isCorrect: false },
-      { text: d3, isCorrect: false }
+      { text: slope, isCorrect: true, reason: '' },
+      { text: perpendicular, isCorrect: false, reason: `${perpendicular} is the negative reciprocal of ${slope}, which is the slope of a line perpendicular to the given line` },
+      { text: reciprocal, isCorrect: false, reason: `${reciprocal} is the reciprocal of the slope, with the numerator and denominator switched` },
+      { text: opposite, isCorrect: false, reason: `${opposite} has the opposite sign of the slope of the given line` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `Which of the following is the slope of a line that is parallel to the line with equation $${equation}$ in the $xy$-plane?`,
       figureCode: null,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. Parallel lines have equal slopes. The given equation is in slope-intercept form $y = mx + b$, where $m$ is the slope. For the equation $${equation}$, the slope is $${slopeStr}$, so any parallel line must also have slope $${slopeStr}$. The choices $${d2}$ and $-${d2}$ are reciprocals of the slope (the relationship for perpendicular, not parallel, lines), and $-${slopeStr}$ simply reverses the sign of the slope.`
+      explanation: `Choice ${correctOption.letter} is correct. Parallel lines have equal slopes. The equation $${equation}$ is in slope-intercept form, $y = mx + b$, where $m$ is the slope, so the slope of the given line is ${slope}. Any line parallel to it must also have a slope of ${slope}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
