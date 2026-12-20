@@ -1,16 +1,15 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 728
  *
- * Linear model from a two-point table (decreasing population).
+ * Linear model from a two-point table (population over time).
  * Intent: given population at two years, model P as a function of t = years
- * after the start year. P(t) = startPop + slope * t, slope = (midPop - startPop)/years.
+ * after the start year. P(t) = startPop + m * t, m = (endPop - startPop)/years.
  *
- * Construction keeps the slope a clean negative integer by choosing the slope
- * magnitude first, then deriving the population drop, so every option is a tidy
- * linear expression and all four choices are distinct by construction.
+ * Construction picks the yearly change m first, then derives the later
+ * population, so the slope is always a whole number.
  */
 export const generator_728 = {
   metadata: {
@@ -21,86 +20,62 @@ export const generator_728 = {
     difficulty: "Medium"
   },
 
+  // Fixed: the stem said "The table above" and held the table, the explanation was a markdown
+  // list (**bold**, numbered steps, line breaks) with no reasons for the wrong choices, a year
+  // subtraction sat outside math, and the population was always about 800 and always falling.
+  // Now the table is the figure and the stem says "The table shows", the explanation is plain
+  // sentences with a reason naming each wrong choice's value and slip, the population can rise
+  // or fall, and populations of 1,000 or more show commas (toLocaleString in the table, {,} in
+  // math).
   generate: (): QuestionData => {
-    // 1. Math setup — pick the slope magnitude first for a clean integer rate.
-    const startYear = getRandomInt(1995, 2005);
-    const yearsLater = getRandomInt(8, 12);          // >= 8, so popDrop > slopeMag
-    const midYear = startYear + yearsLater;
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const startYear = getRandomInt(1995, 2010);
+    const years = getRandomInt(4, 12);
+    const endYear = startYear + years;
+    const rate = getRandomInt(6, 90);                  // people per year
+    const dir = getRandomElement([1, -1]);             // 1 = growing, -1 = shrinking
+    const m = dir * rate;
+    const total = m * years;                           // total change over the period
+    const startPop = getRandomInt(2000, 9800);
+    const endPop = startPop + total;                   // at least 2000 - 1080 = 920
 
-    const slopeMag = getRandomInt(2, 8);             // decrease per year (positive)
-    const popDrop = slopeMag * yearsLater;           // total drop over the period
-    const startPop = getRandomInt(800, 900);
-    const midPop = startPop - popDrop;               // < startPop (decreasing)
+    const model = (a: number, slope: number) =>
+      `$P(t) = ${fm(a)} ${slope < 0 ? '-' : '+'} ${fm(Math.abs(slope))}t$`;
 
-    // Correct model: P(t) = startPop - slopeMag * t
-    const correctEq = `P(t) = ${startPop} - ${slopeMag}t`;
-
-    // Distractors — all distinct from the answer and from each other:
-    //  D1: wrong sign (increasing instead of decreasing).
-    const d1 = `P(t) = ${startPop} + ${slopeMag}t`;
-    //  D2: uses the total drop as the per-year rate (forgot to divide by years).
-    //      popDrop = slopeMag * yearsLater > slopeMag, so slope differs.
-    const d2 = `P(t) = ${startPop} - ${popDrop}t`;
-    //  D3: uses the later population as the initial value (midPop < startPop),
-    //      correct slope. Intercept differs from every other option.
-    const d3 = `P(t) = ${midPop} - ${slopeMag}t`;
-
+    // Each wrong choice is a real slip. All four differ: years >= 4 so total != m, and
+    // endPop != startPop since total != 0.
+    const went = dir > 0 ? 'increased' : 'decreased';
     const optionsData = [
-      { text: `$${correctEq}$`, isCorrect: true },
-      { text: `$${d1}$`, isCorrect: false },
-      { text: `$${d2}$`, isCorrect: false },
-      { text: `$${d3}$`, isCorrect: false }
+      { text: model(startPop, m), isCorrect: true, reason: '' },
+      { text: model(startPop, -m), isCorrect: false,
+        reason: `its coefficient of $t$, $${fm(-m)}$, has the wrong sign; the population ${went} from $${fm(startPop)}$ to $${fm(endPop)}$, so it must ${dir > 0 ? 'go up' : 'go down'} by $${fm(rate)}$ each year` },
+      { text: model(startPop, total), isCorrect: false,
+        reason: `its coefficient of $t$, $${fm(total)}$, is the total change in population over all $${years}$ years, not the change per year` },
+      { text: model(endPop, m), isCorrect: false,
+        reason: `it uses $${fm(endPop)}$, the population in ${endYear}, as the starting value, but the starting value is the population when $t = 0$, which is the population in ${startYear}` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Table HTML with proper styling
-    const tableHTML = `
-      <table style="border-collapse: collapse; margin: 20px auto; border: 1px solid currentColor; font-family: sans-serif; min-width:200px; background: transparent;">
-        <thead>
-          <tr>
-            <th style="border: 1px solid currentColor; padding: 8px; background: transparent;">Year</th>
-            <th style="border: 1px solid currentColor; padding: 8px; background: transparent;">Population</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${startYear}</td>
-            <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${startPop}</td>
-          </tr>
-          <tr>
-            <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${midYear}</td>
-            <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${midPop}</td>
-          </tr>
-        </tbody>
-      </table>
-    `;
+    const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+    const tableHTML = `<table style="border-collapse: collapse; margin: 0 auto; border: 1px solid currentColor; min-width:200px; background: transparent;">` +
+      `<thead><tr><th style="${cell}">Year</th><th style="${cell}">Population</th></tr></thead>` +
+      `<tbody>` +
+      `<tr><td style="${cell}">${startYear}</td><td style="${cell}">${startPop.toLocaleString('en-US')}</td></tr>` +
+      `<tr><td style="${cell}">${endYear}</td><td style="${cell}">${endPop.toLocaleString('en-US')}</td></tr>` +
+      `</tbody></table>`;
 
     return {
-      questionText: `The table above shows the population of a small town for the years ${startYear} and ${midYear}. If the relationship between population and year is linear, which of the following functions $P$ models the population of the town $t$ years after ${startYear}?
-
-${tableHTML}`,
-      figureCode: null,
+      questionText: `The table shows the population of a town in ${startYear} and in ${endYear}. The population changed at a constant rate during this period. Which function $P$ models the population of the town $t$ years after ${startYear}?`,
+      figureCode: tableHTML,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct.
-
-1.  **Identify Points:**
-    $t$ is the number of years after ${startYear}.
-    At $t = 0$, the population is ${startPop} (the initial value).
-    At $t = ${yearsLater}$ (that is, ${midYear} - ${startYear}), the population is ${midPop}.
-
-2.  **Calculate the Slope:**
-    $m = \\dfrac{\\text{change in population}}{\\text{change in time}} = \\dfrac{${midPop} - ${startPop}}{${yearsLater}} = \\dfrac{-${popDrop}}{${yearsLater}} = -${slopeMag}$.
-
-3.  **Form the Equation:**
-    Using $P(t) = \\text{initial value} + \\text{slope} \\cdot t$ gives
-    $P(t) = ${startPop} - ${slopeMag}t$.`
+      explanation: `Choice ${correctOption.letter} is correct. Since $t$ is the number of years after ${startYear}, the year ${startYear} corresponds to $t = 0$ and the year ${endYear} corresponds to $t = ${endYear} - ${startYear} = ${years}$. Because the population changes at a constant rate, it can be modeled by $P(t) = P(0) + mt$, where $P(0)$ is the population in ${startYear} and $m$ is the change in population per year. The table gives $P(0) = ${fm(startPop)}$, and the rate of change is $m = \\frac{${fm(endPop)} - ${fm(startPop)}}{${years}} = \\frac{${fm(total)}}{${years}} = ${fm(m)}$. Therefore, the population is modeled by ${model(startPop, m)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
