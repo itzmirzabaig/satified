@@ -76,52 +76,154 @@ export const generator_708 = {
       ];
       if (new Set(optionsData.map(o => o.text)).size !== 4) continue;
 
-      // STEP 2: Graph on a grid, same scale on both axes, every integer labeled.
+      // STEP 2: Graph on a grid, every integer labeled where there is room.
+      // Follow-up fix: the browser showed the blue line running through the x tick labels,
+      // the intercept dots covering their own tick labels (the dot at (0, -3) hid the 3),
+      // and large intercepts made the graph so tall that the x-axis fell below the card.
+      // Now the plot is at most 400 by 250 (the svg is never scaled up past its own size, so
+      // it is at most about 290 tall), both axes use the same scale unless an intercept label
+      // needs a wider x unit (at most 1.5 times), and every label is placed by checking its
+      // box against the line, the dots, the axes and the other labels.
       const minX = Math.min(0, a) - 2, maxX = Math.max(0, a) + 2;
       const minY = Math.min(0, b) - 2, maxY = Math.max(0, b) + 2;
-      const U = 26, P = 30;
-      const W = (maxX - minX) * U + 2 * P;
-      const H = (maxY - minY) * U + 2 * P;
-      const sx = (x: number) => P + (x - minX) * U;
-      const sy = (y: number) => H - P - (y - minY) * U;
       const lab = (n: number) => String(n).replace('-', '\u2212'); // minus sign in SVG text
+      const r2 = (n: number) => Math.round(n * 100) / 100;
 
-      let grid = '';
-      let labels = '';
-      for (let x = minX; x <= maxX; x++) {
-        grid += `<line x1="${sx(x)}" y1="${sy(maxY)}" x2="${sx(x)}" y2="${sy(minY)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
-        if (x !== 0 && x !== minX && x !== maxX) {
-          labels += `<text x="${sx(x)}" y="${sy(0) + 14}" text-anchor="middle" font-size="10" fill="currentColor">${lab(x)}</text>`;
+      const drawFigure = (Ux: number, Uy: number): string | null => {
+        const PL = 16, PR = 22, PT = 24, PB = 14;
+        const W = Math.round((maxX - minX) * Ux + PL + PR);
+        const H = Math.round((maxY - minY) * Uy + PT + PB);
+        const sx = (x: number) => r2(PL + (x - minX) * Ux);
+        const sy = (y: number) => r2(PT + (maxY - y) * Uy);
+
+        // Clip the line to the window: it runs from x = minX to maxX, cut at minY and maxY.
+        const f = (x: number) => b - (b / a) * x;
+        const g = (y: number) => a - (a / b) * y; // inverse
+        const pts: [number, number][] = [];
+        for (const x of [minX, maxX]) { const y = f(x); if (y >= minY && y <= maxY) pts.push([x, y]); }
+        for (const y of [minY, maxY]) { const x = g(y); if (x > minX && x < maxX) pts.push([x, y]); }
+        pts.sort((p, q) => p[0] - q[0]);
+        const [p1, p2] = [pts[0], pts[pts.length - 1]];
+        const L = { x1: sx(p1[0]), y1: sy(p1[1]), x2: sx(p2[0]), y2: sy(p2[1]) };
+
+        // Label boxes, sized on the wide side (a digit about 0.64 of the font size, the minus
+        // sign 0.84) so the gaps hold in any common font.
+        type Anchor = 'start' | 'middle' | 'end';
+        type Box = { l: number; t: number; r: number; b: number };
+        const FS = 10;
+        const boxOf = (x: number, y: number, anchor: Anchor, text: string, fs = FS): Box => {
+          const w = [...text].reduce((s, ch) => s + (ch === '\u2212' ? 0.84 : 0.64), 0) * fs;
+          const l = anchor === 'start' ? x : anchor === 'middle' ? x - w / 2 : x - w;
+          return { l, t: y - fs * 0.8, r: l + w, b: y + fs * 0.12 };
+        };
+        const grow = (q: Box, m: number): Box => ({ l: q.l - m, t: q.t - m, r: q.r + m, b: q.b + m });
+        const overlap = (p: Box, q: Box) => p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b;
+        // Does the segment cross the box? (Liang-Barsky clipping)
+        const segHits = (q: Box, x1: number, y1: number, x2: number, y2: number) => {
+          let t0 = 0, t1 = 1;
+          const dx = x2 - x1, dy = y2 - y1;
+          const ps = [-dx, dx, -dy, dy];
+          const qs = [x1 - q.l, q.r - x1, y1 - q.t, q.b - y1];
+          for (let i = 0; i < 4; i++) {
+            if (ps[i] === 0) { if (qs[i] < 0) return false; continue; }
+            const t = qs[i] / ps[i];
+            if (ps[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+            else { if (t < t0) return false; if (t < t1) t1 = t; }
+          }
+          return true;
+        };
+        const dots: [number, number][] = [[sx(0), sy(b)], [sx(a), sy(0)]];
+        const axes = [
+          [sx(minX), sy(0), sx(maxX), sy(0)],
+          [sx(0), sy(minY), sx(0), sy(maxY)]
+        ];
+        const placed: Box[] = [];
+        const fits = (q: Box) =>
+          q.l >= 1 && q.t >= 1 && q.r <= W - 1 && q.b <= H - 1 &&
+          !segHits(grow(q, 3), L.x1, L.y1, L.x2, L.y2) &&
+          dots.every(([cx, cy]) => !overlap(grow(q, 2), { l: cx - 4, t: cy - 4, r: cx + 4, b: cy + 4 })) &&
+          axes.every(([x1, y1, x2, y2]) => !segHits(grow(q, 1.5), x1, y1, x2, y2)) &&
+          placed.every(p => !overlap(grow(q, 3), p));
+        let labels = '';
+        // Try each candidate spot in order and keep the first that fits; false if none does.
+        const place = (cands: [number, number, Anchor][], text: string, extra = '', fs = FS) => {
+          for (const [x, y, anchor] of cands) {
+            const q = boxOf(x, y, anchor, text, fs);
+            if (fits(q)) {
+              placed.push(q);
+              labels += `<text x="${r2(x)}" y="${r2(y)}" text-anchor="${anchor}" font-size="${fs}" fill="currentColor"${extra}>${text}</text>`;
+              return true;
+            }
+          }
+          return false;
+        };
+
+        let grid = '';
+        for (let x = minX; x <= maxX; x++) {
+          grid += `<line x1="${sx(x)}" y1="${sy(maxY)}" x2="${sx(x)}" y2="${sy(minY)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
         }
-      }
-      for (let y = minY; y <= maxY; y++) {
-        grid += `<line x1="${sx(minX)}" y1="${sy(y)}" x2="${sx(maxX)}" y2="${sy(y)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
-        if (y !== 0 && y !== minY && y !== maxY) {
-          labels += `<text x="${sx(0) - 5}" y="${sy(y) + 3.5}" text-anchor="end" font-size="10" fill="currentColor">${lab(y)}</text>`;
+        for (let y = minY; y <= maxY; y++) {
+          grid += `<line x1="${sx(minX)}" y1="${sy(y)}" x2="${sx(maxX)}" y2="${sy(y)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
         }
+
+        // All x tick labels sit on one side of the x-axis and all y tick labels on one side
+        // of the y-axis, the side the line does not use between the intercepts (below the
+        // x-axis when b > 0, above it when b < 0; left of the y-axis when a > 0, right of it
+        // when a < 0), so only a label next to an intercept can meet the line. A tick label
+        // that still meets the line or a dot is left out (the grid still shows its unit).
+        const xBelow = b > 0;
+        const yLeft = a > 0;
+        const xBase = xBelow ? sy(0) + 16 : sy(0) - 9;
+        const yX = yLeft ? sx(0) - 7 : sx(0) + 7;
+        const yAnchor: Anchor = yLeft ? 'end' : 'start';
+        // An intercept label first stays lined up with its tick and moves farther from the
+        // axis; if the line is still in the way it slides toward the origin by less than half
+        // a unit, so it is always nearer its own tick than any other.
+        const xCands = (x: number, isIntercept: boolean): [number, number, Anchor][] => {
+          const c: [number, number, Anchor][] = [[sx(x), xBase, 'middle']];
+          if (isIntercept) {
+            for (const d of [3, 6, 9]) c.push([sx(x), xBelow ? xBase + d : xBase - d, 'middle']);
+            for (let s = 1; s <= 0.42 * Ux; s++) c.push([sx(x) - Math.sign(x) * s, xBase, 'middle']);
+          }
+          return c;
+        };
+        const yCands = (y: number, isIntercept: boolean): [number, number, Anchor][] => {
+          const c: [number, number, Anchor][] = [[yX, sy(y) + 3.5, yAnchor]];
+          if (isIntercept) {
+            for (const d of [3, 6, 9]) c.push([yLeft ? yX - d : yX + d, sy(y) + 3.5, yAnchor]);
+            for (let s = 1; s <= 0.42 * Uy; s++) c.push([yX, sy(y) + 3.5 + Math.sign(y) * s, yAnchor]);
+          }
+          return c;
+        };
+        // Intercept labels go first so they get the best spots; they must be placed.
+        if (!place(xCands(a, true), lab(a)) || !place(yCands(b, true), lab(b))) return null;
+        for (let x = minX + 1; x < maxX; x++) if (x !== 0 && x !== a) place(xCands(x, false), lab(x));
+        for (let y = minY + 1; y < maxY; y++) if (y !== 0 && y !== b) place(yCands(y, false), lab(y));
+        // The origin label goes in the corner the line never enters.
+        place([[yLeft ? sx(0) - 5 : sx(0) + 5, xBelow ? sy(0) + 14 : sy(0) - 8, yAnchor]], '0');
+        const it = ' font-style="italic"';
+        place([[sx(maxX) + 5, sy(0) + 4, 'start'], [sx(maxX) - 2, sy(0) - 6, 'end'], [sx(maxX) - 2, sy(0) + 15, 'end']], 'x', it, 13);
+        place([[sx(0), sy(maxY) - 7, 'middle'], [sx(0) + 6, sy(maxY) + 10, 'start'], [sx(0) - 6, sy(maxY) + 10, 'end']], 'y', it, 13);
+
+        return `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">` +
+          grid +
+          `<line x1="${sx(minX)}" y1="${sy(0)}" x2="${sx(maxX)}" y2="${sy(0)}" stroke="currentColor" stroke-width="1.5"/>` +
+          `<line x1="${sx(0)}" y1="${sy(minY)}" x2="${sx(0)}" y2="${sy(maxY)}" stroke="currentColor" stroke-width="1.5"/>` +
+          `<line x1="${L.x1}" y1="${L.y1}" x2="${L.x2}" y2="${L.y2}" stroke="#3b82f6" stroke-width="2.5"/>` +
+          `<circle cx="${sx(0)}" cy="${sy(b)}" r="4" fill="#3b82f6"/>` +
+          `<circle cx="${sx(a)}" cy="${sy(0)}" r="4" fill="#3b82f6"/>` +
+          labels +
+          `</svg></div>`;
+      };
+
+      // Same scale on both axes first; a wider x unit only if an intercept label needs it.
+      const U = Math.min(30, 400 / (maxX - minX), 250 / (maxY - minY));
+      let figureCode: string | null = null;
+      for (const k of [1, 1.25, 1.5]) {
+        figureCode = drawFigure(Math.min(U * k, 400 / (maxX - minX)), U);
+        if (figureCode) break;
       }
-      labels += `<text x="${sx(0) - 5}" y="${sy(0) + 14}" text-anchor="end" font-size="10" fill="currentColor">0</text>`;
-      labels += `<text x="${sx(maxX) + 6}" y="${sy(0) + 4}" font-size="13" font-style="italic" fill="currentColor">x</text>`;
-      labels += `<text x="${sx(0)}" y="${sy(maxY) - 8}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">y</text>`;
-
-      // Clip the line to the window: it runs from x = minX to maxX, cut at minY and maxY.
-      const f = (x: number) => b - (b / a) * x;
-      const g = (y: number) => a - (a / b) * y; // inverse
-      const pts: [number, number][] = [];
-      for (const x of [minX, maxX]) { const y = f(x); if (y >= minY && y <= maxY) pts.push([x, y]); }
-      for (const y of [minY, maxY]) { const x = g(y); if (x > minX && x < maxX) pts.push([x, y]); }
-      pts.sort((p, q) => p[0] - q[0]);
-      const [p1, p2] = [pts[0], pts[pts.length - 1]];
-
-      const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-        grid +
-        `<line x1="${sx(minX)}" y1="${sy(0)}" x2="${sx(maxX)}" y2="${sy(0)}" stroke="currentColor" stroke-width="1.5"/>` +
-        `<line x1="${sx(0)}" y1="${sy(minY)}" x2="${sx(0)}" y2="${sy(maxY)}" stroke="currentColor" stroke-width="1.5"/>` +
-        labels +
-        `<line x1="${sx(p1[0])}" y1="${sy(p1[1])}" x2="${sx(p2[0])}" y2="${sy(p2[1])}" stroke="#3b82f6" stroke-width="2.5"/>` +
-        `<circle cx="${sx(0)}" cy="${sy(b)}" r="4" fill="#3b82f6"/>` +
-        `<circle cx="${sx(a)}" cy="${sy(0)}" r="4" fill="#3b82f6"/>` +
-        `</svg></div>`;
+      if (!figureCode) continue;
 
       const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
         ...opt,
