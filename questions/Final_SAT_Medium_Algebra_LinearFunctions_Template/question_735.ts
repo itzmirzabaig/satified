@@ -22,52 +22,82 @@ export const generator_735 = {
     difficulty: "Medium"
   },
   
+  // Fixed: the slope was shown unreduced (such as -6/2), the choices were plain text instead
+  // of $...$ math, the explanation put TeX outside $...$, the wrong choices were made up
+  // (constant divided by 5 or 2, constant plus 20) with reasons that named no values, and every
+  // draw used h, a negative slope and inputs 2 apart. Now the slope is a reduced fraction of
+  // either sign, the inputs can be 2, 3, 4 or 6 apart and listed in either order, the function
+  // name varies, and each wrong choice is a real slip (slope sign flipped, constant found by
+  // adding instead of subtracting, a given output used as the constant) with a reason.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // x values close together: diff of 2
-    const x1 = getRandomInt(20, 30);
-    const x2 = x1 - 2;
-    // y values with difference creating fraction
-    const yDiff = getRandomInt(5, 9);
-    const y1 = getRandomInt(10, 25);
-    const y2 = y1 + yDiff;
-    // Slope = -yDiff/2 (negative)
-    const slopeNum = yDiff;
-    const slopeDenom = 2;
-    
-    // Calculate intercept using point (x2, y2)
-    const b = y2 - (-slopeNum / slopeDenom) * x2;
-    
-    // STEP 2: Build equations
-    const correctEq = `h(x) = -\\frac{${slopeNum}}{${slopeDenom}}x + ${b}`;
-    const distA = `h(x) = -\\frac{${slopeDenom}}{${slopeNum}}x + ${Math.floor(b / 5)}`;
-    const distB = `h(x) = -\\frac{${slopeDenom}}{${slopeNum}}x + ${b + 20}`;
-    const distC = `h(x) = -\\frac{${slopeNum}}{${slopeDenom}}x + ${Math.floor(b / 2)}`;
-    
-    const optionsData = [
-      { text: distA, isCorrect: false, reason: "has incorrect slope fraction and incorrect y-intercept" },
-      { text: distB, isCorrect: false, reason: "has incorrect slope fraction" },
-      { text: distC, isCorrect: false, reason: "has correct slope but incorrect y-intercept" },
-      { text: correctEq, isCorrect: true }
-    ];
-    
-    // STEP 3: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
-    return {
-      questionText: `In the linear function $h$, $h(${x1}) = ${y1}$ and $h(${x2}) = ${y2}$. Which equation defines $h$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEq,
-      explanation: `Choice ${correctLetter} is correct. The slope is $m = \\frac{${y2} - ${y1}}{${x2} - ${x1}} = \\frac{${yDiff}}{-2} = -\\frac{${slopeNum}}{${slopeDenom}}$. Using point (${x2}, ${y2}): ${y2} = -\\frac{${slopeNum}}{${slopeDenom}}(${x2}) + b, so $b = ${y2} + \\frac{${slopeNum * x2}}{${slopeDenom}} = ${b}$. Thus $h(x) = -\\frac{${slopeNum}}{${slopeDenom}}x + ${b}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    const gcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+    const term = (c: number) => (c < 0 ? ` - ${Math.abs(c)}` : ` + ${c}`);
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // STEP 1: slope m = s*p/q in lowest terms, not a whole number.
+      const q = getRandomElement([2, 3]);
+      const p = getRandomInt(3, 11);
+      if (gcd(p, q) !== 1) continue;
+      const s = getRandomElement([1, -1]);
+      const mFrac = (sign: number) => `${sign < 0 ? '-' : ''}\\frac{${p}}{${q}}`;
+      const fn = getRandomElement(['f', 'g', 'h']);
+      const line = (sign: number, c: number) => `$${fn}(x) = ${mFrac(sign)}x${term(c)}$`;
+
+      // Both inputs are multiples of q, so the constant term is a whole number.
+      const j = getRandomElement([1, 2]);
+      const xLow = q * getRandomInt(Math.ceil(10 / q), Math.floor(30 / q));
+      const xHigh = xLow + q * j;
+      const yLow = getRandomInt(5, 40);
+      const yHigh = yLow + s * p * j;
+      if (yHigh < 1) continue;
+
+      // Points in the order the stem lists them: (xa, ya) first, (xb, yb) second.
+      const highFirst = getRandomElement([true, false]);
+      const [xa, ya, xb, yb] = highFirst ? [xHigh, yHigh, xLow, yLow] : [xLow, yLow, xHigh, yHigh];
+
+      const mxa = (s * p * xa) / q;   // whole number since q divides xa
+      const b = ya - mxa;             // correct constant term
+      const bAdd = ya + mxa;          // slip: adds m*xa instead of subtracting
+      if (b === 0 || bAdd === 0) continue;
+
+      const dy = ya - yb;
+      const dx = xa - xb;
+
+      // STEP 2: options. Each wrong choice is a real slip.
+      const optionsData = [
+        { text: line(s, b), isCorrect: true, reason: '' },
+        { text: line(-s, bAdd), isCorrect: false,
+          reason: `its slope, $${mFrac(-s)}$, has the wrong sign, which comes from subtracting the outputs and the inputs in opposite orders, $\\frac{${yb} - ${ya}}{${xa} - ${xb}}$` },
+        { text: line(s, bAdd), isCorrect: false,
+          reason: `its constant term, $${bAdd}$, comes from solving $${ya} = ${mxa} + b$ as $b = ${ya} + ${par(mxa)}$ instead of $b = ${ya} - ${par(mxa)}$` },
+        { text: line(s, ya), isCorrect: false,
+          reason: `its constant term, $${ya}$, is the value of $${fn}(${xa})$, but the constant term is the value of $${fn}(0)$` }
+      ];
+      if (new Set(optionsData.map(o => o.text)).size !== 4) continue;
+
+      // STEP 3: Shuffle and assign letters
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      // Skip the middle fraction when it is already the reduced slope (avoids 8/3 = 8/3).
+      const middle = dy === p && dx === q ? '' : ` = \\frac{${dy}}{${dx}}`;
+      const slopeStep = `The slope is $m = \\frac{${ya} - ${yb}}{${xa} - ${xb}}${middle} = ${mFrac(s)}$`;
+      const interceptStep = `Substituting $${xa}$ for $x$ and $${ya}$ for $${fn}(x)$ gives $${ya} = ${mFrac(s)}(${xa}) + b$, or $${ya} = ${mxa} + b$, so $b = ${ya} - ${par(mxa)} = ${b}$`;
+
+      // STEP 4: Return question data
+      return {
+        questionText: `For the linear function $${fn}$, $${fn}(${xa}) = ${ya}$ and $${fn}(${xb}) = ${yb}$. Which equation defines $${fn}$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. A linear function can be written as $${fn}(x) = mx + b$, where $m$ is the slope and $b$ is the constant term. ${slopeStep}. ${interceptStep}. Therefore, $${fn}$ is defined by ${line(s, b)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_735: no valid draw');
   }
 };
