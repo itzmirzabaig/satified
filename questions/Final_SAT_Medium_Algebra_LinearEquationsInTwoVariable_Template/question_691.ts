@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,42 +22,55 @@ export const generator_691 = {
     difficulty: "Medium"
   },
 
+  // Fixed: no wrong choice had a reason, the stem could read "a 8-hectare", the total was
+  // a random number that did not come from any pair of averages, and every draw asked
+  // about x. Now the total is built from real averages, the part of the equation asked
+  // about changes, and each wrong choice says which part of the equation it describes.
   generate: (): QuestionData => {
     // STEP 1: Generate parameters.
-    // area1 = industrial-park size (coefficient of x), area2 = neighborhood
-    // size (coefficient of y). Keep the two areas distinct so the two
-    // "trees per hectare" distractors stay unambiguous.
-    const area1 = getRandomInt(2, 10);
-    let area2 = getRandomInt(15, 35);
-    let guard = 0;
-    while (area2 === area1 && guard++ < 50) area2 = getRandomInt(15, 35);
-    if (area2 === area1) area2 = area1 + 1; // deterministic fallback (ranges don't overlap, but be safe)
-    const totalTrees = getRandomInt(2000, 6000);
-    const totalTreesLabel = totalTrees.toLocaleString('en-US');
+    const area1 = getRandomInt(3, 12);   // hectares of industrial park, coefficient of x
+    const area2 = getRandomInt(15, 35);  // hectares of neighborhood, coefficient of y
+    const avg1 = getRandomInt(20, 90);   // average trees per hectare in the industrial park
+    const avg2 = getRandomInt(100, 190); // average trees per hectare in the neighborhood
+    const totalTrees = area1 * avg1 + area2 * avg2;
+    const totalLabel = totalTrees.toLocaleString('en-US');
+    const equation = `${area1}x + ${area2}y = ${totalLabel.replace(/,/g, '{,}')}`;
 
-    // STEP 2: Create options. x is the coefficient's partner: area1 * x = trees
-    // in the industrial park, so x is the AVERAGE trees per hectare there.
-    const optionsData = [
-      { text: `The average number of trees per hectare in the industrial park`, isCorrect: true },
-      { text: `The average number of trees per hectare in the neighborhood`, isCorrect: false },
-      { text: `The total number of trees in the industrial park`, isCorrect: false },
-      { text: `The total number of trees in the neighborhood`, isCorrect: false }
+    // STEP 2: The four statements and the part of the equation each one describes.
+    const meanings = [
+      { term: 'x', text: 'The average number of trees per hectare in the industrial park' },
+      { term: 'y', text: 'The average number of trees per hectare in the neighborhood' },
+      { term: `${area1}x`, text: 'The total number of trees in the industrial park' },
+      { term: `${area2}y`, text: 'The total number of trees in the neighborhood' }
     ];
+    const target = getRandomElement(meanings);
 
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
+    const shuffledOptions = shuffle(meanings).map((m, index) => ({
+      ...m,
+      isCorrect: m.term === target.term,
+      reason: m.term === target.term
+        ? ''
+        : `${m.text.charAt(0).toLowerCase()}${m.text.slice(1)} is represented by $${m.term}$, not by $${target.term}$`,
       letter: String.fromCharCode(65 + index)
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
+    const inPark = target.term.endsWith('x');
+    const area = inPark ? area1 : area2;
+    const place = inPark ? 'industrial park' : 'neighborhood';
+    const letter = inPark ? 'x' : 'y';
+    const conclusion = target.term === letter
+      ? `In the term $${area}${letter}$, the number $${area}$ is the size of the ${place}, in hectares, so $${letter}$ is the average number of trees per hectare in the ${place}`
+      : `In the term $${area}${letter}$, the number $${area}$ is the size of the ${place}, in hectares, and $${letter}$ is the average number of trees per hectare there, so $${area}${letter}$ is the total number of trees in the ${place}`;
 
     return {
-      questionText: `A certain township consists of a ${area1}-hectare industrial park and a ${area2}-hectare neighborhood. The total number of trees in the township is ${totalTreesLabel}. The equation $${area1}x + ${area2}y = ${totalTrees}$ represents this situation. Which of the following is the best interpretation of x in this context?`,
+      questionText: `A certain township consists of an industrial park with an area of ${area1} hectares and a neighborhood with an area of ${area2} hectares. The total number of trees in the township is ${totalLabel}. The equation $${equation}$ represents this situation. Which of the following is the best interpretation of $${target.term}$ in this context?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. It is given that the township consists of a ${area1}-hectare industrial park and a ${area2}-hectare neighborhood, and that the total number of trees is ${totalTreesLabel}. The equation $${area1}x + ${area2}y = ${totalTrees}$ represents this situation. The number of trees in a region equals its size, in hectares, times the average number of trees per hectare, so the term $${area1}x$ is the number of trees in the industrial park and the term $${area2}y$ is the number of trees in the neighborhood. Because ${area1} is the size of the industrial park, in hectares, x must be the average number of trees per hectare in the industrial park.`
+      explanation: `Choice ${correctOption.letter} is correct. The number of trees in a region equals its area, in hectares, times the average number of trees per hectare. The right side of the equation, ${totalLabel}, is the total number of trees in the township, so the two terms on the left side are the numbers of trees in the two regions. ${conclusion}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
