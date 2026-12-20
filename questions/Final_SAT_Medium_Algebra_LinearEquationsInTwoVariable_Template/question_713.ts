@@ -22,51 +22,59 @@ export const generator_713 = {
     difficulty: "Medium"
   },
 
+  // Fixed: no wrong choice had a reason, the "swapped values" choice (slope x2, intercept
+  // y1/slope) was no real slip and showed unreduced fractions like 4/4, the "close" choice was
+  // just random nearby numbers, and the slope and intercept were always positive with the
+  // y-intercept point always listed first. Now each wrong choice is a real slip (inverted
+  // slope formula, mismatched subtraction order, other point's y-coordinate used as the
+  // intercept) with a reason naming its value, signs vary, and the point order varies.
   generate: (): QuestionData => {
-    // STEP 1: Generate points that give a clean integer slope.
-    // Line passes through (0, y1) so the y-intercept is exactly y1, and the
-    // slope is the integer `slope`. y2 is derived so both points are consistent.
-    const x1 = 0;
-    const y1 = getRandomInt(3, 15);
-    const x2 = getRandomInt(2, 6);        // x2 >= 2 so the reciprocal slope 1/slope is clearly a fraction
-    const slope = getRandomInt(2, 10);
-    const y2 = y1 + slope * (x2 - x1);    // = slope*x2 + y1, an integer
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // STEP 1: One point is the y-intercept (0, b); the other point is (c, b + m*c),
+      // so the slope m and intercept b are integers by construction.
+      const b = getRandomElement([1, 1, 1, -1]) * getRandomInt(2, 15);
+      const m = getRandomElement([1, 1, -1]) * getRandomInt(2, 10);
+      const c = getRandomElement([1, 1, -1]) * getRandomInt(2, 6);
+      const d = b + m * c;
+      if (d === 0) continue;
 
-    // STEP 2: Build a wrong slope and wrong intercept for the "close" distractor,
-    // constructed to never coincide with the correct integer coefficients.
-    const wrongSlope = slope >= 6
-      ? slope - getRandomInt(1, 3)         // 3..9
-      : slope + getRandomInt(1, 3);        // 3..13  (>= 3, always != slope)
-    const wrongIntercept = y1 + getRandomInt(1, 3); // always > y1, so != y1 and positive
+      // The two points are listed in either order.
+      const interceptFirst = getRandomElement([true, false]);
+      const [p1x, p1y, p2x, p2y] = interceptFirst ? [0, b, c, d] : [c, d, 0, b];
 
-    const correctText = `$y = ${slope}x + ${y1}$`;
+      const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+      const constStr = (k: number) => (k < 0 ? ` - ${Math.abs(k)}` : ` + ${k}`);
+      const recip = `${m < 0 ? '-' : ''}\\frac{1}{${Math.abs(m)}}`;
+      const line = (slopeTex: string, k: number) => `$y = ${slopeTex}x${constStr(k)}$`;
 
-    // STEP 3: Create options.
-    // - reciprocal slope 1/slope (fraction coefficient, keeps correct intercept)
-    // - swapped values: slope becomes x2, intercept becomes y1/slope (fraction)
-    // - integer distractor with a different slope AND intercept
-    // - the correct line
-    const optionsData = [
-      { text: `$y = \\frac{1}{${slope}}x + ${y1}$`, isCorrect: false },
-      { text: `$y = ${x2}x + \\frac{${y1}}{${slope}}$`, isCorrect: false },
-      { text: `$y = ${wrongSlope}x + ${wrongIntercept}$`, isCorrect: false },
-      { text: correctText, isCorrect: true }
-    ];
+      // The slope is always worked as (b - d) / (0 - c), so no step shows a "- 0" term.
+      // STEP 2: Options. Every wrong choice is a real slip; values are distinct by
+      // construction (|m| >= 2 so 1/m != m, -m != m, and d != b because m*c != 0).
+      const optionsData = [
+        { text: line(`${m}`, b), isCorrect: true, reason: '' },
+        { text: line(recip, b), isCorrect: false,
+          reason: `its slope, $${recip}$, is the change in $x$ divided by the change in $y$, which inverts the slope formula` },
+        { text: line(`${-m}`, b), isCorrect: false,
+          reason: `its slope, $${-m}$, comes from $\\frac{${d} - ${par(b)}}{0 - ${par(c)}}$, which subtracts the $y$-coordinates and the $x$-coordinates in opposite orders` },
+        { text: line(`${m}`, d), isCorrect: false,
+          reason: `it uses $${d}$, the $y$-coordinate of $(${c}, ${d})$, as the $y$-intercept, but that point is not on the $y$-axis` }
+      ];
 
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-
-    return {
-      questionText: `In the $xy$-plane, line $t$ passes through the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$. Which equation defines line $t$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The slope of the line through $(${x1}, ${y1})$ and $(${x2}, ${y2})$ is $m = \\frac{${y2} - ${y1}}{${x2} - ${x1}} = \\frac{${y2 - y1}}{${x2}} = ${slope}$. Because the line passes through $(${x1}, ${y1})$ with $x = 0$, the $y$-intercept is $b = ${y1}$. Therefore the equation of line $t$ is $y = ${slope}x + ${y1}$.`
-    };
+      return {
+        questionText: `In the $xy$-plane, line $t$ passes through the points $(${p1x}, ${p1y})$ and $(${p2x}, ${p2y})$. Which equation defines line $t$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. An equation of a line can be written as $y = mx + b$, where $m$ is the slope and $b$ is the $y$-coordinate of the $y$-intercept. The slope of line $t$ is $m = \\frac{${b} - ${par(d)}}{0 - ${par(c)}} = \\frac{${b - d}}{${-c}} = ${m}$. The point $(0, ${b})$ has an $x$-coordinate of $0$, so it is the $y$-intercept and $b = ${b}$. Therefore, line $t$ is defined by ${line(`${m}`, b)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_713: no valid draw');
   }
 };
