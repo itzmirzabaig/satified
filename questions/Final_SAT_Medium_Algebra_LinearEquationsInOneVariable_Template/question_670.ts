@@ -21,48 +21,72 @@ export const generator_670 = {
     difficulty: "Medium"
   },
   
+  // Fixed: a growth rate of 1 printed "1n", the rate could equal the starting height so
+  // "the number 3" was ambiguous, the wrong choices were not parts of the equation
+  // (similar trees, doubling), and every draw asked about the same number. Now it asks
+  // about the rate or about the whole term with n, and each wrong choice is another
+  // quantity in the equation.
+  // Fixed: a growth rate of 1 printed "1n", the rate could equal the starting height so
+  // "the number 3" was ambiguous, the wrong choices were not parts of the equation
+  // (similar trees, doubling), and every draw asked about the same number. Now it asks
+  // about the rate or about the whole term with n, and each wrong choice is another
+  // quantity in the equation.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    const growthRate = getRandomInt(1, 4); // feet per year
-    const initialHeight = getRandomInt(3, 10);
-    const finalHeight = initialHeight + growthRate * getRandomInt(2, 6); // Ensure clean numbers
-    
-    const years = (finalHeight - initialHeight) / growthRate;
-    
-    // STEP 2: Create options. Each distractor is tagged so its explanation
-    // reason travels with the option text through the shuffle.
-    const correctText = "The average number of feet that the tree grew per year";
-    const doublingText = "The number of years it took the tree to double its height";
-    const oneYearText = "The height, in feet, of the tree when the tree was 1 year old";
-    const similarText = `The average number of years it takes similar trees to grow ${finalHeight} feet`;
-    const optionsData = [
-      { text: doublingText, isCorrect: false },
-      { text: correctText, isCorrect: true },
-      { text: oneYearText, isCorrect: false },
-      { text: similarText, isCorrect: false }
-    ];
+    let rate = 2, initial = 7, years = 5, final = 17;
+    do {
+      rate = getRandomInt(2, 4);       // feet per year, never 1 so "1n" cannot appear
+      initial = getRandomInt(3, 12);
+      years = getRandomInt(3, 9);
+      final = initial + rate * years;
+    } while (new Set([rate, initial, years, rate * years]).size !== 4);
 
-    // STEP 3: Shuffle and assign letters
+    const equation = `${rate}n + ${initial} = ${final}`;
+
+    const rateText = 'The average number of feet that the tree grew per year';
+    const grownText = 'The total number of feet that the tree grew in $n$ years';
+    const plantedText = 'The height, in feet, of the tree when it was planted';
+    const reachedText = 'The height, in feet, of the tree after $n$ years';
+    const yearsText = `The number of years it took the tree to reach a height of ${final} feet`;
+    const reasons: Record<string, string> = {
+      [rateText]: `the average number of feet that the tree grew per year is $${rate}$, not $${rate}n$`,
+      [grownText]: `the total number of feet that the tree grew in $n$ years is $${rate}n$, not $${rate}$`,
+      [plantedText]: `the height of the tree when it was planted is ${initial} feet, the number that is added in the equation`,
+      [reachedText]: `the height of the tree after $n$ years is $${rate}n + ${initial}$, which includes the ${initial} feet the tree had when it was planted`,
+      [yearsText]: `the number of years it took the tree to reach a height of ${final} feet is $n$`
+    };
+
+    const target = getRandomElement([
+      {
+        ask: `the number $${rate}$`,
+        text: rateText,
+        wrong: [grownText, plantedText, yearsText],
+        step: `Since $n$ is the number of years, $${rate}$ is the average number of feet that the tree grew per year`
+      },
+      {
+        ask: `the term $${rate}n$`,
+        text: grownText,
+        wrong: [rateText, reachedText, getRandomElement([plantedText, yearsText])],
+        step: `The tree took $n$ years to grow that much, so $${rate}n$ is the total number of feet that the tree grew in $n$ years`
+      }
+    ]);
+
+    const optionsData = [
+      { text: target.text, isCorrect: true, reason: '' },
+      ...target.wrong.map(text => ({ text, isCorrect: false, reason: reasons[text] }))
+    ];
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    // Attach each distractor reason to the letter of the option it actually
-    // describes (look up by text so it stays correct for any shuffle order).
-    const letterOf = (text: string) => shuffledOptions.find(o => o.text === text)!.letter;
-    const doublingLetter = letterOf(doublingText);
-    const oneYearLetter = letterOf(oneYearText);
-    const similarLetter = letterOf(similarText);
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `$${growthRate}n+${initialHeight}=${finalHeight}$\n\nA tree had a height of ${initialHeight} feet when it was planted. The equation above can be used to find how many years $n$ it took the tree to reach a height of ${finalHeight} feet. Which of the following is the best interpretation of the number ${growthRate} in this context?`,
+      questionText: `A tree had a height of ${initial} feet when it was planted. The equation $${equation}$ can be used to find how many years, $n$, it took the tree to reach a height of ${final} feet. Which of the following is the best interpretation of ${target.ask} in this context?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The height of the tree at a given time is equal to its height when it was planted plus the number of feet that the tree grew. In the given equation, ${finalHeight} represents the height of the tree at the given time, and ${initialHeight} represents the height of the tree when it was planted. It follows that ${growthRate}n represents the number of feet the tree grew from the time it was planted until the time it reached a height of ${finalHeight} feet. Since $n$ represents the number of years between the given time and the time the tree was planted, ${growthRate} must represent the average number of feet the tree grew each year. Choice ${doublingLetter} is incorrect and may result from interpreting the coefficient ${growthRate} as doubling instead of as increasing by ${growthRate} each year. Choice ${oneYearLetter} is incorrect. The height of the tree when it was 1 year old was ${initialHeight + growthRate} feet, not ${growthRate} feet. Choice ${similarLetter} is incorrect. No information is given to connect the growth of one particular tree to the growth of similar trees.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The height of the tree equals its height when it was planted plus the number of feet that it grew. In the equation $${equation}$, the height when the tree was planted is $${initial}$ and the height it reached is $${final}$, so the number of feet that it grew is $${rate}n$. ${target.step}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
