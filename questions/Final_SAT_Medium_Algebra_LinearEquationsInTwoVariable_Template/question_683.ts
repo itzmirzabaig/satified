@@ -23,38 +23,30 @@ export const generator_683 = {
   },
 
   generate: (): QuestionData => {
+    const gcd = (m: number, n: number): number => (n === 0 ? m : gcd(n, m % n));
+
     // Line k: y = (num/den)x + yInt. Line j is parallel, so slope of j = num/den.
     // Options: num/den (correct), den/num (reciprocal), yInt (y-intercept),
     // num (numerator only).
     //
-    // Guarantee all four options are numerically distinct for every draw:
-    //   - num % den !== 0 && den % num !== 0  -> both num/den and den/num are
-    //     NON-integers, so neither can equal the integer options (yInt, num),
-    //     and (since num != den) they differ from each other.
-    //   - num !== den                          -> num/den != den/num.
-    //   - yInt !== num                          -> the two integer options differ.
-    let num = getRandomInt(5, 25);
-    let den = getRandomInt(2, 10);
-    let yInt = getRandomInt(1, 9);
-    let tries = 0;
-    while (
-      (num % den === 0 || den % num === 0 || num === den || yInt === num) &&
-      tries++ < 50
-    ) {
+    // num/den is kept in lowest terms. Before, slopes such as 10/4 and 25/10
+    // could appear unreduced in the stem and the choices. With den >= 2 and
+    // num >= 5, neither fraction is a whole number, and yInt !== num keeps the
+    // two whole number choices different.
+    let num: number, den: number, yInt: number;
+    do {
       num = getRandomInt(5, 25);
       den = getRandomInt(2, 10);
       yInt = getRandomInt(1, 9);
-    }
-    // Deterministic fallback (5/3 is a non-integer both ways; 3/5 too; 1 != 5).
-    if (num % den === 0 || den % num === 0 || num === den || yInt === num) {
-      num = 5; den = 3; yInt = 1;
-    }
+    } while (gcd(num, den) !== 1 || yInt === num);
 
+    // The reason for den/num used to say it is the slope of a perpendicular
+    // line, which is false: that slope would be -den/num.
     const optionsData = [
-      { text: `$\\frac{${den}}{${num}}$`, isCorrect: false, reason: `This is the reciprocal of the slope. It would be the slope of a line perpendicular to line $k$, not parallel to it.` },
       { text: `$\\frac{${num}}{${den}}$`, isCorrect: true, reason: '' },
-      { text: `$${yInt}$`, isCorrect: false, reason: `This is the $y$-intercept of line $k$, not its slope.` },
-      { text: `$${num}$`, isCorrect: false, reason: `This is just the numerator of the slope, not the full fraction.` }
+      { text: `$\\frac{${den}}{${num}}$`, isCorrect: false, reason: `$\\frac{${den}}{${num}}$ is the reciprocal of the slope of line $k$, and parallel lines have equal slopes, not reciprocal slopes` },
+      { text: `$${yInt}$`, isCorrect: false, reason: `$${yInt}$ is the $y$-coordinate of the $y$-intercept of line $k$, not its slope` },
+      { text: `$${num}$`, isCorrect: false, reason: `$${num}$ is only the numerator of the slope and leaves out the denominator $${den}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -63,7 +55,6 @@ export const generator_683 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
@@ -71,7 +62,7 @@ export const generator_683 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The equation of line $k$ is in slope-intercept form $y = mx + b$, where $m$ is the slope. Comparing $y = \\frac{${num}}{${den}}x + ${yInt}$ to that form shows the slope of line $k$ is $\\frac{${num}}{${den}}$. Parallel lines in the $xy$-plane have equal slopes, so the slope of line $j$ is also $\\frac{${num}}{${den}}$. ${incorrectOptions.map(opt => `Choice ${opt.letter} is incorrect; ${opt.reason}`).join(' ')}`
+      explanation: `Choice ${correctOption.letter} is correct. The equation of line $k$ is in slope-intercept form $y = mx + b$, where $m$ is the slope. Comparing $y = \\frac{${num}}{${den}}x + ${yInt}$ to that form shows the slope of line $k$ is $\\frac{${num}}{${den}}$. Parallel lines in the $xy$-plane have equal slopes, so the slope of line $j$ is also $\\frac{${num}}{${den}}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
