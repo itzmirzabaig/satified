@@ -7,17 +7,16 @@ import type { QuestionData } from '../../study/types';
  * ORIGINAL ANALYSIS:
  * - Number ranges: [slope: -p/q reduced, point (x1, y1)]
  * - Difficulty factors: [Point-slope form, solving for y-intercept]
- * - Distractor patterns: [wrong slope sign, y-coord as intercept, wrong-sign intercept]
+ * - Distractor patterns: [coordinates switched, y-coord as intercept, wrong-sign intercept]
  * - Constraints: [Clean integer intercept, fully-reduced slope]
  * - Question type: [Multiple choice text]
  * - Figure generation: [None]
  *
  * MATH: slope m = sign*num/den (reduced, 0<num<den so it stays a proper
- * fraction). x1 is a multiple of den (x1 = den*k), so m*x1 = sign*num*k is an
- * integer and b = y1 - m*x1 is an integer — no float artifacts. The three
- * same-slope options use the three distinct constants b, y1, b2=y1+sign*num*k
- * (pairwise distinct because sign*num*k != 0); the fourth flips the slope sign,
- * so all four option strings differ for every draw with no retry needed.
+ * fraction). x1 is a multiple of den (x1 = den*k, and y1 too), so m*x1 = sign*num*k is an
+ * integer and b = y1 - m*x1 is an integer, with no float artifacts. All four
+ * options share the slope and use the constants b, y1, y1 + m*x1 and x1 - m*y1,
+ * which a redraw loop keeps distinct.
  */
 
 function gcd(a: number, b: number): number {
@@ -36,64 +35,67 @@ export const generator_704 = {
     difficulty: "Medium"
   },
 
+  // Fixed: the explanation never said why the wrong choices were wrong, the math used \( \)
+  // while the folder now uses $...$, one wrong choice just flipped the sign of the slope the
+  // stem states (not a real slip), and the point always had positive coordinates. Now every
+  // wrong choice has a reason that names its value, the flipped slope is replaced by the slip
+  // of switching the coordinates of the point (y1 is also a multiple of the denominator so
+  // that value stays an integer), and x1 can be negative.
   generate: (): QuestionData => {
-    // STEP 1: Generate a fully-reduced proper-fraction slope.
-    const slopeDen = getRandomInt(2, 6);
-    let slopeNum = getRandomInt(1, slopeDen - 1);
-    let guard = 0;
-    while (gcd(slopeNum, slopeDen) !== 1 && guard++ < 50) {
-      slopeNum = getRandomInt(1, slopeDen - 1);
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // STEP 1: A fully reduced proper fraction slope.
+      const slopeDen = getRandomInt(2, 6);
+      const slopeNum = getRandomInt(1, slopeDen - 1);
+      if (gcd(slopeNum, slopeDen) !== 1) continue;
+      const slopeSign = getRandomElement([-1, 1]);
+
+      // Both coordinates are multiples of the denominator, so m*x1 and m*y1 are integers.
+      const x1 = getRandomElement([1, 1, -1]) * slopeDen * getRandomInt(1, 4);
+      const y1 = slopeDen * getRandomInt(1, Math.floor(24 / slopeDen));
+      if (y1 < 4 || y1 === x1) continue;
+
+      const mx1 = (slopeSign * slopeNum * x1) / slopeDen; // integer
+      const my1 = (slopeSign * slopeNum * y1) / slopeDen; // integer
+      const b = y1 - mx1;          // correct y-intercept
+      const bAdd = y1 + mx1;       // sign slip when solving for b
+      const bSwap = x1 - my1;      // substituted x = y1 and y = x1
+      if (new Set([b, y1, bAdd, bSwap]).size !== 4) continue;
+
+      const slopeStr = `${slopeSign < 0 ? '-' : ''}\\frac{${slopeNum}}{${slopeDen}}`;
+      const constStr = (c: number) => (c === 0 ? '' : c < 0 ? ` - ${Math.abs(c)}` : ` + ${c}`);
+      const line = (c: number) => `$y = ${slopeStr}x${constStr(c)}$`;
+      const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+
+      const optionsData = [
+        { text: line(b), isCorrect: true, reason: '' },
+        { text: line(y1), isCorrect: false,
+          reason: `it uses $${y1}$, the $y$-coordinate of the given point, as the $y$-intercept without solving for $b$` },
+        { text: line(bAdd), isCorrect: false,
+          reason: `its $y$-intercept, $${bAdd}$, comes from $b = ${y1} + ${par(mx1)}$ instead of $b = ${y1} - ${par(mx1)}$, a sign error when solving for $b$` },
+        { text: line(bSwap), isCorrect: false,
+          reason: `its $y$-intercept, $${bSwap}$, comes from substituting $x = ${y1}$ and $y = ${x1}$, which switches the coordinates of the point $(${x1}, ${y1})$` }
+      ];
+
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      // "Adding 4 to both sides" or "subtracting 4 from both sides" to isolate b.
+      const isolate = mx1 < 0
+        ? `Adding $${-mx1}$ to both sides gives $b = ${b}$.`
+        : `Subtracting $${mx1}$ from both sides gives $b = ${b}$.`;
+
+      return {
+        questionText: `Line $t$ in the $xy$-plane has a slope of $${slopeStr}$ and passes through the point $(${x1}, ${y1})$. Which equation defines line $t$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. An equation of a line in the $xy$-plane can be written as $y = mx + b$, where $m$ is the slope and $b$ is the $y$-coordinate of the $y$-intercept. Line $t$ has a slope of $${slopeStr}$, so its equation is $y = ${slopeStr}x + b$. Since line $t$ passes through $(${x1}, ${y1})$, substituting $x = ${x1}$ and $y = ${y1}$ gives $${y1} = ${slopeStr}(${x1}) + b$, or $${y1} = ${mx1} + b$. ${isolate} Therefore, line $t$ is defined by ${line(b)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
     }
-    // Fallback guarantees a coprime numerator if the loop never found one.
-    if (gcd(slopeNum, slopeDen) !== 1) slopeNum = 1;
-
-    const slopeSign = getRandomElement([-1, 1]);
-    const k = getRandomInt(1, 4);
-    const x1 = slopeDen * k;            // multiple of denominator → clean intercept
-    const y1 = getRandomInt(5, 20);
-
-    // m * x1 = slopeSign * slopeNum * k  (an integer)
-    const mx1 = slopeSign * slopeNum * k;
-    const b = y1 - mx1;                 // integer y-intercept (correct)
-    const b2 = y1 + mx1;                // wrong-sign intercept (distractor)
-
-    // STEP 2: Signed helpers so we never emit "+ -6".
-    const slopeStr = slopeSign === -1
-      ? `-\\frac{${slopeNum}}{${slopeDen}}`
-      : `\\frac{${slopeNum}}{${slopeDen}}`;
-    const slopeStrFlipped = slopeSign === -1
-      ? `\\frac{${slopeNum}}{${slopeDen}}`
-      : `-\\frac{${slopeNum}}{${slopeDen}}`;
-    const constStr = (c: number) => (c < 0 ? `- ${Math.abs(c)}` : `+ ${c}`);
-
-    const optionsData = [
-      { text: `\\( y = ${slopeStr}x ${constStr(b)} \\)`, isCorrect: true,
-        reason: "" },
-      { text: `\\( y = ${slopeStrFlipped}x ${constStr(b)} \\)`, isCorrect: false,
-        reason: "used the wrong sign for the slope" },
-      { text: `\\( y = ${slopeStr}x ${constStr(y1)} \\)`, isCorrect: false,
-        reason: "used the y-coordinate as the y-intercept without solving" },
-      { text: `\\( y = ${slopeStr}x ${constStr(b2)} \\)`, isCorrect: false,
-        reason: "added instead of subtracted when solving for the y-intercept" }
-    ];
-
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-
-    // Sign phrasing for the prose "b = y1 - (m*x1)" step.
-    const mx1Str = mx1 < 0 ? `\\left(${mx1}\\right)` : `${mx1}`;
-
-    return {
-      questionText: `Line \\( t \\) in the \\( xy \\)-plane has a slope of \\( ${slopeStr} \\) and passes through the point \\( (${x1}, ${y1}) \\). Which equation defines line \\( t \\)?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The equation of line \\( t \\) can be written in slope-intercept form \\( y = mx + b \\), where \\( m \\) is the slope and \\( (0, b) \\) is the y-intercept. It is given that line \\( t \\) has slope \\( m = ${slopeStr} \\) and passes through \\( (${x1}, ${y1}) \\). Substituting \\( x = ${x1} \\) and \\( y = ${y1} \\) gives \\( ${y1} = ${slopeStr}\\left(${x1}\\right) + b = ${mx1Str} + b \\), so \\( b = ${y1} - ${mx1Str} = ${b} \\). Therefore line \\( t \\) is defined by \\( y = ${slopeStr}x ${constStr(b)} \\), which is choice ${correctLetter}.`
-    };
+    throw new Error('generator_704: no valid draw');
   }
 };
