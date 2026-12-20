@@ -6,21 +6,17 @@ import type { QuestionData } from '../../study/types';
  *
  * ANALYSIS:
  * - Context: Linear function given as a table of (x, f(x)) values.
- * - Given: rows at x = 0, 2, 6 for f(x) = m*x + b.
- * - Task: Find f(3) (a value not listed in the table).
- * - Logic: read b from the x = 0 row, m from any two rows, then evaluate.
+ * - Given: rows at x = 0, x1 and 2t for f(x) = m*x + b, where t is 3, 4 or 5 and x1 is t - 1
+ *   or t + 1.
+ * - Task: Find f(t), a value not listed in the table.
+ * - Logic: read b from the x = 0 row, m from the two other rows, then evaluate.
  *
- * Ranges: m in [2,5], b in [-5,5]. targetX = 3, so the answer is f(3) = 3m + b.
- *
- * Distractors (each a specific reasoning error, recomputed from live m, b):
- *   - 3m       : used the slope only and forgot to add the intercept b.
- *   - 2m + b   : evaluated f(2) instead of f(3) (read the table row at x = 2).
- *   - 4m + b   : evaluated f(4) instead of f(3).
- * The "forgot intercept" value 3m equals the correct answer when b = 0, and the
- * f(2)/f(4) values can coincide with 3m for particular b, so a bounded retry
- * (<= 50) redraws until all four option values are distinct. Verified: acceptance
- * is fast (avg ~1.38 tries, max 10 over 300k trials); the loop never nears the
- * bound. As a side effect b = 0 is skipped, so the intercept is always visible.
+ * Distractors (each a real slip, recomputed from live m, b):
+ *   - m*t       : left out the intercept b.
+ *   - f(2t) / 2 : halved the listed value at x = 2t, as if f were proportional (b is even so
+ *                 this is a whole number).
+ *   - f(x1)     : read the nearby table row instead of evaluating at t.
+ * A bounded redraw keeps all four values distinct and keeps f(x1) nonzero.
  */
 
 export const generator_1481 = {
@@ -33,27 +29,35 @@ export const generator_1481 = {
   },
 
   generate: (): QuestionData => {
-    const targetX = 3;
+    // Fixed: it always asked for f(3) from rows at x = 0, 2, 6 with a positive slope; one wrong
+    // choice, f(4), was no real slip; reasons named no values; and the explanation printed
+    // "2 - 0" and "11 - (5)". Now the target x (3, 4 or 5), the nearest listed row and the
+    // signs of the slope and intercept vary, each wrong choice is a real slip whose reason starts
+    // with its value, and the slope comes from the two nonzero rows.
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
 
-    // Draw slope/intercept; retry (bounded) until the four option values differ.
-    let m = 0, b = 0;
-    let targetY = 0, dForgot = 0, dTwo = 0, dFour = 0;
+    let m = 0, b = 0, t = 0, x1 = 0, x2 = 0;
+    let y0 = 0, y1 = 0, y2 = 0, answer = 0, dForgot = 0, dHalf = 0;
     let tries = 0;
     do {
-      m = getRandomInt(2, 5);   // slope
-      b = getRandomInt(-5, 5);  // y-intercept
-      targetY = m * targetX + b; // correct: f(3)
-      dForgot = m * targetX;     // forgot the intercept
-      dTwo = m * 2 + b;          // evaluated f(2)
-      dFour = m * 4 + b;         // evaluated f(4)
+      t = getRandomInt(3, 5);                                  // the x asked about
+      x1 = Math.random() < 0.5 ? t - 1 : t + 1;               // listed row next to t
+      x2 = 2 * t;                                              // listed row at twice t
+      m = [-4, -3, -2, 2, 3, 4, 5][getRandomInt(0, 6)];        // slope
+      b = [-8, -6, -4, -2, 2, 4, 6, 8][getRandomInt(0, 7)];    // even, nonzero intercept
+      y0 = b;
+      y1 = m * x1 + b;
+      y2 = m * x2 + b;
+      answer = m * t + b;          // correct: f(t)
+      dForgot = m * t;             // left out the intercept
+      dHalf = y2 / 2;              // halved f(2t), as if f were proportional
     } while (
-      tries++ < 50 &&
-      new Set([targetY, dForgot, dTwo, dFour]).size !== 4
+      tries++ < 100 &&
+      (y1 === 0 || new Set([answer, dForgot, dHalf, y1]).size !== 4)
     );
 
-    // Table rows at x = 0, 2, 6 (all derived from the live m, b).
-    const xVals = [0, 2, 6];
-    const yVals = xVals.map(x => m * x + b);
+    const xVals = [0, x1, x2];
+    const yVals = [y0, y1, y2];
 
     const tableHTML = `
       <table style="border-collapse: collapse; margin: 20px auto; min-width: 200px; font-family: sans-serif; border: 1px solid currentColor;">
@@ -66,43 +70,46 @@ export const generator_1481 = {
         <tbody>
           ${xVals.map((x, i) => `
             <tr>
-              <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x}</td>
-              <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${yVals[i]}</td>
+              <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">$${x}$</td>
+              <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">$${yVals[i]}$</td>
             </tr>
           `).join('')}
         </tbody>
       </table>
     `;
 
+    const bSign = b < 0 ? '-' : '+';
+    const bAbs = Math.abs(b);
+
     const optionsData = [
-      { text: targetY.toString(), isCorrect: true, reason: "" },
-      { text: dForgot.toString(), isCorrect: false, reason: `uses only the slope, $${m}\\times${targetX}$, and forgets to add the intercept $b = ${b}$` },
-      { text: dTwo.toString(), isCorrect: false, reason: `is $f(2)$, the value at $x = 2$, not $f(${targetX})$` },
-      { text: dFour.toString(), isCorrect: false, reason: `is $f(4)$, not $f(${targetX})$` }
+      { value: answer, isCorrect: true, reason: '' },
+      { value: dForgot, isCorrect: false,
+        reason: `$${dForgot}$ is $${m}(${t})$, the value of $${m}x$ alone at $x = ${t}$; it leaves out the $y$-intercept, $${b}$` },
+      { value: dHalf, isCorrect: false,
+        reason: `$${dHalf}$ is half of $f(${x2}) = ${y2}$, which assumes $f(${t})$ is half of $f(${x2})$ because $${t}$ is half of $${x2}$; that holds only when $f(0) = 0$, but $f(0) = ${b}$` },
+      { value: y1, isCorrect: false,
+        reason: `$${y1}$ is $f(${x1})$, the value in the table at $x = ${x1}$, not at $x = ${t}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: `$${opt.value}$`,
       letter: String.fromCharCode(65 + index)
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Sign-aware rendering of the intercept in the equation and evaluation.
-    const bSign = b < 0 ? '-' : '+';
-    const bAbs = Math.abs(b);
-
     return {
       questionText: `The table shows some values of $x$ and their corresponding values of $f(x)$ for the linear function $f$.
 
 ${tableHTML}
 
-What is the value of $f(${targetX})$?`,
+What is the value of $f(${t})$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. The slope is $m = \\frac{${yVals[1]} - (${yVals[0]})}{2 - 0} = \\frac{${yVals[1] - yVals[0]}}{2} = ${m}$, and the row at $x = 0$ gives the intercept $b = ${yVals[0]}$, so $f(x) = ${m}x ${bSign} ${bAbs}$. Then $f(${targetX}) = ${m}(${targetX}) ${bSign} ${bAbs} = ${m * targetX} ${bSign} ${bAbs} = ${targetY}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. A linear function can be written as $f(x) = mx + b$, where $m$ is the slope and $b = f(0)$. The table gives $f(0) = ${y0}$, so $b = ${y0}$. Using the rows at $x = ${x1}$ and $x = ${x2}$, the slope is $m = \\frac{${y2} - ${par(y1)}}{${x2} - ${x1}} = \\frac{${y2 - y1}}{${x2 - x1}} = ${m}$. So $f(x) = ${m}x ${bSign} ${bAbs}$, and $f(${t}) = ${m}(${t}) ${bSign} ${bAbs} = ${m * t} ${bSign} ${bAbs} = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
