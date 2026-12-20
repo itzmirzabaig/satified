@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -27,25 +27,38 @@ export const generator_678 = {
     difficulty: "Medium"
   },
   
+  // Fixed: the expenses could be larger than the revenue, so the stem could say the museum
+  // earned a negative amount "in profit". The quantity is now redrawn until the profit is at
+  // least $50. "Headphone" and "charger" are replaced by things a museum rents one at a time,
+  // and revenue of 1,000 or more has its comma.
   generate: (): QuestionData => {
-    // STEP 1: Generate values
-    const pricePerUnit = getRandomInt(8, 20);
-    const expenses = getRandomInt(50, 150) * 2; // Even number
-    const quantity = getRandomInt(15, 50);
-    const profit = pricePerUnit * quantity - expenses;
-    
-    const correctAnswer = quantity.toString();
-    
-    // Random product
-    const products = ["tablets", "audio guides", "headphones", "chargers"];
-    const product = getRandomElement(products);
-    
+    let pricePerUnit = 14;
+    let expenses = 112;
+    let quantity = 37;
+    let profit = 406;
+    do {
+      pricePerUnit = getRandomInt(8, 20);
+      expenses = getRandomInt(50, 150) * 2;
+      quantity = getRandomInt(15, 50);
+      profit = pricePerUnit * quantity - expenses;
+    } while (profit < 50 || quantity === pricePerUnit);
+
+    const revenue = profit + expenses;
+    const fmtTex = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    const product = getRandomElement([
+      { one: 'tablet', many: 'tablets' },
+      { one: 'audio guide', many: 'audio guides' },
+      { one: 'stroller', many: 'strollers' },
+      { one: 'locker', many: 'lockers' }
+    ]);
+
     return {
-      questionText: `A museum rents ${product} to visitors. The museum earns revenue of \\$${pricePerUnit} for each ${product.slice(0, -1)} rented for the day. On Wednesday, the museum earned \\$${profit} in profit from renting ${product} after paying daily expenses of \\$${expenses}. How many ${product} did the museum rent on Wednesday? (profit = total revenue minus total expenses)`,
+      questionText: `A museum rents ${product.many} to visitors. The museum earns revenue of \\$${pricePerUnit} for each ${product.one} rented for the day. On Wednesday, the museum earned \\$${profit} in profit from renting ${product.many} after paying daily expenses of \\$${expenses}. How many ${product.many} did the museum rent on Wednesday? (profit = total revenue minus total expenses)`,
       figureCode: null,
       options: [],
-      correctAnswer: correctAnswer,
-      explanation: `The correct answer is ${correctAnswer}. If $x$ represents the number of ${product} the museum rented on Wednesday, the total revenue is $${pricePerUnit}x$. Because profit = total revenue - total expenses, the equation $${profit}=${pricePerUnit}x-${expenses}$ represents this situation. Adding ${expenses} to both sides yields $${pricePerUnit}x=${profit + expenses}$. Dividing both sides by ${pricePerUnit} yields $x=${correctAnswer}$.`
+      correctAnswer: quantity.toString(),
+      explanation: `The correct answer is ${quantity}. Let $x$ represent the number of ${product.many} the museum rented on Wednesday. The total revenue, in dollars, is $${pricePerUnit}x$. Profit is total revenue minus total expenses, so $${pricePerUnit}x - ${expenses} = ${profit}$. Adding ${expenses} to both sides gives $${pricePerUnit}x = ${fmtTex(revenue)}$. Dividing both sides by ${pricePerUnit} gives $x = ${quantity}$.`
     };
   }
 };
