@@ -14,7 +14,7 @@ import type { QuestionData } from '../../study/types';
  *   - Pick denom in [3,7].
  *   - Pick num in [2,5] coprime to denom (so num/denom is already in lowest terms
  *     and num has a modular inverse mod denom).
- *   - Pick intNum in [1, denom-1] so intNum/denom is a genuine proper fraction.
+ *   - Pick intNum in [1, denom-1], coprime to denom, so intNum/denom is a proper fraction in lowest terms.
  *   - Solve num*x ≡ -intNum (mod denom) for the residue x0, then lift by a random
  *     multiple of denom so x is a positive integer >= 2 with variety.
  *   - target = (num*x + intNum)/denom is then always a positive integer.
@@ -48,7 +48,12 @@ export const generator_726 = {
     const num = coprimeNums[getRandomInt(0, coprimeNums.length - 1)];
 
     // Intercept numerator: proper fraction (1 <= intNum <= denom-1).
-    const intNum = getRandomInt(1, denom - 1);
+    // Fixed: intNum could share a factor with denom, so the stem showed unreduced
+    // fractions such as 2/4 or 3/6. Now intNum is coprime to denom, so the intercept
+    // is in lowest terms like the slope.
+    const intNums: number[] = [];
+    for (let n = 1; n <= denom - 1; n++) if (gcd(n, denom) === 1) intNums.push(n);
+    const intNum = intNums[getRandomInt(0, intNums.length - 1)];
 
     // Modular inverse of num mod denom (exists because gcd(num, denom) = 1).
     let inv = 1;
@@ -74,7 +79,10 @@ export const generator_726 = {
       figureCode: null,
       options: [],
       correctAnswer: x.toString(),
-      explanation: `Set $f(x) = ${target}$: $\\frac{${num}}{${denom}}x + \\frac{${intNum}}{${denom}} = ${target}$. Multiply both sides by ${denom}: $${num}x + ${intNum} = ${rhs}$. Subtract ${intNum} from both sides: $${num}x = ${afterSubtract}$. Divide both sides by ${num}: $x = \\frac{${afterSubtract}}{${num}} = ${x}$.`
+      // Fixed: the explanation did not start with "The correct answer is N.", was a chain of
+      // colons, and left the numbers in its sentences outside $...$. Now it starts with the
+      // answer and is written in full sentences with every math value typeset.
+      explanation: `The correct answer is ${x}. Substituting $${target}$ for $f(x)$ gives $\\frac{${num}}{${denom}}x + \\frac{${intNum}}{${denom}} = ${target}$. Multiplying both sides of this equation by $${denom}$ gives $${num}x + ${intNum} = ${rhs}$. Subtracting $${intNum}$ from both sides gives $${num}x = ${afterSubtract}$. Dividing both sides by $${num}$ gives $x = \\frac{${afterSubtract}}{${num}} = ${x}$.`
     };
   }
 };
