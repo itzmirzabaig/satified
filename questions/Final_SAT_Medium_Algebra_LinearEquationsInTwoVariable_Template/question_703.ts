@@ -65,11 +65,14 @@ export const generator_703 = {
       : ``;
 
     return {
-      questionText: `What is the slope of the graph of \\( y=\\frac{1}{${d}}(${a} x+${b})+${c} x \\) in the xy-plane? Enter your answer as a fraction or a decimal.`,
+      // Fixed: the stem told students to enter a fraction or a decimal even when the
+      // slope is a whole number, and the explanation jumped straight to the combined
+      // slope. It now shows the common denominator step.
+      questionText: `What is the slope of the graph of \\( y=\\frac{1}{${d}}(${a}x+${b})+${c}x \\) in the $xy$-plane?`,
       figureCode: null,
       options: [],
       correctAnswer: answerStr,
-      explanation: `The correct answer is \\( ${slopeTex} \\). In the xy-plane, the graph of an equation in the form \\( y=mx+b \\), where \\( m \\) and \\( b \\) are constants, has a slope of \\( m \\) and a y-intercept of \\( (0, b) \\). Applying the distributive property to the right-hand side of the given equation yields \\( y=\\frac{${a}}{${d}} x+\\frac{${b}}{${d}}+${c} x \\). Combining like terms yields \\( y=${slopeTex} x+${interTex} \\). This equation is in the form \\( y=mx+b \\), where \\( m=${slopeTex} \\) and \\( b=${interTex} \\). It follows that the slope is \\( ${slopeTex} \\).${altNote}`
+      explanation: `The correct answer is \\( ${slopeTex} \\). In the $xy$-plane, the graph of an equation in the form \\( y=mx+b \\), where \\( m \\) and \\( b \\) are constants, has a slope of \\( m \\) and a y-intercept of \\( (0, b) \\). Distributing \\( \\frac{1}{${d}} \\) on the right side of the given equation gives \\( y=\\frac{${a}}{${d}}x+\\frac{${b}}{${d}}+${c}x \\). Since \\( ${c}=\\frac{${c * d}}{${d}} \\), combining the \\( x \\) terms gives a coefficient of \\( \\frac{${a}}{${d}}+\\frac{${c * d}}{${d}}=\\frac{${slopeNum}}{${d}}${slopeDivisor === 1 ? '' : `=${slopeTex}`} \\). The equation is then \\( y=${slopeTex}x+${interTex} \\), so the slope is \\( ${slopeTex} \\).${altNote}`
     };
   }
 };
