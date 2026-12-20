@@ -9,6 +9,10 @@ import type { QuestionData } from '../../study/types';
  * - Context: Rectangle dimensions (Length x, Width y). Perimeter P.
  * - Relationship: 2x + 2y = P  =>  x + y = P/2.
  * - Point (xVal, yVal) lies on this line.
+ * - The axes used different scales, so the line x + y = P/2 was not drawn at its
+ *   true slope of -1. The plot area is now square.
+ * - "The area is P square meters" said nothing about the point. It is now the slip
+ *   of reading each coordinate as the sum of two equal sides.
  */
 export const generator_701 = {
   metadata: {
@@ -38,8 +42,8 @@ export const generator_701 = {
     const yVal = halfPerimeter - xVal;
     
     // 2. SVG Configuration
-    const width = 400;
-    const height = 300;
+    const width = 340;  // plot area is 250 by 250, so both axes share one scale
+    const height = 320;
     const padding = { left: 60, right: 30, top: 20, bottom: 50 };
     
     const axisMax = halfPerimeter + 5;
@@ -78,7 +82,7 @@ export const generator_701 = {
     }
 
     const svgCode = `
-      <div style="width: 100%; max-width: 450px; margin: 0 auto; font-family: sans-serif;">
+      <div style="width: 100%; max-width: 380px; margin: 0 auto; font-family: sans-serif;">
         <svg viewBox="0 0 ${width} ${height}" style="width: 100%; height: auto; overflow: visible;">
           <!-- Axes -->
           <line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="currentColor" stroke-width="2" />
@@ -103,13 +107,13 @@ export const generator_701 = {
     // be recovered for the explanation.
     const swappedText = `The length is ${yVal} m, and the width is ${xVal} m.`;
     const lessText = `The length is ${xVal} m less than the perimeter, and the width is ${yVal} m less than the perimeter.`;
-    const areaText = `The area of the rectangle is ${perimeter} square meters.`;
+    const pairText = `The two lengths have a sum of ${xVal} m, and the two widths have a sum of ${yVal} m.`;
 
     const optionsData = [
       { text: `The length is ${xVal} m, and the width is ${yVal} m.`, isCorrect: true },
       { text: swappedText, isCorrect: false },
       { text: lessText, isCorrect: false },
-      { text: areaText, isCorrect: false }
+      { text: pairText,isCorrect: false }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -121,14 +125,14 @@ export const generator_701 = {
     const letterOf = (t: string) => shuffledOptions.find(o => o.text === t)!.letter;
     const swappedLetter = letterOf(swappedText);
     const lessLetter = letterOf(lessText);
-    const areaLetter = letterOf(areaText);
+    const pairLetter = letterOf(pairText);
 
     return {
       questionText: `The graph in the $xy$-plane models the possible combinations of length $x$, in meters (m), and width $y$, in meters, for a rectangle with a perimeter of ${perimeter} m. Which statement is the best interpretation of the point $(${xVal}, ${yVal})$ in this context?`,
       figureCode: svgCode,
       options: shuffledOptions.map(o => o.text),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. In the graph, the horizontal axis represents the length $x$ and the vertical axis represents the width $y$. The point $(${xVal}, ${yVal})$ therefore means that when the length is ${xVal} m, the width is ${yVal} m. As a check, the perimeter is 2(${xVal}) + 2(${yVal}) = ${perimeter} m, as required. Choice ${swappedLetter} is incorrect because it reverses the length and the width. Choice ${lessLetter} is incorrect because the coordinates give the length and width directly, not amounts less than the perimeter. Choice ${areaLetter} is incorrect because ${perimeter} is the perimeter of the rectangle, not its area.`
+      explanation: `Choice ${correctOption.letter} is correct. In the graph, the horizontal axis represents the length $x$ and the vertical axis represents the width $y$. The point $(${xVal}, ${yVal})$ therefore means that when the length is ${xVal} m, the width is ${yVal} m. As a check, the perimeter is $2(${xVal}) + 2(${yVal}) = ${perimeter}$ m, as required. Choice ${swappedLetter} is incorrect because it reverses the length and the width. The first coordinate, ${xVal}, is the length. Choice ${lessLetter} is incorrect because ${xVal} and ${yVal} are the length and the width themselves, not amounts less than the perimeter. Choice ${pairLetter} is incorrect because ${xVal} m is one length and ${yVal} m is one width. If they were the sums of both lengths and both widths, the perimeter would be only $${xVal} + ${yVal} = ${halfPerimeter}$ m.`
     };
   }
 };
