@@ -23,39 +23,62 @@ export const generator_697 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters. Redraw (bounded) until the four option
-    // strings are guaranteed pairwise distinct — the reversed distractor
-    // collides with the correct answer whenever numSquares === numTriangles.
-    let numSquares = 0;
-    let numTriangles = 0;
-    let squareCoeff = 0;
-    let triangleCoeff = 0;
-    let totalPerimeter = 0;
-    let optionsData: { text: string; isCorrect: boolean }[] = [];
+    // Fixed: no wrong choice had a reason, the total perimeter was drawn on its own
+    // instead of coming from real side lengths, and every draw used squares and
+    // equilateral triangles. Now two different regular shapes are drawn (squares,
+    // equilateral triangles, regular pentagons or regular hexagons), the total is built
+    // from whole number side lengths, choices are compared by their coefficients, and
+    // each wrong choice has a reason that names its coefficients and the slip.
+    const shapes = [
+      { one: 'square', many: 'squares', sides: 4 },
+      { one: 'equilateral triangle', many: 'equilateral triangles', sides: 3 },
+      { one: 'regular pentagon', many: 'regular pentagons', sides: 5 },
+      { one: 'regular hexagon', many: 'regular hexagons', sides: 6 }
+    ];
+    const fmtMath = (n: number): string => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const fmtText = (n: number): string => n.toLocaleString('en-US');
 
+    // STEP 1: Generate parameters. Redraw (bounded) until all four choices have
+    // different coefficient pairs (the reversed choice matches the answer when the
+    // counts are equal, and the two switched choices match when n1/n2 = s1/s2).
+    let shape1 = shapes[0];
+    let shape2 = shapes[1];
+    let n1 = 0;
+    let n2 = 0;
+    let optionsData: { text: string; isCorrect: boolean; reason: string; key: string }[] = [];
     let tries = 0;
     do {
-      numSquares = getRandomInt(2, 5);
-      numTriangles = getRandomInt(4, 8);
-      totalPerimeter = getRandomInt(150, 300);
-
-      squareCoeff = numSquares * 4;   // perimeter of one square is 4r
-      triangleCoeff = numTriangles * 3; // perimeter of one equilateral triangle is 3t
-
+      const picked = shuffle([...shapes]);
+      shape1 = picked[0];
+      shape2 = picked[1];
+      n1 = getRandomInt(2, 8);
+      n2 = getRandomInt(2, 8);
+      const s1 = shape1.sides;
+      const s2 = shape2.sides;
       optionsData = [
-        // A: multiplies sides by the wrong shape's side count (wrong calculation)
-        { text: `$${numSquares * 3}r + ${numTriangles * 4}t = ${totalPerimeter}$`, isCorrect: false },
-        // B: counts shapes instead of summing perimeters
-        { text: `$${numSquares}r + ${numTriangles}t = ${totalPerimeter}$`, isCorrect: false },
-        // C: correct — 4r per square, 3t per triangle
-        { text: `$${squareCoeff}r + ${triangleCoeff}t = ${totalPerimeter}$`, isCorrect: true },
-        // D: reverses which count goes with which side
-        { text: `$${numTriangles * 4}r + ${numSquares * 3}t = ${totalPerimeter}$`, isCorrect: false }
+        { key: `${n1 * s1},${n2 * s2}`, isCorrect: true, reason: '', text: '' },
+        // Switched side counts: each shape gets the other shape's number of sides.
+        { key: `${n1 * s2},${n2 * s1}`, isCorrect: false, text: '',
+          reason: `the coefficients $${n1 * s2}$ and $${n2 * s1}$ come from giving each ${shape1.one} ${s2} sides and each ${shape2.one} ${s1} sides, which switches the numbers of sides of the two shapes` },
+        // Counted shapes only: forgot to multiply by the number of sides.
+        { key: `${n1},${n2}`, isCorrect: false, text: '',
+          reason: `the coefficients $${n1}$ and $${n2}$ are only the numbers of ${shape1.many} and ${shape2.many}; each count must be multiplied by the number of sides of that shape to give the perimeters` },
+        // Reversed counts: the number of each shape is paired with the other side length.
+        { key: `${n2 * s1},${n1 * s2}`, isCorrect: false, text: '',
+          reason: `the coefficients $${n2 * s1}$ and $${n1 * s2}$ pair the ${n2} ${shape2.many} with side length $r$ and the ${n1} ${shape1.many} with side length $t$, which reverses the two counts` }
       ];
-    } while (
-      new Set(optionsData.map(o => o.text)).size !== optionsData.length &&
-      ++tries < 50
-    );
+    } while (new Set(optionsData.map(o => o.key)).size !== optionsData.length && ++tries < 50);
+
+    // Real whole number side lengths so the stated total actually happens.
+    const r = getRandomInt(2, 9);
+    const t = getRandomInt(2, 9);
+    const c1 = n1 * shape1.sides;
+    const c2 = n2 * shape2.sides;
+    const totalPerimeter = c1 * r + c2 * t;
+    for (const o of optionsData) {
+      const [a, b] = o.key.split(',');
+      o.text = `$${a}r + ${b}t = ${fmtMath(totalPerimeter)}$`;
+    }
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -63,13 +86,14 @@ export const generator_697 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `A total of ${numSquares} squares each have side length $r$. A total of ${numTriangles} equilateral triangles each have side length $t$. No square or triangle shares a side with another shape. The sum of the perimeters of all of these squares and triangles is ${totalPerimeter}. Which equation represents this situation?`,
+      questionText: `A total of ${n1} ${shape1.many} each have side length $r$. A total of ${n2} ${shape2.many} each have side length $t$. No two of these shapes share a side. The sum of the perimeters of all of these shapes is ${fmtText(totalPerimeter)}. Which equation represents this situation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. Each square has perimeter $4r$, so the ${numSquares} squares contribute $${numSquares} \\times 4r = ${squareCoeff}r$. Each equilateral triangle has perimeter $3t$, so the ${numTriangles} triangles contribute $${numTriangles} \\times 3t = ${triangleCoeff}t$. Adding these and setting the total equal to ${totalPerimeter} gives $${squareCoeff}r + ${triangleCoeff}t = ${totalPerimeter}$.`
+      explanation: `Choice ${correctOption.letter} is correct. Each ${shape1.one} has ${shape1.sides} sides of length $r$, so its perimeter is $${shape1.sides}r$, and the ${n1} ${shape1.many} have a combined perimeter of $${n1}(${shape1.sides}r) = ${c1}r$. Each ${shape2.one} has ${shape2.sides} sides of length $t$, so its perimeter is $${shape2.sides}t$, and the ${n2} ${shape2.many} have a combined perimeter of $${n2}(${shape2.sides}t) = ${c2}t$. Adding these and setting the sum equal to $${fmtMath(totalPerimeter)}$ gives $${c1}r + ${c2}t = ${fmtMath(totalPerimeter)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
