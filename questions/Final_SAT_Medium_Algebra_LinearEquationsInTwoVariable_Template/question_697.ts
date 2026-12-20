@@ -63,9 +63,12 @@ export const generator_697 = {
         // Counted shapes only: forgot to multiply by the number of sides.
         { key: `${n1},${n2}`, isCorrect: false, text: '',
           reason: `the coefficients $${n1}$ and $${n2}$ are only the numbers of ${shape1.many} and ${shape2.many}; each count must be multiplied by the number of sides of that shape to give the perimeters` },
-        // Reversed counts: the number of each shape is paired with the other side length.
+        // Reversed counts: the number of each shape is swapped with the other shape's.
+        // Follow-up fix: the reason used to say the shapes were paired with the other side
+        // length, which read literally gives different coefficients; it now says the counts
+        // of the two shapes were switched, which is what produces these coefficients.
         { key: `${n2 * s1},${n1 * s2}`, isCorrect: false, text: '',
-          reason: `the coefficients $${n2 * s1}$ and $${n1 * s2}$ pair the ${n2} ${shape2.many} with side length $r$ and the ${n1} ${shape1.many} with side length $t$, which reverses the two counts` }
+          reason: `the coefficients $${n2 * s1}$ and $${n1 * s2}$ come from using ${n2} ${shape1.many} and ${n1} ${shape2.many}, which switches the numbers of the two shapes` }
       ];
     } while (new Set(optionsData.map(o => o.key)).size !== optionsData.length && ++tries < 50);
 
@@ -88,8 +91,10 @@ export const generator_697 = {
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
+    // Follow-up fix: the stem said "A total of 2 equilateral triangles each have side
+    // length r", which read awkwardly; it now introduces both groups in one natural sentence.
     return {
-      questionText: `A total of ${n1} ${shape1.many} each have side length $r$. A total of ${n2} ${shape2.many} each have side length $t$. No two of these shapes share a side. The sum of the perimeters of all of these shapes is ${fmtText(totalPerimeter)}. Which equation represents this situation?`,
+      questionText: `There are ${n1} ${shape1.many}, each with side length $r$, and ${n2} ${shape2.many}, each with side length $t$. No two of these shapes share a side. The sum of the perimeters of all of these shapes is ${fmtText(totalPerimeter)}. Which equation represents this situation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
