@@ -37,70 +37,98 @@ export const generator_739 = {
     const perItemCost = getRandomInt(15, 40);
     // Show range up to 5 items
     const maxItems = 5;
-    
-    // STEP 2: Figure — the line y = fixedCost + perItemCost*x with the two
-    // marked points (0, fixedCost) and (1, fixedCost + perItemCost) on it.
-    const W = 450, H = 300, P = 45;
-    const xmin = -0.5, xmax = maxItems + 0.5;
-    const ymin = fixedCost - 20, ymax = fixedCost + perItemCost * maxItems + 20;
-    const mx = (x: number) => P + (x - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - ymin) / (ymax - ymin) * (H - 2 * P);
+    const secondCost = fixedCost + perItemCost;
 
+    // FIXED (Q1210): it always asked for the slope. Now it asks for the slope
+    // or the y-intercept, so the asked-for thing changes between draws.
+    const ask: 'slope' | 'yint' = Math.random() < 0.5 ? 'slope' : 'yint';
+
+    // STEP 2: Figure.
+    // FIXED (Q1210): the y-axis started near the fixed cost (a hidden break),
+    // ticks fell every 25 while the costs were random, so the two marked points
+    // could not be read from the graph (the explanation quoted values the
+    // student had no way to see), and the line was a fixed blue. Now the
+    // y-axis starts at 0 and is drawn to scale, both marked points carry their
+    // coordinates, the axes are labeled x and y, and everything is currentColor.
+    const W = 460, H = 320, L = 52, R = 24, T = 20, B = 36;
+    const xMax = maxItems + 0.5;
+    const yTop = Math.ceil((fixedCost + perItemCost * maxItems + 10) / 50) * 50;
+    const X = (x: number) => L + (x / xMax) * (W - L - R);
+    const Y = (y: number) => H - B - (y / yTop) * (H - T - B);
     const f = (x: number) => fixedCost + perItemCost * x;
-    const lineSvg = `<line x1="${mx(0)}" y1="${my(f(0))}" x2="${mx(maxItems)}" y2="${my(f(maxItems))}" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>`;
 
-    // y = 0 is always below the window (ymin >= 60), so the x-axis is the
-    // plot's bottom edge.
+    let grid = '';
+    for (let y = 50; y <= yTop; y += 50) {
+      grid += `<line x1="${X(0)}" y1="${Y(y)}" x2="${X(xMax)}" y2="${Y(y)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
+      grid += `<text x="${X(0) - 7}" y="${Y(y) + 4}" text-anchor="end" font-size="12" fill="currentColor">${y}</text>`;
+    }
+    for (let x = 1; x <= maxItems; x++) {
+      grid += `<line x1="${X(x)}" y1="${Y(0)}" x2="${X(x)}" y2="${Y(yTop)}" stroke="currentColor" stroke-width="0.5" opacity="0.25"/>`;
+      grid += `<text x="${X(x)}" y="${Y(0) + 16}" text-anchor="middle" font-size="12" fill="currentColor">${x}</text>`;
+    }
+    grid += `<text x="${X(0) - 7}" y="${Y(0) + 16}" text-anchor="end" font-size="12" fill="currentColor">0</text>`;
+
     const axes =
-      `<line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>` +
-      `<line x1="${mx(0)}" y1="${P}" x2="${mx(0)}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>`;
+      `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(xMax)}" y2="${Y(0)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(yTop)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<text x="${X(xMax) + 6}" y="${Y(0) + 4}" font-size="14" font-style="italic" fill="currentColor">x</text>` +
+      `<text x="${X(0) - 4}" y="${Y(yTop) - 6}" font-size="14" font-style="italic" fill="currentColor">y</text>`;
 
-    // Ticks: x every 1 (0..5), y every 25 within the window.
-    let ticks = '';
-    for (let x = 0; x <= maxItems; x++) {
-      ticks += `<line x1="${mx(x)}" y1="${H - P}" x2="${mx(x)}" y2="${H - P + 4}" stroke="currentColor" stroke-width="1"/>`;
-      ticks += `<text x="${mx(x)}" y="${H - P + 15}" text-anchor="middle" font-size="10" fill="currentColor">${x}</text>`;
-    }
-    const yStart = Math.ceil(ymin / 25) * 25;
-    for (let y = yStart; y <= ymax; y += 25) {
-      ticks += `<line x1="${mx(0) - 4}" y1="${my(y)}" x2="${mx(0)}" y2="${my(y)}" stroke="currentColor" stroke-width="1"/>`;
-      ticks += `<text x="${mx(0) - 8}" y="${my(y) + 3}" text-anchor="end" font-size="10" fill="currentColor">${y}</text>`;
-    }
+    const lineSvg = `<line x1="${X(0)}" y1="${Y(f(0))}" x2="${X(maxItems)}" y2="${Y(f(maxItems))}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>`;
 
-    const dots =
-      `<circle cx="${mx(0)}" cy="${my(f(0))}" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>` +
-      `<circle cx="${mx(1)}" cy="${my(f(1))}" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>`;
+    // Labels sit below and to the right of each point, away from the rising line.
+    const dot = (x: number, y: number) =>
+      `<circle cx="${X(x)}" cy="${Y(y)}" r="4" fill="currentColor"/>` +
+      `<text x="${X(x) + 7}" y="${Y(y) + 17}" text-anchor="start" font-size="12" fill="currentColor">(${x}, ${y})</text>`;
 
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      axes + ticks + lineSvg + dots + `</svg></div>`;
-    
+    const mafsCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:sans-serif;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A line through the points (0, ${fixedCost}) and (1, ${secondCost})">` +
+      grid + axes + lineSvg + dot(0, fixedCost) + dot(1, secondCost) + `</svg></div>`;
+
     // STEP 3: Create options
     // Note: perItemCost (15-40) and fixedCost (80-150) are disjoint ranges,
     // so no two options can ever collide.
-    const optionsData = [
-      { text: `Each game costs \\$${perItemCost}.`, isCorrect: true },
-      { text: `The video game system costs \\$${fixedCost}.`, isCorrect: false, reason: "interprets the y-intercept (the starting cost) instead of the slope" },
-      { text: `The video game system costs \\$${perItemCost}.`, isCorrect: false, reason: "confuses the per-game cost with the system cost" },
-      { text: `Each game costs \\$${fixedCost}.`, isCorrect: false, reason: "confuses the fixed system cost with the per-game cost" }
-    ];
-    
+    // FIXED (Q1210): reasons named no values and used "per-game"; now each
+    // reason names its dollar value and the slip behind it.
+    const gameP = `Each game costs \\$${perItemCost}.`;
+    const gameF = `Each game costs \\$${fixedCost}.`;
+    const sysP = `The video game system costs \\$${perItemCost}.`;
+    const sysF = `The video game system costs \\$${fixedCost}.`;
+    const optionsData = ask === 'slope'
+      ? [
+          { text: gameP, isCorrect: true, reason: '' },
+          { text: sysF, isCorrect: false, reason: `\\$${fixedCost} is the $y$-intercept, the total cost when $x = 0$, so it describes the starting cost rather than the slope` },
+          { text: sysP, isCorrect: false, reason: `\\$${perItemCost} is the slope, but the slope is the increase in total cost for each additional game, not the cost of the system` },
+          { text: gameF, isCorrect: false, reason: `\\$${fixedCost} is the $y$-intercept, the total cost when no games are bought, not the increase in cost for each game` }
+        ]
+      : [
+          { text: sysF, isCorrect: true, reason: '' },
+          { text: gameP, isCorrect: false, reason: `\\$${perItemCost} is the slope, the cost of each additional game, but the question asks about the $y$-intercept` },
+          { text: sysP, isCorrect: false, reason: `\\$${perItemCost} is the slope of the graph, not the total cost when $x = 0$` },
+          { text: gameF, isCorrect: false, reason: `\\$${fixedCost} is the $y$-intercept, but when $x = 0$ no games are bought, so \\$${fixedCost} is the cost of the system, not of each game` }
+        ];
+
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
+
+    // FIXED (Q1210): the subtraction "(151 - 122 = 29)" sat outside math and
+    // the solution was one sentence; now the steps are typeset sentences.
+    const solution = ask === 'slope'
+      ? `The graph passes through the points $(0, ${fixedCost})$ and $(1, ${secondCost})$, so as $x$ increases by $1$, from $0$ to $1$, $y$ increases by $${secondCost} - ${fixedCost} = ${perItemCost}$. This means the slope of the graph is $${perItemCost}$. The slope is the change in the total cost $y$ for each increase of $1$ in the number of games $x$, so the total cost goes up by \\$${perItemCost} for each game. Therefore, each game costs \\$${perItemCost}.`
+      : `The $y$-intercept is the point where the graph crosses the $y$-axis, which is $(0, ${fixedCost})$. At this point $x = 0$, so no games are bought and the total cost of \\$${fixedCost} is the cost of the video game system alone. Therefore, the video game system costs \\$${fixedCost}.`;
+
     // STEP 5: Return question data
     return {
-      questionText: `The graph of the function $f$, where $y=f(x)$, gives the total cost $y$, in dollars, for a certain video game system and $x$ games. What is the best interpretation of the slope of the graph in this context?`,
+      questionText: `The graph of the function $f$, where $y = f(x)$, gives the total cost $y$, in dollars, for a certain video game system and $x$ games. What is the best interpretation of the ${ask === 'slope' ? 'slope' : '$y$-intercept'} of the graph in this context?`,
       figureCode: mafsCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `Each game costs \\$${perItemCost}.`,
-      explanation: `Choice ${correctLetter} is correct. The slope represents the change in total cost per game. The graph passes through $(0, ${fixedCost})$ and $(1, ${perItemCost + fixedCost})$, so for each additional game the cost increases by \\$${perItemCost} (${perItemCost + fixedCost} - ${fixedCost} = ${perItemCost}). Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
