@@ -21,43 +21,78 @@ export const generator_672 = {
     difficulty: "Medium"
   },
   
+  // Fixed: no wrong choice had a reason, one was a made up fraction such as -7/6, and the
+  // multiplier was always 2. Now the multiplier and the sign in the equation change, and
+  // each wrong choice is a real slip.
   generate: (): QuestionData => {
-    // STEP 1: Generate equation of form ax - b = c where we want 2a*x - 2b
-    const a = getRandomInt(2, 6);
-    const b = getRandomInt(1, 4);
-    const c = getRandomInt(-8, -2);
-    
-    // Target is 2*(ax - b) = 2ax - 2b
-    const targetValue = 2 * c;
-    
-    // Distractors
-    const distractorA = Math.abs(targetValue) / 2;
-    const distractorB_num = -2 * a - 1;
-    const distractorB = `\\(-\\frac{${Math.abs(distractorB_num)}}{${2*a}}\\)`;
-    const distractorC = (c / 2).toFixed(1);
-    
-    const correctText = `${targetValue}`;
+    const gcd = (u: number, v: number): number => (v === 0 ? Math.abs(u) : gcd(v, u % v));
+
+    // a*x - 1/m = c (or a*x + 1/m = c). Multiplying by m gives m*a*x - 1 = m*c.
+    let a = 3, m = 2, c = -5, s = -1;
+    let answer = 0, dropped = 0, noConstant = 0;
+    do {
+      a = getRandomInt(2, 7);
+      m = getRandomInt(2, 5);
+      c = getRandomInt(-9, 9);
+      s = getRandomElement([-1, 1]);
+      answer = m * c;
+      noConstant = m * c - s;   // value of m*a*x alone
+      dropped = m * c + s;      // used a*x = c, ignoring the fraction
+    } while (Math.abs(c) < 2 || a === m);
+
+    const ma = m * a;
+    const sign = s < 0 ? '-' : '+';
+    const left = `${a}x ${sign} \\frac{1}{${m}}`;
+    const asked = `${ma}x ${sign} 1`;
+
+    // x = (m*c - s) / (m*a), shown in lowest terms
+    const g = gcd(noConstant, ma);
+    const num = noConstant / g;
+    const den = ma / g;
+    const xTex = den === 1 ? `${num}` : `${num < 0 ? '-' : ''}\\frac{${Math.abs(num)}}{${den}}`;
+    const xValue = num / den;
+
+    const pool = [
+      {
+        value: noConstant,
+        text: `$${noConstant}$`,
+        reason: `$${noConstant}$ is the value of $${ma}x$, not the value of $${asked}$`
+      },
+      {
+        value: dropped,
+        text: `$${dropped}$`,
+        reason: `$${dropped}$ is the result of leaving out the $\\frac{1}{${m}}$ and using $${a}x = ${c}$`
+      },
+      {
+        value: xValue,
+        text: `$${xTex}$`,
+        reason: `$${xTex}$ is the value of $x$, not the value of $${asked}$`
+      }
+    ].filter(o => o.value !== answer && o.value !== c);
+
     const optionsData = [
-      { text: `$${distractorA}$`, isCorrect: false },
-      { text: distractorB, isCorrect: false },
-      { text: `$${distractorC}$`, isCorrect: false },
-      { text: `$${targetValue}$`, isCorrect: true }
+      { text: `$${answer}$`, isCorrect: true, reason: '' },
+      {
+        text: `$${c}$`,
+        isCorrect: false,
+        reason: `$${c}$ is the value of $${left}$, which still has to be multiplied by $${m}$`
+      },
+      ...shuffle(pool).slice(0, 2).map(o => ({ text: o.text, isCorrect: false, reason: o.reason }))
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
     return {
-      questionText: `If $${a}x-\\frac{1}{${2}}=${c}$, what is the value of $${2*a}x-1$?`,
+      questionText: `If $${left} = ${c}$, what is the value of $${asked}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Notice that the expression $${2*a}x-1$ is exactly $2$ times the left-hand side of the given equation: $2 \\cdot (${a}x - \\frac{1}{${2}}) = ${2*a}x - 1$. Therefore, multiply both sides of the original equation by $2$: $2 \\cdot (${a}x-\\frac{1}{${2}}) = 2 \\cdot (${c})$, which gives $${2*a}x - 1 = ${targetValue}$.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The expression $${asked}$ is $${m}$ times the left side of the given equation, since $${m} \\cdot ${a}x = ${ma}x$ and $${m} \\cdot \\frac{1}{${m}} = 1$. Multiplying both sides of the given equation by $${m}$ gives $${asked} = ${m}(${c})$, so $${asked} = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
