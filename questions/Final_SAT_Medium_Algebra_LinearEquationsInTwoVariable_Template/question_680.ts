@@ -23,18 +23,35 @@ export const generator_680 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters for standard form Ax + By = C.
-    // Require A !== B so the "swapped coefficients" distractor (Bx + Ay = C)
-    // can never equal the correct equation, and its intercepts genuinely differ.
-    const A = getRandomInt(5, 20);
-    let B = getRandomInt(5, 20);
-    let guard = 0;
-    while (B === A && guard++ < 50) {
-      B = getRandomInt(5, 20);
-    }
-    if (B === A) B = A === 5 ? 6 : 5; // deterministic fallback
+    // STEP 1: Pick a context, then the coefficients of Ax + By = C.
+    // Before this fix every draw was the same T-shirt/sweatshirt story with
+    // both prices drawn from 5 to 20, so a T-shirt could cost four times as
+    // much as a sweatshirt. Now the story changes, each item has a realistic
+    // price range, and either item can be on the x-axis. The two ranges never
+    // overlap, so A !== B always and the swapped choice is a different line.
+    const contexts = [
+      { cheap: 'T-shirts', pricey: 'sweatshirts', cheapRange: [6, 12], priceyRange: [15, 25],
+        buyer: 'a student council can purchase for a school fundraiser' },
+      { cheap: 'student tickets', pricey: 'adult tickets', cheapRange: [5, 10], priceyRange: [12, 20],
+        buyer: 'a school can buy for a museum field trip' },
+      { cheap: 'small plants', pricey: 'large plants', cheapRange: [5, 9], priceyRange: [12, 24],
+        buyer: 'a community garden can buy with its spring budget' },
+      { cheap: 'paperback books', pricey: 'hardcover books', cheapRange: [6, 11], priceyRange: [15, 25],
+        buyer: 'a library can buy for its new reading room' }
+    ];
+    const ctx = getRandomElement(contexts);
+    const cheapOnX = Math.random() < 0.5;
+    const xItem = cheapOnX ? ctx.cheap : ctx.pricey;
+    const yItem = cheapOnX ? ctx.pricey : ctx.cheap;
+    const xRange = cheapOnX ? ctx.cheapRange : ctx.priceyRange;
+    const yRange = cheapOnX ? ctx.priceyRange : ctx.cheapRange;
+    const A = getRandomInt(xRange[0], xRange[1]);
+    const B = getRandomInt(yRange[0], yRange[1]);
     const k = getRandomInt(3, 6);
     const C = A * B * k;
+    // C can pass 1,000, which needs a comma ({,} inside math).
+    const Cm = C.toLocaleString('en-US').replace(/,/g, '{,}');
+    const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
     // Intercepts are clean integers: yInt = C/B = A*k, xInt = C/A = B*k.
     const yInt = A * k; // y-intercept (0, yInt)
@@ -77,19 +94,24 @@ export const generator_680 = {
       + `<circle cx="${p2x}" cy="${p2y}" r="5" fill="#3b82f6" stroke="white" stroke-width="2"/>`
       + `<text x="${p1x + 8}" y="${p1y - 6}" font-size="11" fill="currentColor">(0, ${yInt})</text>`
       + `<text x="${p2x}" y="${p2y - 10}" text-anchor="middle" font-size="11" fill="currentColor">(${xInt}, 0)</text>`
-      + `<text x="${W - M.right}" y="${H - M.bottom + 30}" text-anchor="end" font-size="11" font-weight="bold" fill="currentColor">T-shirts (x)</text>`
-      + `<text transform="rotate(-90, 14, ${M.top + gH / 2})" x="14" y="${M.top + gH / 2}" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Sweatshirts (y)</text>`
+      + `<text x="${W - M.right}" y="${H - M.bottom + 30}" text-anchor="end" font-size="11" font-weight="bold" fill="currentColor">${cap(xItem)} (x)</text>`
+      + `<text transform="rotate(-90, 14, ${M.top + gH / 2})" x="14" y="${M.top + gH / 2}" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">${cap(yItem)} (y)</text>`
       + `</svg></div>`;
 
-    // STEP 3: Options. All four are standard form so string-distinctness is
-    // easy to guarantee: with A !== B, {Ax+By, Bx+Ay} differ and the sign
-    // variants {Ax-By, Bx-Ay} differ from each other and from the plus forms.
-    const correctText = `$${A}x + ${B}y = ${C}$`;
+    // STEP 3: Options. Before this fix no wrong choice had a reason, the
+    // explanation ended with one vague sentence for all three, and C over
+    // 1,000 had no comma. Each wrong choice is now a named slip with a reason.
     const optionsData = [
-      { text: correctText, isCorrect: true },
-      { text: `$${B}x + ${A}y = ${C}$`, isCorrect: false }, // swapped coefficients
-      { text: `$${A}x - ${B}y = ${C}$`, isCorrect: false }, // sign error on y-term
-      { text: `$${B}x - ${A}y = ${C}$`, isCorrect: false }  // swapped + sign error
+      { text: `$${A}x + ${B}y = ${Cm}$`, isCorrect: true, reason: '' },
+      { text: `$${B}x + ${A}y = ${Cm}$`, isCorrect: false,
+        // pairs the larger coefficient with the larger intercept
+        reason: `$${B}x + ${A}y = ${Cm}$ pairs each coefficient with the wrong intercept, so its $x$-intercept is $(${yInt}, 0)$ and its $y$-intercept is $(0, ${xInt})$, which switches the two intercepts in the graph` },
+      { text: `$${A}x - ${B}y = ${Cm}$`, isCorrect: false,
+        // writes a minus sign because the line slopes downward
+        reason: `$${A}x - ${B}y = ${Cm}$ comes from writing a minus sign for the downward slope, but its $y$-intercept is $(0, -${yInt})$, so its graph rises through $(${xInt}, 0)$ instead of passing through $(0, ${yInt})$` },
+      { text: `$${B}x - ${A}y = ${Cm}$`, isCorrect: false,
+        // makes both slips
+        reason: `$${B}x - ${A}y = ${Cm}$ switches the coefficients and also uses a minus sign, so its intercepts are $(${yInt}, 0)$ and $(0, -${xInt})$, and neither point is on the graph` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -98,14 +120,14 @@ export const generator_680 = {
     }));
 
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `The graph models the relationship between the number of T-shirts, $x$, and the number of sweatshirts, $y$, that a student council can purchase for a school fundraiser. Which equation could represent this relationship?`,
+      questionText: `The graph models the relationship between the number of ${xItem}, $x$, and the number of ${yItem}, $y$, that ${ctx.buyer}. Which equation could represent this relationship?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. The line passes through the intercepts $(0, ${yInt})$ and $(${xInt}, 0)$. Substituting the point $(0, ${yInt})$ into $${correctText.slice(1, -1)}$ gives ${B} times ${yInt}, which equals ${C}, and substituting $(${xInt}, 0)$ gives ${A} times ${xInt}, which also equals ${C}. Both intercepts satisfy the equation, so it matches the graph. Swapping the two coefficients, or reversing the sign between the terms, produces a line that does not pass through both intercepts.`
+      explanation: `Choice ${correctOption.letter} is correct. The graph passes through the $y$-intercept $(0, ${yInt})$ and the $x$-intercept $(${xInt}, 0)$, so an equation of the line must be true for both points. Substituting $(0, ${yInt})$ into $${A}x + ${B}y = ${Cm}$ gives $${B}(${yInt}) = ${Cm}$, which is true. Substituting $(${xInt}, 0)$ gives $${A}(${xInt}) = ${Cm}$, which is also true. Since both intercepts satisfy the equation, it represents the relationship shown in the graph. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
