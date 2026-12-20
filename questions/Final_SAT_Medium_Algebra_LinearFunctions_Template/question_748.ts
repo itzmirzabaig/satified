@@ -3,16 +3,15 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 748
- * 
- * ORIGINAL ANALYSIS:
- * - Number ranges: [slope: 2, point: (1,14), intercept: 12]
- * - Difficulty factors: [Finding equation given slope and point]
- * - Distractor patterns: [A = no intercept, B = wrong intercept, D = y-value as intercept]
- * - Constraints: [None - straightforward calculation]
- * - Question type: [Text→Multiple Choice Text]
- * - Figure generation: [None]
+ *
+ * The graph of a linear function has slope m and passes through (x1, y1).
+ * Which equation defines the function? Answer: y = m x + b with b = y1 - m x1.
+ *
+ * Wrong choices (all with the right slope) are real slips in finding b:
+ * - b = y1: the y-coordinate of the point used as the constant term
+ * - b = y1 + m x1: added m x1 instead of subtracting it
+ * - b = y1 - x1: subtracted only x1, forgetting to multiply it by the slope
  */
-
 export const generator_748 = {
   metadata: {
     id: "748",
@@ -21,47 +20,59 @@ export const generator_748 = {
     skill: "Linear Functions",
     difficulty: "Medium"
   },
-  
+
+  // Fixed: choices were plain text, one wrong choice was the right intercept minus 10 (no
+  // real slip), reasons named no values, the explanation had numbers and "y" outside math,
+  // the intercept could be negative or zero and print as "+-8" or "+0", and the slope and
+  // point were always positive. Now signs vary, every constant is written with its own sign,
+  // choices are typeset, each wrong choice is a real slip whose reason names its value, and
+  // the explanation shows each step.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // Slope: 2-6
-    const m = getRandomInt(2, 6);
-    // Point (x1, y1): x1=1-3, y1=10-20
-    const x1 = getRandomInt(1, 3);
-    const y1 = getRandomInt(10, 20);
-    // Calculate intercept: y1 = m*x1 + b → b = y1 - m*x1
-    const b = y1 - m * x1;
-    
-    // STEP 2: Create options
-    const correctEq = `g(x)=${m}x+${b}`;
-    const distA = `g(x)=${m}x`;
-    const distB = `g(x)=${m}x+${b - 10}`;
-    const distD = `g(x)=${m}x+${y1}`;
-    
-    const optionsData = [
-      { text: distA, isCorrect: false, reason: "has no y-intercept term" },
-      { text: distB, isCorrect: false, reason: "has incorrect y-intercept" },
-      { text: correctEq, isCorrect: true },
-      { text: distD, isCorrect: false, reason: "uses the y-coordinate as the y-intercept" }
-    ];
-    
-    // STEP 3: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
-    return {
-      questionText: `For the linear function $g$, the graph of $y=g(x)$ in the $xy$-plane has a slope of $${m}$ and passes through the point $(${x1}, ${y1})$. Which equation defines $g$?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEq,
-      explanation: `Choice ${correctLetter} is correct. Using point-slope form with slope ${m} and point (${x1}, ${y1}): $y - ${y1} = ${m}(x - ${x1})$. Solving for y: $y = ${m}x - ${m * x1} + ${y1} = ${m}x + ${b}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    const term = (c: number) => (c < 0 ? ` - ${-c}` : ` + ${c}`);
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const f = getRandomElement(['f', 'g', 'h']);
+      const m = getRandomElement([1, -1]) * getRandomInt(2, 6);
+      const x1 = getRandomElement([1, -1]) * getRandomInt(1, 5);
+      const b = getRandomElement([1, -1]) * getRandomInt(1, 15);
+      const P = m * x1;                 // m times x1
+      const y1 = P + b;
+      const bAdded = y1 + P;            // added m*x1 instead of subtracting it
+      const bForgot = y1 - x1;          // subtracted x1 alone
+      if (y1 === 0 || Math.abs(y1) > 30) continue;
+      if (bAdded === 0 || bForgot === 0) continue;
+      if (new Set([b, y1, bAdded, bForgot]).size < 4) continue;
+
+      const eq = (c: number) => `$${f}(x) = ${m}x${term(c)}$`;
+      const mx1 = `${m}(${x1})`;
+
+      const optionsData = [
+        { text: eq(b), isCorrect: true, reason: '' },
+        { text: eq(y1), isCorrect: false,
+          reason: `its constant term, $${y1}$, is the $y$-coordinate of the given point, but that point is not on the $y$-axis because its $x$-coordinate is $${x1}$, not $0$` },
+        { text: eq(bAdded), isCorrect: false,
+          reason: `its constant term, $${bAdded}$, results from adding $${mx1} = ${P}$ to $${y1}$ instead of subtracting it when solving for the constant term` },
+        { text: eq(bForgot), isCorrect: false,
+          reason: `its constant term, $${bForgot}$, results from subtracting only the $x$-coordinate, $${x1}$, from $${y1}$ instead of subtracting $${mx1} = ${P}$` }
+      ];
+
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      const solution = `Since the slope of the graph is $${m}$, the function can be written as $${f}(x) = ${m}x + b$ for some constant $b$. The graph passes through $(${x1}, ${y1})$, so $${f}(${x1}) = ${y1}$. Substituting $${x1}$ for $x$ gives $${y1} = ${mx1} + b$, or $${y1} = ${P} + b$. Solving for $b$ gives $b = ${y1}${term(-P)} = ${b}$. Therefore, $${f}(x) = ${m}x${term(b)}$.`;
+
+      return {
+        questionText: `For the linear function $${f}$, the graph of $y = ${f}(x)$ in the $xy$-plane has a slope of $${m}$ and passes through the point $(${x1}, ${y1})$. Which equation defines $${f}$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_748: no valid draw');
   }
 };
