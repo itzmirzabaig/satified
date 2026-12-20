@@ -1,4 +1,4 @@
-import { getRandomInt } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -26,19 +26,20 @@ export const generator_674 = {
   },
 
   generate: (): QuestionData => {
-    // Proper fraction num/den with den > num, constructed directly (no loop).
-    const num = getRandomInt(2, 8);
-    const den = getRandomInt(num + 1, 9);
-
-    // gcd so we can force num*p to be divisible by den => (num/den)p is an integer.
+    // Proper fraction num/den in lowest terms.
+    // Fixed: the fraction was sometimes not reduced, as in 6/8 or 3/9.
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-    const g = gcd(num, den);
-    const pStep = den / g;            // p must be a multiple of this; pStep >= 2 since den > num
+    let num = 2, den = 3;
+    do {
+      num = getRandomInt(2, 8);
+      den = getRandomInt(num + 1, 9);
+    } while (gcd(num, den) !== 1);
+    const pStep = den;                // p must be a multiple of den so (num/den)p is an integer
 
-    // Keep p in a tidy SAT range (2..12) by scaling pStep by k.
-    const kMax = Math.max(1, Math.floor(12 / pStep));
-    const k = getRandomInt(1, kMax);
-    const pValue = pStep * k;         // integer, 2..12
+    // Fixed: p was kept at 12 or less, so it was nearly always equal to den and the answer
+    // was den squared. Now p is another multiple of den and can be negative.
+    const k = getRandomElement([-4, -3, -2, 2, 3, 4, 5]);
+    const pValue = pStep * k;
 
     const rhs = (num * pValue) / den; // = d - c, guaranteed integer by construction
     const c = getRandomInt(5, 20);
@@ -47,7 +48,7 @@ export const generator_674 = {
     const answer = den * pValue;      // the value of (den) p, integer
 
     return {
-      questionText: `If \\( \\frac{${num}}{${den}} p+${c}=${d} \\), what is the value of \\( ${den}p \\) ?`,
+      questionText: `If \\( \\frac{${num}}{${den}} p+${c}=${d} \\), what is the value of \\( ${den}p \\)?`,
       figureCode: null,
       options: [],
       correctAnswer: answer.toString(),
