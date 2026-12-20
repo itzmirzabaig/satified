@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,34 +22,37 @@ export const generator_651 = {
    difficulty: "Medium"
  },
 
+ // FIX: the answer was 0 on every draw and the factors always had the same
+ // signs; a reason read "incorrect because it is the leading coefficient 3".
+ // Now any of the three solutions can be the one offered, the signs vary, and
+ // each reason starts with its value.
  generate: (): QuestionData => {
-   // STEP 1: Generate three factors of  a*x*(x - b)*(x + c) = 0.
-   // Roots are {0, b, -c}. Distractors are the values -b, a, c.
-   // Draw a, b, c PAIRWISE DISTINCT so that:
-   //   - the three distractor values -b, a, c are all different from each other
-   //     (a != c; -b is negative so it never equals the positive a or c), and
-   //   - no distractor value accidentally equals a real root of the equation:
-   //       a != b  => a is not the root b
-   //       b != c  => -b is not the root -c, and c is not the root b
-   //   - every distractor differs from the correct answer 0 (all are nonzero).
-   let a: number, b: number, c: number;
+   // STEP 1: a * x * (x - r1)(x - r2) = 0 has the solutions 0, r1 and r2.
+   // a, |r1| and |r2| are all different, so the wrong choices a, -r1 and -r2
+   // are never solutions and never equal to each other.
+   let a = 3;
+   let r1 = 4;
+   let r2 = -5;
    let tries = 0;
+   const valid = () => new Set([a, Math.abs(r1), Math.abs(r2)]).size === 3;
    do {
-     a = getRandomInt(2, 5);
-     b = getRandomInt(2, 6);
-     c = getRandomInt(2, 6);
-   } while ((a === b || a === c || b === c) && tries++ < 50);
+     a = getRandomInt(2, 9);
+     r1 = getRandomElement([-1, 1]) * getRandomInt(2, 9);
+     r2 = getRandomElement([-1, 1]) * getRandomInt(2, 9);
+   } while (!valid() && tries++ < 100);
+   if (!valid()) { a = 3; r1 = 4; r2 = -5; }
 
-   // Offered correct solution (one of the three roots).
-   const correctValue = 0;
+   const inner = (r: number) => (r > 0 ? `x - ${r}` : `x + ${-r}`);
+   const answer = getRandomElement([0, r1, r2]);
 
-   // STEP 2: Create options (one correct root, three value distractors).
-   const correctText = `$${correctValue}$`;
+   // STEP 2: Create options
+   const flipReason = (r: number) =>
+     `$${-r}$ has the wrong sign: setting the factor $${inner(r)}$ equal to 0 gives $x = ${r}$, not $x = ${-r}$`;
    const optionsData = [
-     { text: `$-${b}$`, isCorrect: false, reason: `uses $x = -${b}$ from the factor $(x - ${b})$, flipping the sign; that factor gives $x = ${b}$` },
-     { text: correctText, isCorrect: true, reason: "" },
-     { text: `$${a}$`, isCorrect: false, reason: `is the leading coefficient ${a}, which is never zero and so does not produce a solution` },
-     { text: `$${c}$`, isCorrect: false, reason: `uses $x = ${c}$ from the factor $(x + ${c})$, flipping the sign; that factor gives $x = -${c}$` }
+     { text: `$${answer}$`, isCorrect: true, reason: '' },
+     { text: `$${-r1}$`, isCorrect: false, reason: flipReason(r1) },
+     { text: `$${-r2}$`, isCorrect: false, reason: flipReason(r2) },
+     { text: `$${a}$`, isCorrect: false, reason: `${a} is the number that multiplies $x$ in the factor $${a}x$, and setting this factor equal to 0 gives $x = 0$, not $x = ${a}$` }
    ];
 
    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -58,19 +61,16 @@ export const generator_651 = {
    }));
 
    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-   const correctLetter = correctOption.letter;
    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-   // STEP 3: Explanation — every math span begins with a letter (never a digit
-   // right after $) so no bare-currency ambiguity, and letters come from the
-   // shuffled array.
-   const explanation = `Choice ${correctLetter} is correct. By the zero product property, a product equals zero when any factor equals zero. Setting each factor of the given equation to zero gives the roots $x = 0$, $x = ${b}$, and $x = -${c}$. The value $x = 0$ appears among the choices, so it is a valid solution. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+   // STEP 3: Build explanation
+   const explanation = `Choice ${correctOption.letter} is correct. A product is equal to 0 only when at least one of its factors is equal to 0. The factors on the left side of the given equation are $${a}x$, $${inner(r1)}$, and $${inner(r2)}$. If $${a}x = 0$, then $x = 0$. If $${inner(r1)} = 0$, then $x = ${r1}$. If $${inner(r2)} = 0$, then $x = ${r2}$. Of these three solutions, only $${answer}$ is one of the choices. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
    return {
-     questionText: `$$${a}x(x - ${b})(x + ${c}) = 0$$\nWhat is one of the solutions to the given equation?`,
+     questionText: `$$${a}x(${inner(r1)})(${inner(r2)}) = 0$$\nWhat is one of the solutions to the given equation?`,
      figureCode: null,
      options: shuffledOptions.map(o => ({ text: o.text })),
-     correctAnswer: correctText,
+     correctAnswer: correctOption.text,
      explanation: explanation
    };
  }
