@@ -22,85 +22,65 @@ export const generator_742 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1213): the choices were plain text instead of $...$ math; no reason named a value;
+  // when the two jobs were 1 hour apart the "total change as the slope" choice matched the
+  // answer and was swapped for a made-up choice (slope + 5), and the same fallback was used
+  // when the slope equaled the fixed fee; the table headers and values were not typeset; and
+  // it was always a plumber. Now the jobs are 2 to 4 hours apart, a redraw loop keeps the four
+  // choices distinct with no fallback, each wrong choice is a real slip whose reason names its
+  // values, the table is typeset, and the worker varies.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // Hours: h1 small, h2 larger
-    const h1 = getRandomInt(1, 3);
-    const h2 = h1 + getRandomInt(1, 3);
-    // Slope: 50-80
-    const m = getRandomInt(50, 80);
-    // Intercept: 60-120
-    const b = getRandomInt(60, 120);
-    // Calculate charges
-    const f1 = m * h1 + b;
-    const f2 = m * h2 + b;
-    
-    // STEP 2: Build table
-    const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">h</th><th style="border: 1px solid currentColor; padding: 8px;">f(h)</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${h1}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${f1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${h2}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${f2}</td></tr></tbody></table>`;
-    
-    // STEP 3: Create options
-    // Build the correct (slope, intercept) pair, then generate distinct
-    // distractor pairs. Each candidate carries a reason; we keep the first
-    // three that differ from the correct pair AND from each other, so no two
-    // options can ever collide for any draw.
-    const eqOf = (slope: number, intercept: number) => `f(h) = ${slope}h + ${intercept}`;
-    const correctEq = eqOf(m, b);
+    const term = (c: number) => (c < 0 ? ` - ${Math.abs(c)}` : ` + ${c}`);
+    const eqOf = (slope: number, c: number) => `$f(h) = ${slope}h${term(c)}$`;
+    const workers = ['a plumber', 'an electrician', 'a mechanic', 'an appliance repair technician', 'a locksmith'];
 
-    // Candidate distractors, each a distinct conceptual error:
-    // 1. Swaps slope and intercept.
-    // 2. Correct slope but uses the first output f1 as the intercept
-    //    (forgets to subtract m*h1), guaranteed > b since m*h1 > 0.
-    // 3. Reads the total change in f(h) as the slope without dividing by the
-    //    change in h.
-    // 4/5. Backup pairs (safety net so we always have 3 distinct distractors).
-    const candidates = [
-      { slope: b, intercept: m, reason: "swaps the slope and intercept values" },
-      { slope: m, intercept: f1, reason: "uses the first table value as the intercept instead of subtracting the slope contribution" },
-      { slope: f2 - f1, intercept: b, reason: "uses the total change in $f(h)$ as the slope without dividing by the change in $h$" },
-      { slope: m + 5, intercept: b, reason: "uses an incorrect slope" },
-      { slope: m, intercept: b + 15, reason: "uses an incorrect intercept" },
-    ];
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // STEP 1: f(h) = m h + b, the hourly rate m and a fixed fee b.
+      const worker = workers[getRandomInt(0, workers.length - 1)];
+      const h1 = getRandomInt(1, 3);
+      const dh = getRandomInt(2, 4);
+      const h2 = h1 + dh;
+      const m = getRandomInt(50, 80);
+      const b = getRandomInt(60, 120);
+      const f1 = m * h1 + b;
+      const f2 = m * h2 + b;
+      const dF = f2 - f1;
+      const bNoDivide = f1 - dF * h1;   // constant that fits slope dF through (h1, f1)
+      if (m === b || bNoDivide === 0) continue;
 
-    const distractors: { text: string; isCorrect: boolean; reason: string }[] = [];
-    const used = new Set<string>([correctEq]);
-    for (const c of candidates) {
-      const text = eqOf(c.slope, c.intercept);
-      if (used.has(text)) continue;
-      used.add(text);
-      distractors.push({ text, isCorrect: false, reason: c.reason });
-      if (distractors.length === 3) break;
+      // STEP 2: options. Each wrong choice is a real slip.
+      const optionsData = [
+        { text: eqOf(m, b), isCorrect: true, reason: '' },
+        { text: eqOf(b, m), isCorrect: false,
+          reason: `it swaps the two values: it uses $${b}$, the charge when $h = 0$, as the slope and $${m}$, the charge per hour, as the constant term` },
+        { text: eqOf(m, f1), isCorrect: false,
+          reason: `it uses $${f1}$, the value of $f(h)$ when $h = ${h1}$, as the constant term, but the constant term is the value of $f(h)$ when $h = 0$` },
+        { text: eqOf(dF, bNoDivide), isCorrect: false,
+          reason: `its slope, $${dF}$, is the change in $f(h)$ from $h = ${h1}$ to $h = ${h2}$, which still has to be divided by the change in $h$, $${dh}$` }
+      ];
+      if (new Set(optionsData.map(o => o.text)).size !== 4) continue;
+
+      // STEP 3: Build the table (typeset headers and values).
+      const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+      const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="${cell}">$h$</th><th style="${cell}">$f(h)$</th></tr></thead><tbody><tr><td style="${cell}">$${h1}$</td><td style="${cell}">$${f1}$</td></tr><tr><td style="${cell}">$${h2}$</td><td style="${cell}">$${f2}$</td></tr></tbody></table>`;
+
+      // STEP 4: Shuffle and assign letters.
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      // STEP 5: Return question data.
+      return {
+        questionText: `The table gives the number of hours, $h$, of labor and ${worker}'s total charge, $f(h)$, in dollars, for two different jobs. The total charge is a linear function of the number of hours of labor. Which equation defines $f$? ${tableCode}`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. A linear function can be written as $f(h) = mh + b$, where $m$ is the slope and $b$ is the value of $f(h)$ when $h = 0$. Using the two rows of the table, the slope is $m = \\frac{${f2} - ${f1}}{${h2} - ${h1}} = \\frac{${dF}}{${dh}} = ${m}$. Substituting the point $(${h1}, ${f1})$ into $f(h) = ${m}h + b$ gives $${f1} = ${m}(${h1}) + b$, so $b = ${f1} - ${m * h1} = ${b}$. Therefore, ${eqOf(m, b)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
     }
-    // Bounded safety net: if candidates collided too much, add offset pairs.
-    let guard = 0;
-    while (distractors.length < 3 && guard++ < 50) {
-      const text = eqOf(m + guard, b + guard);
-      if (used.has(text)) continue;
-      used.add(text);
-      distractors.push({ text, isCorrect: false, reason: "uses an incorrect slope and intercept" });
-    }
-
-    const optionsData = [
-      { text: correctEq, isCorrect: true, reason: "" },
-      ...distractors,
-    ];
-    
-    // STEP 4: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 5: Return question data
-    return {
-      questionText: `The table gives the number of hours, $h$, of labor and a plumber's total charge $f(h)$, in dollars, for two different jobs. Which equation defines $f$? ${tableCode}`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEq,
-      explanation: `Choice ${correctLetter} is correct. The slope is $\\frac{${f2} - ${f1}}{${h2} - ${h1}} = \\frac{${f2 - f1}}{${h2 - h1}} = ${m}$. Substituting the point $(${h1}, ${f1})$ into $f(h) = ${m}h + b$ and solving for the intercept gives $b = ${f1} - ${m}(${h1}) = ${b}$. Thus $f(h) = ${m}h + ${b}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    throw new Error('generator_742: no valid draw');
   }
 };
