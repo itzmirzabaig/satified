@@ -5,11 +5,17 @@ import type { QuestionData } from '../../study/types';
  * Question 663
  *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [coefficients differ by 1, constant d]
  * - Difficulty factors: [Solving for expression (x+c) rather than x]
- * - Distractor patterns: [A is -c, B is x value (d-c), D is d+c]
- * - Constraints: [Let u = x+c, solve hi*u = lo*u + d with hi = lo+1, so u = d]
+ * - Constraints: [Let u = x+c, solve hi*u = lo*u + d, so u = d/(hi - lo)]
  * - Question type: [Multiple Choice Text]
+ *
+ * REVIEW FIX:
+ * - The coefficients always differed by 1, so the answer was always the constant
+ *   printed in the equation and no division was needed. They now differ by 2 to 6.
+ * - Two wrong choices were -c ("mishandling the constant term") and the answer
+ *   plus c. They are now the constant d (did not divide) and d divided by the
+ *   wrong number.
+ * - One reason was joined with a semicolon; each one now starts with its value.
  */
 
 export const generator_663 = {
@@ -22,28 +28,37 @@ export const generator_663 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Build equation of form hi*(x+c) = lo*(x+c) + d with hi = lo + 1.
-    // Then (hi - lo)*(x+c) = d  =>  x+c = d  (always an exact integer).
-    const lo = getRandomInt(3, 6);
-    const hi = lo + 1;
-    const c = getRandomInt(2, 8);
-    const d = getRandomInt(15, 40);
+    const sign = () => (getRandomInt(0, 1) === 0 ? 1 : -1);
 
-    // u = x + c is the requested value; it equals d exactly.
-    const uValue = d;          // value of (x + c)
-    const xValue = d - c;      // the underlying x value (a natural distractor)
+    // hi(x + c) = lo(x + c) + d gives (hi - lo)(x + c) = d. Redraw until d can
+    // also be divided by hi or by hi + lo and all four choices are different.
+    let hi = 5, lo = 3, c = 4, u = 10, third = 4;
+    for (let tries = 0; tries < 5000; tries++) {
+      const ll = getRandomInt(2, 9);
+      const hh = ll + getRandomInt(2, 6);
+      const cc = sign() * getRandomInt(2, 12);
+      const uu = sign() * getRandomInt(2, 24);
+      const dd = (hh - ll) * uu;
+      const pool = [dd / hh, dd / (hh + ll)].filter(v => Number.isInteger(v));
+      if (pool.length === 0 || Math.abs(dd) > 120) continue;
+      const pick = shuffle(pool)[0];
+      if (uu === cc || new Set([uu, uu - cc, dd, pick]).size !== 4) continue;
+      hi = hh; lo = ll; c = cc; u = uu; third = pick;
+      break;
+    }
+    const k = hi - lo;
+    const d = k * u;
+    const x = u - c;
+    const expr = `x ${c < 0 ? '-' : '+'} ${Math.abs(c)}`;
+    const signedD = `${d < 0 ? '-' : '+'} ${Math.abs(d)}`;
 
-    // Distractors: -c (sign trap), x itself (solved for x not x+c), d+c (added c).
-    const distractorNegC = -c;
-    const distractorX = xValue;
-    const distractorPlus = d + c;
-
-    const correctText = `${uValue}`;
     const optionsData = [
-      { text: `${distractorNegC}`, isCorrect: false },
-      { text: `${distractorX}`, isCorrect: false },
-      { text: `${uValue}`, isCorrect: true },
-      { text: `${distractorPlus}`, isCorrect: false }
+      { text: `$${u}$`, isCorrect: true, reason: '' },
+      { text: `$${x}$`, isCorrect: false, reason: `$${x}$ is the value of $x$, not the value of $${expr}$` },
+      { text: `$${d}$`, isCorrect: false, reason: `$${d}$ is the value of $${k}(${expr})$, not the value of $${expr}$` },
+      { text: `$${third}$`, isCorrect: false, reason: third * (hi + lo) === d
+        ? `$${third}$ is the result of dividing $${d}$ by $${hi} + ${lo} = ${hi + lo}$ instead of by $${hi} - ${lo} = ${k}$`
+        : `$${third}$ is the result of dividing $${d}$ by $${hi}$ without first subtracting $${lo}(${expr})$ from both sides` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -51,21 +66,17 @@ export const generator_663 = {
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const letterOf = (predicate: (t: string) => boolean) =>
-      shuffledOptions.find(o => predicate(o.text))!.letter;
-    const letterNegC = letterOf(t => t === `${distractorNegC}`);
-    const letterX = letterOf(t => t === `${distractorX}`);
-    const letterPlus = letterOf(t => t === `${distractorPlus}`);
+    const explanation = `Choice ${correctOption.letter} is correct. Subtracting $${lo}(${expr})$ from both sides gives $${hi}(${expr}) - ${lo}(${expr}) = ${d}$, or $${k}(${expr}) = ${d}$. Dividing both sides by $${k}$ gives $${expr} = ${u}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: `If \\(${hi}(x+${c})=${lo}(x+${c})+${d}\\), what is the value of \\(x+${c}\\)?`,
+      questionText: `If $${hi}(${expr}) = ${lo}(${expr}) ${signedD}$, what is the value of $${expr}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Let \\(u = x+${c}\\). The given equation becomes \\(${hi}u = ${lo}u + ${d}\\). Subtracting \\(${lo}u\\) from both sides yields \\(u = ${d}\\). Since \\(u = x+${c}\\), the value of \\(x+${c}\\) is \\(${uValue}\\). Choice ${letterX} is incorrect because it is the value of \\(x\\) itself (\\(x = ${d} - ${c} = ${xValue}\\)), not \\(x+${c}\\). Choice ${letterNegC} is incorrect; \\(-${c}\\) results from mishandling the constant term. Choice ${letterPlus} is incorrect because it adds \\(${c}\\) to the correct value instead of recognizing that \\(x+${c}=${uValue}\\).`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
