@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -21,70 +21,57 @@ export const generator_677 = {
     difficulty: "Medium"
   },
   
+  // Fixed: one wrong choice was the answer plus 1, 2 or 3, choices that matched were moved
+  // up by 1, and the wrong choices were only dismissed as "common errors". Now x is a whole
+  // number, so the value of x can be a choice, and every wrong choice has its own reason.
   generate: (): QuestionData => {
-    // STEP 1: Generate equation: a(expr) + b = c(expr) + d
-    // With u = expr, this rearranges to (a-c)*u = d-b, so u = (d-b)/(a-c).
-    // Pick the answer (targetValue) FIRST, then derive d so the value is
-    // an exact integer for every draw regardless of the (a-c) coefficient.
-    const a = getRandomInt(5, 10);
-    const c = getRandomInt(3, a - 1); // c < a, so a-c >= 1
-    const b = getRandomInt(1, 5);
+    let a = 9, c = 8, b = 2, d = 18, e = 4, f = 3, x = -4, u = 16;
+    let picked: { value: number; reason: string }[] = [];
+    const sgn = (n: number) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+    do {
+      a = getRandomInt(5, 10);
+      c = getRandomInt(2, a - 1);
+      b = getRandomInt(1, 9);
+      e = getRandomInt(2, 9);
+      f = getRandomInt(2, 5);
+      x = getRandomInt(-4, 4);
+      u = e - f * x;                 // the value asked for
+      d = b + (a - c) * u;
+      const k = a - c;
+      const thenDivide = k > 1 ? `, and then dividing by ${k}` : '';
+      const pool = [
+        { value: x, reason: `$${x}$ is the value of $x$, not the value of $${e} - ${f}x$` },
+        { value: -u, reason: `$${-u}$ comes from subtracting $${d}$ from $${b}$ instead of subtracting $${b}$ from $${d}$${thenDivide}` }
+      ];
+      if (k > 1) pool.push({ value: d - b, reason: `$${d - b}$ is the value of $${k}(${e} - ${f}x)$, before both sides are divided by ${k}` });
+      if ((d + b) % k === 0) pool.push({ value: (d + b) / k, reason: `$${(d + b) / k}$ comes from adding ${b} to both sides instead of subtracting it${thenDivide}` });
+      picked = shuffle(pool).slice(0, 3);
+    } while (x === 0 || Math.abs(u) < 2 || d === 0 || picked.length < 3
+      || new Set([u, ...picked.map(p => p.value)]).size < 4);
 
-    const targetValue = getRandomInt(4, 12); // the value of the expression u
-    const d = b + (a - c) * targetValue; // guarantees (d-b)/(a-c) === targetValue exactly
-
-    // Expression: (e - f*x)
-    const e = getRandomInt(3, 6);
-    const f = getRandomInt(2, 5);
-
-    // Distractors (each a plausible mistake), derived from the live answer.
-    const distractorA = -targetValue;              // sign error
-    const distractorB = d - b;                      // forgetting to divide by (a-c)
-    const distractorC = targetValue + getRandomInt(1, 3); // off-by-a-few slip
-
-    const correctText = `$${targetValue}$`;
+    const k = a - c;
     const optionsData = [
-      { text: `$${distractorA}$`, isCorrect: false },
-      { text: `$${distractorB}$`, isCorrect: false },
-      { text: `$${distractorC}$`, isCorrect: false },
-      { text: correctText, isCorrect: true }
+      { text: `$${u}$`, isCorrect: true, reason: '' },
+      ...picked.map(p => ({ text: `$${p.value}$`, isCorrect: false, reason: p.reason }))
     ];
-
-    // Guard: ensure no distractor collides with the correct answer or each other
-    // (e.g. when a-c === 1, d-b === targetValue). Nudge collisions apart.
-    const seen = new Set<number>([targetValue]);
-    const distractorValues = [distractorA, distractorB, distractorC];
-    for (let i = 0; i < distractorValues.length; i++) {
-      let v = distractorValues[i];
-      let guard = 0;
-      while (seen.has(v) && guard++ < 50) v += 1;
-      seen.add(v);
-      distractorValues[i] = v;
-    }
-    optionsData[0].text = `$${distractorValues[0]}$`;
-    optionsData[1].text = `$${distractorValues[1]}$`;
-    optionsData[2].text = `$${distractorValues[2]}$`;
-    
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-
-    const coeff = a - c;
-    // Division step is only shown when the coefficient is not 1.
-    const divisionStep = coeff === 1
-      ? `So $u=${targetValue}$.`
-      : `Dividing both sides by ${coeff}: $u=\\frac{${d - b}}{${coeff}}=${targetValue}$.`;
+    // With a coefficient of 1 there is nothing to divide by.
+    const solve = k === 1
+      ? `Subtracting $${c}u$ from both sides gives $u + ${b} = ${d}$. Subtracting ${b} from both sides gives $u = ${u}$.`
+      : `Subtracting $${c}u$ from both sides gives $${k}u + ${b} = ${d}$. Subtracting ${b} from both sides gives $${k}u = ${d - b}$. Dividing both sides by ${k} gives $u = ${u}$.`;
 
     return {
-      questionText: `If $${a}(${e}-${f}x)+${b}=${c}(${e}-${f}x)+${d}$, what is the value of $${e}-${f}x$?`,
+      questionText: `If $${a}(${e} - ${f}x) + ${b} = ${c}(${e} - ${f}x) ${sgn(d)}$, what is the value of $${e} - ${f}x$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Let $u = ${e}-${f}x$. Then $${a}u+${b}=${c}u+${d}$. Subtracting $${c}u$ from both sides gives $${coeff}u+${b}=${d}$. Subtracting ${b} from both sides gives $${coeff}u=${d - b}$. ${divisionStep} The other choices result from common errors, such as a sign error, an arithmetic mistake, or stopping before fully isolating $u$.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The expression $${e} - ${f}x$ appears on both sides, so let $u = ${e} - ${f}x$. The equation becomes $${a}u + ${b} = ${c}u ${sgn(d)}$. ${solve} So the value of $${e} - ${f}x$ is $${u}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
