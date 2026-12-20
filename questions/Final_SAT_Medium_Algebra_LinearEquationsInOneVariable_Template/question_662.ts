@@ -3,13 +3,19 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 662
- * 
+ *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [width: w, length difference: 6]
  * - Difficulty factors: [Perimeter formula application with variables]
- * - Distractor patterns: [A is semi-perimeter + diff, C/D confuse with area]
- * - Constraints: [Perimeter = 2(length + width) = 2(w+6 + w) = 4w + 12]
+ * - Constraints: [Perimeter = 2(length + width) = 2(w + d + w) = 4w + 2d]
  * - Question type: [Multiple Choice Text]
+ *
+ * REVIEW FIX:
+ * - One wrong choice was w^2 + d, which no real mistake gives. It is now
+ *   4w + d (2 was not distributed to d).
+ * - No wrong choice had a reason; each one now has its own.
+ * - The explanation was one long chain of equalities; it now goes step by step.
+ * - The length was always 4 to 10 feet longer than the width; there are now more
+ *   differences, places and units.
  */
 
 export const generator_662 = {
@@ -20,39 +26,35 @@ export const generator_662 = {
     skill: "Linear Equations In One Variable",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    const diff = getRandomInt(4, 10);
-    
-    // Perimeter = 2(w + (w+diff)) = 2(2w + diff) = 4w + 2*diff
-    const coefficient = 4;
-    const constant = 2 * diff;
-    
-    const correctText = `$${coefficient}w+${constant}$`;
+    const diff = getRandomInt(3, 15);
+    const place = getRandomElement(['dance floor', 'garden', 'patio', 'meeting room', 'swimming pool', 'parking lot']);
+    const unit = getRandomElement(['feet', 'meters']);
+
     const optionsData = [
-      { text: `$${coefficient/2}w+${diff}$`, isCorrect: false },
-      { text: `$${coefficient}w+${constant}$`, isCorrect: true },
-      { text: `$w^2+${diff}$`, isCorrect: false },
-      { text: `$w^2+${diff}w$`, isCorrect: false }
+      { text: `$4w + ${2 * diff}$`, isCorrect: true, reason: '' },
+      { text: `$2w + ${diff}$`, isCorrect: false, reason: `$2w + ${diff}$ is the sum of one length and one width, which is only half of the perimeter` },
+      { text: `$4w + ${diff}$`, isCorrect: false, reason: `$4w + ${diff}$ is the result of multiplying only $2w$ by $2$ in $2(2w + ${diff})$ and not multiplying $${diff}$ by $2$` },
+      { text: `$w^2 + ${diff}w$`, isCorrect: false, reason: `$w^2 + ${diff}w$ is the product of the length and the width, which is the area, in square ${unit}, not the perimeter` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    
-    const contexts = ["dance floor", "garden bed", "patio", "meeting room"];
-    const context = getRandomElement(contexts);
-    
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const explanation = `Choice ${correctOption.letter} is correct. The width is $w$ ${unit}, and the length is $${diff}$ ${unit} longer than the width, so the length is $w + ${diff}$ ${unit}. The perimeter of a rectangle is $2$ times the sum of its length and its width, so the perimeter is $2(w + ${diff} + w)$ ${unit}. Combining like terms gives $2(2w + ${diff})$, and distributing the $2$ gives $4w + ${2 * diff}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `The width of a rectangular ${context} is $w$ feet. The length of the ${context} is $${diff}$ feet longer than its width. Which of the following expresses the perimeter, in feet, of the ${context} in terms of $w$?`,
+      questionText: `The width of a rectangular ${place} is $w$ ${unit}. The length of the ${place} is $${diff}$ ${unit} longer than its width. Which of the following expresses the perimeter, in ${unit}, of the ${place} in terms of $w$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The width is $w$ and the length is $w+${diff}$. The perimeter of a rectangle is $P=2(\\text{length}+\\text{width})=2(w + w + ${diff})=2(2w+${diff})=${coefficient}w+${constant}$.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
