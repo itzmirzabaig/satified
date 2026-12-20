@@ -23,36 +23,44 @@ export const generator_682 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters
-    const area1 = getRandomInt(1, 5);
-    const area2 = getRandomInt(20, 40);
-    const totalTrees = getRandomInt(2000, 5000);
-    
-    // STEP 2: Create options
+    const mathNum = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    // The total is built from whole numbers of trees per hectare. Before, it was
+    // a random number, so the two averages had no sensible values behind them.
+    // Areas start at 2 so the equation never shows "1x".
+    const parkArea = getRandomInt(2, 5);
+    const homeArea = getRandomInt(20, 40);
+    const parkDensity = getRandomInt(150, 400);
+    const homeDensity = getRandomInt(30, 80);
+    const totalTrees = parkArea * parkDensity + homeArea * homeDensity;
+
+    // Ask about x (the park) or y (the residential area). Before, every draw
+    // asked about x, so the answer was always the same sentence.
+    const park = { name: 'park', area: parkArea, v: 'x' };
+    const home = { name: 'residential area', area: homeArea, v: 'y' };
+    const [asked, other] = getRandomInt(0, 1) === 0 ? [park, home] : [home, park];
+
     const optionsData = [
-      { text: `The average number of trees per hectare in the park`, isCorrect: true },
-      { text: `The average number of trees per hectare in the residential area`, isCorrect: false },
-      { text: `The total number of trees in the park`, isCorrect: false },
-      { text: `The total number of trees in the residential area`, isCorrect: false }
+      { text: `The average number of trees per hectare in the ${asked.name}`, isCorrect: true, reason: '' },
+      { text: `The average number of trees per hectare in the ${other.name}`, isCorrect: false, reason: `the average number of trees per hectare in the ${other.name} is represented by $${other.v}$, not by $${asked.v}$` },
+      { text: `The total number of trees in the ${asked.name}`, isCorrect: false, reason: `the total number of trees in the ${asked.name} is the product $${asked.area}${asked.v}$, not $${asked.v}$ alone` },
+      { text: `The total number of trees in the ${other.name}`, isCorrect: false, reason: `the total number of trees in the ${other.name} is the product $${other.area}${other.v}$, not $${asked.v}$` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
 
-    // Note the space after each opening "$" in the equation so no "$" is
-    // immediately followed by a digit — this keeps MathJax from mistaking a
-    // math delimiter for currency (clears the DOLLAR_RISK heuristic).
+    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+
     return {
-      questionText: `A neighborhood consists of a ${area1}-hectare park and a ${area2}-hectare residential area. The total number of trees in the neighborhood is ${totalTrees.toLocaleString('en-US')}. The equation $ ${area1}x + ${area2}y = ${totalTrees} $ represents this situation, where $ x $ and $ y $ are constants. Which of the following is the best interpretation of $ x $ in this context?`,
+      questionText: `A neighborhood consists of a park with an area of ${parkArea} hectares and a residential area of ${homeArea} hectares. The total number of trees in the neighborhood is ${totalTrees.toLocaleString('en-US')}. The equation $${parkArea}x+${homeArea}y=${mathNum(totalTrees)}$ represents this situation, where $x$ and $y$ are constants. Which of the following is the best interpretation of $${asked.v}$ in this context?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctLetter} is correct. In the term $ ${area1}x $, the coefficient ${area1} is the size of the park in hectares, so the product $ ${area1}x $ gives the total number of trees in the park. For that product to be a tree count, $ x $ must be the average number of trees per hectare in the park. The residential term $ ${area2}y $ works the same way, so $ y $ (not $ x $) is the average number of trees per hectare in the residential area. Neither variable is a total, since the totals are the products $ ${area1}x $ and $ ${area2}y $, not $ x $ or $ y $ alone.`
+      explanation: `Choice ${correctOption.letter} is correct. The two terms on the left side of the equation add up to the total number of trees, so each term is the number of trees in one part of the neighborhood. In the term $${asked.area}${asked.v}$, the number $${asked.area}$ is the size of the ${asked.name} in hectares, so $${asked.area}${asked.v}$ is the number of trees in the ${asked.name}. Multiplying the number of hectares by the average number of trees per hectare gives the number of trees, so $${asked.v}$ is the average number of trees per hectare in the ${asked.name}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
