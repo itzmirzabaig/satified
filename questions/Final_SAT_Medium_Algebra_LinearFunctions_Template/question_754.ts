@@ -3,16 +3,15 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 754
- * 
- * ORIGINAL ANALYSIS:
- * - Number ranges: [distances: 0.32, 0.56, 0.68, times: 8, 14, 17]
- * - Difficulty factors: [Finding rate from table, verifying linearity]
- * - Distractor patterns: [A = inverted slope, B = inverted slope (fraction), D = inverted slope (different fraction)]
- * - Constraints: [Table data must show consistent rate]
- * - Question type: [Table in Question→Multiple Choice Text]
- * - Figure generation: [HTML Table in question]
+ *
+ * A table gives the average time t, in minutes, it takes a person to cover d kilometers.
+ * Which equation could represent the linear relationship? Answer: t = r d (r minutes per km).
+ *
+ * Wrong choices are real slips:
+ * - t = (1/r) d: divided the change in d by the change in t (kilometers per minute)
+ * - t = (change in t) d: forgot to divide the change in t by the change in d
+ * - t = r d + t1: took the first time in the table as the time at a distance of 0
  */
-
 export const generator_754 = {
   metadata: {
     id: "754",
@@ -21,62 +20,71 @@ export const generator_754 = {
     skill: "Linear Functions",
     difficulty: "Medium"
   },
-  
-  generate: (): QuestionData => {
-    // STEP 1: Generate random values.
-    // Rate (minutes per km) is a multiple of 5 and distances are multiples of
-    // 0.2 km. This guarantees rate * distance is ALWAYS an exact integer, so
-    // every time value in the table is a whole number and the slope computed
-    // from any two displayed points reproduces the rate exactly (no rounding
-    // drift that would make the table inconsistent with the answer).
-    const rate = getRandomElement([20, 25, 30]);
-    const d1 = getRandomElement([0.2, 0.4, 0.6]);
-    const step1 = getRandomElement([0.2, 0.4]);
-    const step2 = getRandomElement([0.2, 0.4]);
 
-    // Generate table data with an exactly consistent rate.
-    const d2 = Math.round((d1 + step1) * 100) / 100;
-    const d3 = Math.round((d2 + step2) * 100) / 100;
-    const t1 = rate * d1;
-    const t2 = rate * d2;
-    const t3 = rate * d3;
-    
-    // STEP 2: Build table HTML
-    const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">Distance (kilometers)</th><th style="border: 1px solid currentColor; padding: 8px;">Average time (minutes)</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${d1}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${t1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${d2}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${t2}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${d3}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${t3}</td></tr></tbody></table>`;
-    
-    // STEP 3: Create equation options
-    // Correct: t = rate * d
-    const correctEq = `t=${rate}d`;
-    // Distractor A: t = d/rate (inverted)
-    const distA = `t=\\frac{1}{${rate}}d`;
-    // Distractor B: same as A but written differently
-    // Actually let's make B: t = d/rate as fraction 1/rate simplified if possible
-    // Distractor D: t = d/rate with wrong number
-    
-    const optionsData = [
-      { text: `t=\\frac{1}{${rate + 5}}d`, isCorrect: false, reason: "inverts the relationship incorrectly" },
-      { text: distA, isCorrect: false, reason: "inverts the rate relationship" },
-      { text: correctEq, isCorrect: true },
-      { text: `t=\\frac{1}{${Math.max(1, Math.floor(rate / 2))}}d`, isCorrect: false, reason: "uses incorrect inverted rate" }
+  // Fixed: two wrong choices were 1 over the rate plus 5 and 1 over half the rate (no real
+  // slips), reasons were vague and named no values, choices and numbers were not typeset, the
+  // explanation said "slope =" outside math and printed the distance change as 0.40, and it was
+  // always Carly at a very slow 20 to 30 minutes per kilometer. Now the person and activity
+  // vary with realistic paces (jog 5, walk 10 or 15, steep uphill hike 20 or 25 minutes per
+  // kilometer), the table and choices are typeset, each wrong choice is a real slip whose
+  // reason names its value, and the explanation shows each step.
+  generate: (): QuestionData => {
+    const activities = [
+      { verb: 'jogging', rates: [5] },
+      { verb: 'walking', rates: [10, 15] },
+      { verb: 'hiking up a steep trail', rates: [20, 25] }
     ];
-    
-    // STEP 4: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 5: Return question data
-    return {
-      questionText: `The table gives the average time $t$, in minutes, it takes Carly to travel a certain distance $d$, in kilometers. Which equation could represent this linear relationship? ${tableCode}`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEq,
-      explanation: `Choice ${correctLetter} is correct. The table shows a constant rate. Using the first two points: slope = $\\frac{${t2} - ${t1}}{${d2} - ${d1}} = \\frac{${t2 - t1}}{${(d2 - d1).toFixed(2)}} = ${rate}$. Thus $t = ${rate}d$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    const names = ['Carly', 'Marcus', 'Priya', 'Diego', 'Lena', 'Omar'];
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const act = getRandomElement(activities);
+      const rate = getRandomElement(act.rates);
+      const name = getRandomElement(names);
+
+      // Work in tenths of a kilometer so every value is exact. Distances are even numbers of
+      // tenths and the rate is a multiple of 5, so every time is a whole number of minutes.
+      const d1T = getRandomElement([2, 4, 6, 8]);
+      const d2T = d1T + getRandomElement([2, 4, 6]);
+      const d3T = d2T + getRandomElement([2, 4, 6]);
+      const ds = [d1T, d2T, d3T].map(v => v / 10);
+      const ts = [d1T, d2T, d3T].map(v => (rate * v) / 10);
+      const dd = (d2T - d1T) / 10;      // change in distance, first two rows
+      const dt = ts[1] - ts[0];         // change in time, first two rows
+      // dt === 1 would print the choice as "1d"
+      if (dt === rate || dt === 1 || ts[0] === 0) continue;
+
+      const optionsData = [
+        { text: `$t = ${rate}d$`, isCorrect: true, reason: '' },
+        { text: `$t = \\frac{1}{${rate}}d$`, isCorrect: false,
+          reason: `its slope, $\\frac{1}{${rate}}$, is the change in $d$ divided by the change in $t$, which is the number of kilometers per minute; the slope of $t$ in terms of $d$ is the change in $t$ divided by the change in $d$, which is $${rate}$` },
+        { text: `$t = ${dt}d$`, isCorrect: false,
+          reason: `its slope, $${dt}$, is only the change in $t$ between the first two rows; dividing it by the change in $d$, $${dd}$, gives the slope $${rate}$` },
+        { text: `$t = ${rate}d + ${ts[0]}$`, isCorrect: false,
+          reason: `it adds $${ts[0]}$, the time in the first row, as if it were the time for a distance of $0$; substituting the first row into $t = ${rate}d + b$ gives $${ts[0]} = ${rate}(${ds[0]}) + b$, so $b = 0$` }
+      ];
+
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+      const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="${cell}">Distance, $d$ (kilometers)</th><th style="${cell}">Average time, $t$ (minutes)</th></tr></thead><tbody>` +
+        ds.map((d, i) => `<tr><td style="${cell}">$${d}$</td><td style="${cell}">$${ts[i]}$</td></tr>`).join('') +
+        `</tbody></table>`;
+
+      const solution = `From the first row to the second row, $d$ increases by $${ds[1]} - ${ds[0]} = ${dd}$ and $t$ increases by $${ts[1]} - ${ts[0]} = ${dt}$, so the slope is $\\frac{${dt}}{${dd}} = ${rate}$. Checking the third row, $${rate}(${ds[2]}) = ${ts[2]}$, so the rate is the same throughout the table. Writing $t = ${rate}d + b$ and substituting the first row gives $${ts[0]} = ${rate}(${ds[0]}) + b$, or $${ts[0]} = ${ts[0]} + b$, so $b = 0$. Therefore, $t = ${rate}d$.`;
+
+      return {
+        questionText: `The table gives the average time $t$, in minutes, it takes ${name} to cover a distance of $d$ kilometers while ${act.verb}. Which equation could represent this linear relationship? ${tableCode}`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_754: no valid draw');
   }
 };
