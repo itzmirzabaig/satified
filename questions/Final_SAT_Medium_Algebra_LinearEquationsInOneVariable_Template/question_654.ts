@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -21,22 +21,26 @@ export const generator_654 = {
     difficulty: "Medium"
   },
   
+  // FIX: there were only 16 versions, with an answer from 2 to 5, and the
+  // explanation did not open with the answer and said left-hand side. Now the
+  // numbers have a wider range, the sign and the letter of the constant vary,
+  // and the explanation starts with the correct answer.
   generate: (): QuestionData => {
-    // STEP 1: Generate equation with parameter a
-    // Equation: mx + n = a(x + p) where we need to find a for infinite solutions
-    // For infinite solutions: mx + n = ax + ap, so m = a and n = ap
-    const m = getRandomInt(2, 5);
-    const p = getRandomInt(2, 5);
-    const n = m * p; // So that n = m*p = a*p when a = m
-    
-    const correctAnswer = m.toString();
-    
+    // mx + mp = a(x + p) is true for every x only when a = m. p may be negative.
+    const m = getRandomInt(2, 12);
+    const p = getRandomElement([-1, 1]) * getRandomInt(2, 9);
+    const a = getRandomElement(['a', 'b', 'c', 'k', 'p']);
+
+    const sign = p < 0 ? '-' : '+';
+    const size = Math.abs(p);
+    const constant = m * size;
+
     return {
-      questionText: `$${m}x + ${n} = a(x + ${p})$\n\nIn the given equation, $a$ is a constant. If the equation has infinitely many solutions, what is the value of $a$?`,
+      questionText: `$$${m}x ${sign} ${constant} = ${a}(x ${sign} ${size})$$\nIn the given equation, $${a}$ is a constant. The equation has infinitely many solutions. What is the value of $${a}$?`,
       figureCode: null,
       options: [],
-      correctAnswer: correctAnswer,
-      explanation: `The given equation is $${m}x + ${n} = a(x + ${p})$. To have infinitely many solutions, the equation must be an identity, meaning the left-hand side must be identical to the right-hand side for all values of $x$. First, distribute the constant $a$ on the right side: $${m}x + ${n} = ax + ${p}a$. Comparing the coefficients of $x$ on both sides: $${m} = a$. Comparing the constant terms on both sides: $${n} = ${p}a$. Solving for $a$ in the second equation gives $a = \\frac{${n}}{${p}} = ${m}$. Since both conditions result in $a = ${m}$, the value of $a$ must be ${m}.`
+      correctAnswer: m.toString(),
+      explanation: `The correct answer is ${m}. A linear equation in one variable has infinitely many solutions when its two sides are equal for every value of $x$. Distributing $${a}$ in the given equation gives $${m}x ${sign} ${constant} = ${a}x ${sign} ${size}${a}$. For the two sides to be equal for every value of $x$, the coefficients of $x$ must be equal, so $${a} = ${m}$. The constant terms must also be equal, so $${m * p} = ${p}${a}$, and dividing both sides by $${p}$ gives $${a} = ${m}$ again. Both conditions are met when $${a} = ${m}$.`
     };
   }
 };
