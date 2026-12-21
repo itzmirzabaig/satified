@@ -23,36 +23,39 @@ export const generator_774 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
+    // Fixed (Q1245): the explanation did not start "The correct answer is N.", its numbers sat
+    // outside math, and it gave the bound as a truncated decimal ("x <= 10.58" when the bound
+    // is 10.588...), which states a false inequality; the stem said "a onetime fee" (onetime
+    // means former) and the event was always a party. Now the explanation starts with the
+    // answer, keeps values in math, shows the bound as a fraction and checks the two whole
+    // numbers around it exactly, and the event varies.
     const venueFee = getRandomInt(25, 45);
-    const costPerAttendee = getRandomInt(8, 15) + getRandomInt(0, 99) / 100;
     const budget = getRandomInt(180, 250);
-    const perAttendee = costPerAttendee.toFixed(2);
+    // Cost per attendee in whole cents, never a whole dollar amount, so it always shows cents.
+    const costCents = getRandomInt(8, 15) * 100 + getRandomInt(1, 99);
 
-    // STEP 2: Calculate in exact integer cents to avoid IEEE-754 drift.
-    // costPerAttendee has 2 decimals, so a naive `remaining / costPerAttendee`
-    // can land on 24.999999999999996 at an exact-integer boundary and floor
-    // down by one (e.g. 218 / 8.72). Working in whole cents makes every
-    // boundary exact. budget - venueFee is always positive (budget >= 180,
-    // venueFee <= 45), so maxAttendees >= 9 for every draw.
-    const remaining = budget - venueFee;
-    const remainingCents = Math.round(remaining * 100);
-    const costCents = Math.round(costPerAttendee * 100);
-    // Greatest x with costCents * x <= remainingCents (exact integer division).
+    // Work in whole cents so every comparison is exact.
+    const remaining = budget - venueFee;            // always at least 135
+    const remainingCents = remaining * 100;
     const maxAttendees = Math.floor(remainingCents / costCents);
-    // Truncated 2-decimal value of the exact bound remaining/costPerAttendee,
-    // computed from integers so it is always in [maxAttendees, maxAttendees+1)
-    // and can never contradict the whole-number answer below.
-    const boundDisplay = (Math.floor((remainingCents * 100) / costCents) / 100).toFixed(2);
 
-    // STEP 3: Return. Currency is escaped as \$ so MathJax never pairs the
-    // dollar signs; the only true math segments use x and \le.
+    // Money in the stem keeps two decimals; in math, drop trailing zeros (14.50 -> 14.5).
+    const money = (cents: number) => (cents / 100).toFixed(2);
+    const num = (cents: number) => String(Number((cents / 100).toFixed(2)));
+    const perAttendee = money(costCents);
+    const c = num(costCents);
+    const below = num(costCents * maxAttendees);
+    const above = num(costCents * (maxAttendees + 1));
+
+    const events = ['a party', 'a banquet', 'a reunion', 'an awards dinner', 'a workshop'];
+    const event = events[getRandomInt(0, events.length - 1)];
+
     return {
-      questionText: `An event planner is organizing a party. It costs a onetime fee of \\$${venueFee} to rent the venue plus \\$${perAttendee} per attendee. The planner has a budget of \\$${budget}. What is the greatest number of attendees possible without exceeding the budget?`,
+      questionText: `An event planner is organizing ${event}. It costs \\$${venueFee} to rent the venue, plus \\$${perAttendee} for each attendee. The planner has a budget of \\$${budget}. What is the greatest number of attendees possible without exceeding the budget?`,
       figureCode: null,
       options: [],
       correctAnswer: maxAttendees.toString(),
-      explanation: `Let $x$ be the number of attendees. The total cost must satisfy $${venueFee} + ${perAttendee}x \\le ${budget}$. Subtracting ${venueFee} from both sides gives $${perAttendee}x \\le ${remaining}$, and dividing by ${perAttendee} gives $x \\le ${boundDisplay}$. Since the number of attendees must be a whole number, the greatest possible value is ${maxAttendees}.`
+      explanation: `The correct answer is ${maxAttendees}. Let $x$ be the number of attendees. The total cost must satisfy $${venueFee} + ${c}x \\leq ${budget}$. Subtracting $${venueFee}$ from both sides gives $${c}x \\leq ${remaining}$, and dividing both sides by $${c}$ gives $x \\leq \\frac{${remaining}}{${c}}$. Since $${c}(${maxAttendees}) = ${below}$, which is not more than $${remaining}$, and $${c}(${maxAttendees + 1}) = ${above}$, which is more than $${remaining}$, the greatest whole number of attendees is $${maxAttendees}$.`
     };
   }
 };
