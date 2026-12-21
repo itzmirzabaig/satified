@@ -22,102 +22,137 @@ export const generator_784 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1255): no wrong choice had a reason (one closing sentence spoke about two choices
+  // at once), one wrong choice combined two slips (both signs flipped and the symbol reversed),
+  // the choices were written in an unusual "intercept first" order, the graph used a fixed blue
+  // color, had no grid and no axis letters, and was stretched (one unit across was more than
+  // twice as long as one unit up), so the slope could not be read from it. Every draw also had
+  // a negative slope, a negative y-intercept, a dashed line and the region above shaded. Now the
+  // graph is drawn to scale in currentColor on a unit grid from -10 to 10, the slope and
+  // intercept signs, the shaded side and dashed or solid all vary, each wrong choice is one
+  // real slip (reversed shading, strict versus inclusive symbol, or a misread slope or
+  // intercept sign), and each reason names its inequality.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: line through (0,-1) and (1,-4), y > -3x - 1
-    // Negative slope, negative y-intercept.
-    const slope = -getRandomInt(2, 5);       // slope in {-2,-3,-4,-5}
-    const yIntercept = -getRandomInt(1, 5);  // intercept in {-1,-2,-3,-4,-5}
-    const absSlope = Math.abs(slope);
-    const absIntercept = Math.abs(yIntercept);
+    // "mx + k" as TeX with no 1x, +0 or + - signs.
+    const lin = (m: number, k: number): string => {
+      const mx = m === 1 ? 'x' : m === -1 ? '-x' : `${m}x`;
+      if (k === 0) return mx;
+      return k < 0 ? `${mx} - ${-k}` : `${mx} + ${k}`;
+    };
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
 
-    // Second point used to describe the line in the explanation.
-    const x2 = 1;
-    const y2 = slope * x2 + yIntercept; // = slope + yIntercept
+    // STEP 1: Boundary line y = m x + b, the shaded side, and dashed (strict) or solid.
+    const m = getRandomElement([1, -1]) * getRandomInt(1, 3);
+    const b = getRandomElement([1, -1]) * getRandomInt(1, 5);
+    const above = getRandomElement([true, false]);       // true: region above the line is shaded
+    const dashed = getRandomElement([true, false]);      // true: strict symbol
+    const sym = (up: boolean, strict: boolean) =>
+      up ? (strict ? '\\gt' : '\\ge') : (strict ? '\\lt' : '\\le');
+    const sign = sym(above, dashed);
+    const flipSign = sym(!above, dashed);
+    const strictSwap = sym(above, !dashed);
+    const lineAt = (x: number) => m * x + b;
+    const side = above ? 'above' : 'below';
+    const otherSide = above ? 'below' : 'above';
+    const eq = lin(m, b);
 
-    // STEP 2: Build the figure — dashed boundary line y = slope*x + yIntercept
-    // with the region ABOVE it shaded (matches the strict ">" answer).
-    // Fixed math window so the line and shading always render cleanly.
-    const xMin = -6, xMax = 6, yMin = -8, yMax = 8;
-    const line = (x: number) => slope * x + yIntercept;
+    // STEP 2: Options. Each wrong choice is one slip, so all four differ.
+    // The fourth choice is a misread slope sign or a misread intercept sign.
+    const slopeSlip = getRandomElement([true, false]);
+    const fourth = slopeSlip
+      ? { text: `$y ${sign} ${lin(-m, b)}$`, isCorrect: false,
+          reason: `$y ${sign} ${lin(-m, b)}$ has a slope of $${-m}$, but the line ${m > 0 ? 'rises' : 'falls'} from left to right, so its slope is $${m}$` }
+      : { text: `$y ${sign} ${lin(m, -b)}$`, isCorrect: false,
+          reason: `$y ${sign} ${lin(m, -b)}$ has a $y$-intercept of $${-b}$, but the line crosses the $y$-axis at $(0, ${b})$` };
 
-    const W = 450, H = 300, P = 40;
-    const mx = (x: number) => P + ((x - xMin) / (xMax - xMin)) * (W - 2 * P);
-    const my = (y: number) => H - P - ((y - yMin) / (yMax - yMin)) * (H - 2 * P);
-    const clampY = (y: number) => Math.max(yMin, Math.min(yMax, y));
-
-    // Boundary polyline (clamped into the plot rectangle) and the shaded
-    // region above it (close along the top edge of the window).
-    const steps = 60;
-    const linePts: string[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const x = xMin + (i * (xMax - xMin)) / steps;
-      linePts.push(`${mx(x).toFixed(1)},${my(clampY(line(x))).toFixed(1)}`);
-    }
-    const shadePts = [
-      ...linePts,
-      `${mx(xMax).toFixed(1)},${my(yMax).toFixed(1)}`,
-      `${mx(xMin).toFixed(1)},${my(yMax).toFixed(1)}`
-    ];
-
-    // Axis tick labels every 2 units.
-    let ticks = '';
-    for (let x = xMin + 2; x <= xMax - 2; x += 2) {
-      if (x === 0) continue;
-      ticks += `<text x="${mx(x).toFixed(1)}" y="${(my(0) + 14).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${x}</text>`;
-    }
-    for (let y = yMin + 2; y <= yMax - 2; y += 2) {
-      if (y === 0) continue;
-      ticks += `<text x="${(mx(0) - 6).toFixed(1)}" y="${(my(y) + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor">${y}</text>`;
-    }
-
-    const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<polygon points="${shadePts.join(' ')}" fill="#3b82f6" fill-opacity="0.15"/>` +
-      `<line x1="${P}" y1="${my(0).toFixed(1)}" x2="${W - P}" y2="${my(0).toFixed(1)}" stroke="currentColor" stroke-width="1.5"/>` +
-      `<line x1="${mx(0).toFixed(1)}" y1="${P}" x2="${mx(0).toFixed(1)}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>` +
-      ticks +
-      `<polyline points="${linePts.join(' ')}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6,4"/>` +
-      `</svg></div>`;
-
-    // STEP 3: Create options.
-    // Write every option in the form  y (< or >) intercept (+ or -) |slope|x.
-    // Because slope < 0 and yIntercept < 0, the correct answer is
-    //   y > -absIntercept - absSlope x.
-    const interceptStr = `${yIntercept}`;              // e.g. "-3"
-    const slopeSign = slope >= 0 ? '+' : '-';          // always '-' here
     const optionsData = [
-      // wrong: flips both signs (positive intercept, positive slope) with "<"
-      { text: `$y < ${absIntercept} + ${absSlope}x$`, isCorrect: false },
-      // wrong: correct line but "<" instead of ">"
-      { text: `$y < ${interceptStr} ${slopeSign} ${absSlope}x$`, isCorrect: false },
-      // wrong: ">" but positive intercept
-      { text: `$y > ${absIntercept} ${slopeSign} ${absSlope}x$`, isCorrect: false },
-      // correct: y > slope*x + intercept
-      { text: `$y > ${interceptStr} ${slopeSign} ${absSlope}x$`, isCorrect: true }
+      { text: `$y ${sign} ${eq}$`, isCorrect: true, reason: '' },
+      { text: `$y ${flipSign} ${eq}$`, isCorrect: false,
+        reason: `$y ${flipSign} ${eq}$ describes the region ${otherSide} the line, but the shaded region is ${side} the line` },
+      { text: `$y ${strictSwap} ${eq}$`, isCorrect: false,
+        reason: dashed
+          ? `$y ${strictSwap} ${eq}$ includes the points on the line, which would be shown by a solid line, but the line is dashed`
+          : `$y ${strictSwap} ${eq}$ leaves out the points on the line, which would be shown by a dashed line, but the line is solid` },
+      fourth
     ];
 
-    // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctText = correctOption.text;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Build explanation (all numbers from the same live variables)
-    // Connector before the CONSTANT term is set by the intercept's sign
-    // (always '-' here since yIntercept < 0); the operand is |intercept|.
-    const interceptSign = yIntercept >= 0 ? '+' : '-';
-    const explanation = `Choice ${correctOption.letter} is correct. The boundary line passes through $(0, ${yIntercept})$ and $(${x2}, ${y2})$, so its slope is $\\frac{${y2} - (${yIntercept})}{${x2} - 0} = ${slope}$ and its $y$-intercept is $${yIntercept}$. The line is therefore $y = ${slope}x ${interceptSign} ${absIntercept}$. The boundary is dashed (so it is not included) and the region above it is shaded, which means $y$ is greater than the line: $y > ${slope}x ${interceptSign} ${absIntercept}$, written as $y > ${interceptStr} ${slopeSign} ${absSlope}x$. A "$<$" choice would shade below the line, and using $+${absIntercept}$ instead of $${yIntercept}$ would move the intercept to the wrong side of the $x$-axis.`;
+    // STEP 3: Figure: unit grid from -10 to 10 on both axes, same scale, currentColor only.
+    const lo = -10, hi = 10, u = 18, pad = 26;
+    const S = (hi - lo) * u + 2 * pad;
+    const X = (x: number) => pad + (x - lo) * u;
+    const Y = (y: number) => pad + (hi - y) * u;
 
-    // STEP 6: Return question data
+    let grid = '';
+    for (let t = lo; t <= hi; t++) {
+      grid += `<line x1="${X(t)}" y1="${Y(lo)}" x2="${X(t)}" y2="${Y(hi)}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
+      grid += `<line x1="${X(lo)}" y1="${Y(t)}" x2="${X(hi)}" y2="${Y(t)}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`;
+    }
+    let labels = '';
+    // A tick label is left out where the boundary line would run through it.
+    const clear = (ux: number, uy: number) => Math.abs(uy - lineAt(ux)) / Math.sqrt(1 + m * m) >= 0.6;
+    for (let t = lo + 2; t < hi; t += 2) {
+      if (t === 0) continue;
+      if (clear(t, -0.6)) labels += `<text x="${X(t)}" y="${Y(0) + 14}" text-anchor="middle" font-size="10" fill="currentColor">${t}</text>`;
+      if (clear(-0.6, t)) labels += `<text x="${X(0) - 5}" y="${Y(t) + 3.5}" text-anchor="end" font-size="10" fill="currentColor">${t}</text>`;
+    }
+    if (clear(-0.5, -0.6)) labels += `<text x="${X(0) - 5}" y="${Y(0) + 14}" text-anchor="end" font-size="10" fill="currentColor">0</text>`;
+    labels += `<text x="${X(hi) + 6}" y="${Y(0) + 4}" font-size="13" font-style="italic" fill="currentColor">x</text>`;
+    labels += `<text x="${X(0)}" y="${Y(hi) - 8}" text-anchor="middle" font-size="13" font-style="italic" fill="currentColor">y</text>`;
+
+    // Shaded half plane: the grid square clipped by the inequality.
+    const box = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
+    const g = (p: number[]) => (above ? p[1] - lineAt(p[0]) : lineAt(p[0]) - p[1]);   // >= 0 inside
+    const poly: number[][] = [];
+    for (let i = 0; i < 4; i++) {
+      const P = box[i], Q = box[(i + 1) % 4];
+      const gp = g(P), gq = g(Q);
+      if (gp >= 0) poly.push(P);
+      if ((gp >= 0) !== (gq >= 0)) {
+        const t = gp / (gp - gq);
+        poly.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]);
+      }
+    }
+    const shade = `<polygon points="${poly.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="currentColor" fill-opacity="0.15"/>`;
+
+    // Boundary line clipped to the grid square; dashed for a strict symbol.
+    const xa = (lo - b) / m, xb = (hi - b) / m;
+    const l1 = Math.max(lo, Math.min(xa, xb));
+    const l2 = Math.min(hi, Math.max(xa, xb));
+    const dash = dashed ? ' stroke-dasharray="8,6"' : '';
+    const line = `<line x1="${X(l1).toFixed(1)}" y1="${Y(lineAt(l1)).toFixed(1)}" x2="${X(l2).toFixed(1)}" y2="${Y(lineAt(l2)).toFixed(1)}" stroke="currentColor" stroke-width="2.5"${dash}/>`;
+
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;">` +
+      `<svg viewBox="0 0 ${S} ${S}" style="width:100%;height:auto;display:block;font-family:sans-serif;user-select:none;" xmlns="http://www.w3.org/2000/svg">` +
+      grid + shade +
+      `<line x1="${X(lo)}" y1="${Y(0)}" x2="${X(hi)}" y2="${Y(0)}" stroke="currentColor" stroke-width="1.5"/>` +
+      `<line x1="${X(0)}" y1="${Y(lo)}" x2="${X(0)}" y2="${Y(hi)}" stroke="currentColor" stroke-width="1.5"/>` +
+      line + labels +
+      `</svg></div>`;
+
+    // STEP 4: Explanation.
+    const y2 = lineAt(1);
+    const explanation =
+      `Choice ${correctOption.letter} is correct. The boundary line passes through $(0, ${b})$ and $(1, ${y2})$, so as $x$ increases by $1$, $y$ changes by $${y2} - ${par(b)} = ${m}$. Its slope is $${m}$, its $y$-intercept is $${b}$, and its equation is $y = ${eq}$. ` +
+      (dashed
+        ? `The line is dashed, so points on the line are not solutions and the symbol is strict. `
+        : `The line is solid, so points on the line are solutions and the symbol includes equality. `) +
+      `The region ${side} the line is shaded, so $y$ is ${above ? 'greater' : 'less'} than ${dashed ? '' : 'or equal to '}$${eq}$, and the shaded region represents $y ${sign} ${eq}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
+    // STEP 5: Return question data.
     return {
-      questionText: `The shaded region shown represents the solutions to which inequality?`,
-      figureCode: figureCode,
+      questionText: `The shaded region in the $xy$-plane shown represents the solutions to which inequality?`,
+      figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: explanation
+      correctAnswer: correctOption.text,
+      explanation
     };
   }
 };
