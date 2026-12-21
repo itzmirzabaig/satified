@@ -64,11 +64,14 @@ export const generator_773 = {
     const ratioBadWhy = `$${ratioBad}$ says the number of ${other.n} is ${ratioWords} $${ratio}$ times the number of ${subj.n}, which reverses the comparison`;
 
     // Each option carries its own reason so the explanation stays right after shuffling.
+    // Fixed (Q1244 browser check): a newline inside a choice does not break the line on the site,
+    // so the two inequalities ran together. Each system is now one aligned block on two lines.
+    const sys2 = (a: string, b: string) => `$\\begin{aligned} & ${a} \\\\ & ${b} \\end{aligned}$`;
     const optionsData = [
-      { text: `$${sumOK}$\n$${ratioOK}$`, isCorrect: true, reason: '' },
-      { text: `$${sumBad}$\n$${ratioOK}$`, isCorrect: false, reason: sumBadWhy },
-      { text: `$${sumOK}$\n$${ratioBad}$`, isCorrect: false, reason: ratioBadWhy },
-      { text: `$${sumBad}$\n$${ratioBad}$`, isCorrect: false,
+      { text: sys2(sumOK, ratioOK), isCorrect: true, reason: '' },
+      { text: sys2(sumBad, ratioOK), isCorrect: false, reason: sumBadWhy },
+      { text: sys2(sumOK, ratioBad), isCorrect: false, reason: ratioBadWhy },
+      { text: sys2(sumBad, ratioBad), isCorrect: false,
         reason: `$${sumBad}$ means ${totalWrongWords} $${total}$ bushes in total instead of ${totalWords} $${total}$, and $${ratioBad}$ reverses the comparison by making the number of ${other.n} ${ratioWords} $${ratio}$ times the number of ${subj.n}` },
     ];
 
