@@ -1,4 +1,4 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,85 +23,85 @@ export const generator_792 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original uses 100 and 120 pound packages, total 1100, min 10 packages
-    // We'll vary the package weights and constraints while keeping similar magnitude
-    const weight1 = getRandomInt(80, 120); // Lighter package weight
-    const weight2 = getRandomInt(130, 160); // Heavier package weight (must be > weight1)
-    const minPackages = getRandomInt(8, 15); // Minimum total packages
-    const maxWeight = weight2 * minPackages + getRandomInt(100, 300); // Total weight limit
-    
-    // Ensure weight2 > weight1 and problem is solvable
-    const lighterWeight = Math.min(weight1, weight2);
-    const heavierWeight = Math.max(weight1, weight2);
-    
-    // STEP 2: Calculate the maximum number of heavier packages
-    // We want to maximize y (heavier packages) subject to:
-    // x + y >= minPackages
-    // lighterWeight * x + heavierWeight * y <= maxWeight
-    
-    // To maximize y, minimize x. Set x + y = minPackages, so x = minPackages - y
-    // Substitute: lighterWeight * (minPackages - y) + heavierWeight * y <= maxWeight
-    // lighterWeight * minPackages - lighterWeight * y + heavierWeight * y <= maxWeight
-    // y * (heavierWeight - lighterWeight) <= maxWeight - lighterWeight * minPackages
-    // y <= (maxWeight - lighterWeight * minPackages) / (heavierWeight - lighterWeight)
-    
-    const maxHeavierPackages = Math.floor((maxWeight - lighterWeight * minPackages) / (heavierWeight - lighterWeight));
-    
-    // Ensure we have a valid problem with reasonable answer choices
-    // Adjust maxWeight if needed to get a clean integer answer in range 2-8
-    const targetAnswer = Math.max(2, Math.min(8, maxHeavierPackages));
-    
-    // Recalculate maxWeight to ensure clean answer
-    const adjustedMaxWeight = lighterWeight * minPackages + targetAnswer * (heavierWeight - lighterWeight);
-    
-    // STEP 3: Calculate distractors based on SAT patterns.
-    // Each distractor carries its OWN rationale so the reason stays bound to
-    // the value through the shuffle (never to a fixed shuffled position):
-    //   distractor1 = target - 3  -> feasible, but well below the maximum
-    //   distractor2 = target - 1  -> feasible, but not the maximum
-    //   distractor3 = target + 1  -> infeasible, exceeds the weight limit
-    const correctAnswer = targetAnswer;
-    const distractor1 = Math.max(1, targetAnswer - 3); // Too low (feasible)
-    const distractor2 = targetAnswer - 1; // Close but not maximum (feasible)
-    const distractor3 = targetAnswer + 1; // Violates weight constraint (infeasible)
-
-    // STEP 4: Create options with tracking. `reason` completes the sentence
-    // "Choice _ is incorrect because <reason>." for each distractor.
-    const optionsData = [
-      { text: distractor1.toString(), isCorrect: false,
-        reason: `it is possible but well below the maximum` },
-      { text: distractor2.toString(), isCorrect: false,
-        reason: `although possible, it is not the maximum` },
-      { text: correctAnswer.toString(), isCorrect: true, reason: `` },
-      { text: distractor3.toString(), isCorrect: false,
-        reason: `it violates the maximum weight constraint` }
+    // Fixed (Q1263): the wrong choices were the answer minus 3, minus 1 and plus 1 with reasons
+    // that named no values ("it is possible but well below the maximum"), the choices were not
+    // typeset, the answer was clamped so it was 8 in most draws, weights of 1,000 or more had
+    // no commas, the stem used hyphenated compounds ("109-pound packages"), the explanation
+    // jumped to "simplifies to y \le 8" without the steps or a reason for using exactly the
+    // minimum number of packages, and every draw was the same helicopter. Now the answer
+    // varies freely, the setting varies (helicopter, small plane, supply boat), the bound is a
+    // fraction that is never whole and the whole numbers around it are checked, numbers are
+    // typeset with {,} commas, and each wrong choice is one real slip (rounding up, giving the
+    // number of lighter packages, or ignoring the minimum number of packages) whose reason
+    // names its values.
+    const settings = [
+      { vehicle: 'cargo helicopter', short: 'helicopter', trip: 'delivery trip' },
+      { vehicle: 'small cargo plane', short: 'plane', trip: 'flight' },
+      { vehicle: 'supply boat', short: 'boat', trip: 'trip' }
     ];
 
-    // STEP 5: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fm = (n: number) => fmt(n).replace(/,/g, '{,}');
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    // Distractors in the order they now appear (by letter), each with the
-    // rationale that belongs to its own value.
-    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    const distractorSentences = incorrectOptions
-      .map(opt => `Choice ${opt.letter} is incorrect because ${opt.reason}.`)
-      .join(' ');
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const s = settings[getRandomInt(0, settings.length - 1)];
 
-    // STEP 6: Build explanation
-    const explanation = `Choice ${correctOption.letter} is correct. Let $x$ be the number of $${lighterWeight}$-pound packages and $y$ be the number of $${heavierWeight}$-pound packages. The constraints are: $x + y \\ge ${minPackages}$ and $${lighterWeight}x + ${heavierWeight}y \\le ${adjustedMaxWeight}$. To maximize $y$, set $x = ${minPackages} - y$ and substitute: $${lighterWeight}(${minPackages} - y) + ${heavierWeight}y \\le ${adjustedMaxWeight}$, which simplifies to $y \\le ${correctAnswer}$. ${distractorSentences}`;
-    
-    // STEP 7: Return question data
-    return {
-      questionText: `A cargo helicopter delivers only $${lighterWeight}$-pound packages and $${heavierWeight}$-pound packages. For each delivery trip, the helicopter must carry at least $${minPackages}$ packages, and the total weight of the packages can be at most $${adjustedMaxWeight}$ pounds. What is the maximum number of $${heavierWeight}$-pound packages that the helicopter can carry per trip?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctAnswer.toString(),
-      explanation: explanation
-    };
+      // STEP 1: Values. light < heavy; diff = heavy - light. The answer y leaves at least two
+      // lighter packages, and the leftover r is between 1 and diff - 1, so the bound
+      // (W - light*m)/diff = y + r/diff is never a whole number.
+      const light = getRandomInt(60, 120);
+      const diff = getRandomInt(10, 40);
+      const heavy = light + diff;
+      const minPackages = getRandomInt(8, 15);
+      const answer = getRandomInt(2, minPackages - 2);
+      const r = getRandomInt(1, diff - 1);
+      const maxWeight = light * minPackages + answer * diff + r;
+      const room = maxWeight - light * minPackages; // = answer * diff + r
+
+      // STEP 2: Slips.
+      const roundedUp = answer + 1;                        // rounds the bound up
+      const lightCount = minPackages - answer;             // gives x instead of y
+      const allHeavy = Math.floor(maxWeight / heavy);      // ignores "at least m packages"
+      if (new Set([answer, roundedUp, lightCount, allHeavy]).size < 4) continue;
+
+      const overWeight = light * (minPackages - roundedUp) + heavy * roundedUp;
+
+      const optionsData = [
+        { text: `$${answer}$`, isCorrect: true, reason: '' },
+        { text: `$${roundedUp}$`, isCorrect: false,
+          reason: `$${roundedUp}$ comes from rounding $\\frac{${room}}{${diff}}$ up instead of down, and $${roundedUp}$ packages that weigh $${heavy}$ pounds each with $${minPackages - roundedUp}$ packages that weigh $${light}$ pounds each would weigh $${fm(overWeight)}$ pounds, which is more than $${fm(maxWeight)}$` },
+        { text: `$${lightCount}$`, isCorrect: false,
+          reason: `$${lightCount}$ is $${minPackages} - ${answer}$, the number of packages that weigh $${light}$ pounds each that go with the $${answer}$ packages that weigh $${heavy}$ pounds each, not the number of packages that weigh $${heavy}$ pounds each` },
+        { text: `$${allHeavy}$`, isCorrect: false,
+          reason: `$${allHeavy}$ is the greatest number of packages that weigh $${heavy}$ pounds each whose total weight is at most $${fm(maxWeight)}$ pounds, but a ${s.trip} with only $${allHeavy}$ packages breaks the rule of at least $${minPackages}$ packages` }
+      ];
+
+      // STEP 3: Shuffle and assign letters.
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      // STEP 4: Explanation with every step shown.
+      const explanation =
+        `Choice ${correctOption.letter} is correct. Let $x$ be the number of packages that weigh $${light}$ pounds each and $y$ be the number of packages that weigh $${heavy}$ pounds each. ` +
+        `The ${s.short} must carry at least $${minPackages}$ packages, so $x + y \\ge ${minPackages}$, and the total weight can be at most $${fm(maxWeight)}$ pounds, so $${light}x + ${heavy}y \\le ${fm(maxWeight)}$. ` +
+        `Each extra package only adds weight, so $y$ is greatest when the ${s.short} carries exactly $${minPackages}$ packages, which means $x = ${minPackages} - y$. ` +
+        `Substituting gives $${light}(${minPackages} - y) + ${heavy}y \\le ${fm(maxWeight)}$, or $${fm(light * minPackages)} + ${diff}y \\le ${fm(maxWeight)}$. ` +
+        `Subtracting $${fm(light * minPackages)}$ from both sides gives $${diff}y \\le ${room}$, so $y \\le \\frac{${room}}{${diff}}$. ` +
+        `Since $${diff}(${answer}) = ${answer * diff}$, which is not more than $${room}$, and $${diff}(${roundedUp}) = ${roundedUp * diff}$, which is more than $${room}$, the maximum number of packages that weigh $${heavy}$ pounds each is $${answer}$. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
+      return {
+        questionText: `A ${s.vehicle} carries only two kinds of packages: packages that weigh ${light} pounds each and packages that weigh ${heavy} pounds each. On each ${s.trip}, the ${s.short} must carry at least ${minPackages} packages, and the total weight of the packages can be at most ${fmt(maxWeight)} pounds. What is the maximum number of packages that weigh ${heavy} pounds each that the ${s.short} can carry on one ${s.trip}?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: explanation
+      };
+    }
+    throw new Error('generator_792: no valid draw');
   }
 };
