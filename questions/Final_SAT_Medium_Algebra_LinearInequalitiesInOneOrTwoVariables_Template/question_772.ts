@@ -24,78 +24,91 @@ export const generator_772 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate the inequality y > slope*x + intercept (intercept < 0).
-    const slope = getRandomInt(4, 9);
-    const intercept = -getRandomInt(1, 6);
-    const absIntercept = Math.abs(intercept);
+    // Fixed (Q1243): no wrong choice had a reason (the explanation only said each other table
+    // "has at least one row" that fails), the wrong tables were random points just past the
+    // line, the boundary values in the explanation sat outside math, the table headers and
+    // values were not typeset, and it was always y > mx - b with a positive slope. Now the
+    // slope sign, the constant sign and the symbol (> or <) vary, the x values can be negative
+    // or zero, the tables are typeset, and each wrong table is a real slip (a point on the
+    // boundary line, the symbol reversed, or checking only the first row) whose reason names
+    // the failing value.
+    let slope = 0, intercept = 0, greater = true;
+    let xs: number[] = [], ts: number[] = [];
+    let tables: number[][] = [];
+    let eqRow = 0, badRow = 0;
+    for (let tries = 0; tries < 200; tries++) {
+      slope = getRandomInt(2, 9) * (getRandomInt(0, 1) ? 1 : -1);
+      intercept = getRandomInt(1, 9) * (getRandomInt(0, 1) ? 1 : -1);
+      greater = getRandomInt(0, 1) === 1;
+      const x1 = getRandomInt(-3, 3);
+      const x2 = x1 + getRandomInt(1, 3);
+      const x3 = x2 + getRandomInt(1, 3);
+      xs = [x1, x2, x3];
+      ts = xs.map(x => slope * x + intercept);
+      const s = greater ? 1 : -1; // direction toward the solution side
+      const good = (i: number) => ts[i] + s * getRandomInt(1, 6);
+      const wrong = (i: number) => ts[i] - s * getRandomInt(1, 6);
+      // Correct table: every row on the solution side.
+      const correct = [good(0), good(1), good(2)];
+      // Slip 1: one row lies on the boundary line (treats the strict symbol as including equality).
+      eqRow = getRandomInt(0, 2);
+      const onLine = [0, 1, 2].map(i => (i === eqRow ? ts[i] : good(i)));
+      // Slip 2: every row on the other side (symbol reversed).
+      const reversed = [wrong(0), wrong(1), wrong(2)];
+      // Slip 3: the first row works, a later row does not (checked only the first row).
+      badRow = getRandomInt(1, 2);
+      const firstOnly = [0, 1, 2].map(i => (i === badRow ? wrong(i) : good(i)));
+      tables = [correct, onLine, reversed, firstOnly];
+      if (new Set(tables.map(t => t.join(','))).size === 4) break;
+    }
 
-    // STEP 2: Three increasing x values.
-    const x1 = getRandomInt(2, 4);
-    const x2 = x1 + getRandomInt(2, 3);
-    const x3 = x2 + getRandomInt(2, 4);
+    const sym = greater ? '\\gt' : '\\lt';
+    const symNonStrict = greater ? '\\geq' : '\\leq';
+    const symReversed = greater ? '\\lt' : '\\gt';
+    const more = greater ? 'greater' : 'less';
+    const opB = intercept < 0 ? '-' : '+';
+    const absB = Math.abs(intercept);
+    const lin = `${slope}x ${opB} ${absB}`;
+    const ineq = `y ${sym} ${lin}`;
+    const boundaryCalc = (i: number) => `${slope}(${xs[i]}) ${opB} ${absB} = ${ts[i]}`;
 
-    // Boundary y-value at each x.
-    const t1 = slope * x1 + intercept;
-    const t2 = slope * x2 + intercept;
-    const t3 = slope * x3 + intercept;
-
-    // STEP 3: y-values per table.
-    // Correct table: every y strictly greater than its boundary.
-    const yCorrect1 = t1 + getRandomInt(2, 6);
-    const yCorrect2 = t2 + getRandomInt(2, 6);
-    const yCorrect3 = t3 + getRandomInt(2, 6);
-
-    // Distractor 1: fails at the first point (y below boundary).
-    const yA1 = t1 - getRandomInt(1, 3);
-    const yA2 = t2 + getRandomInt(1, 3);
-    const yA3 = t3 + getRandomInt(1, 3);
-
-    // Distractor 2: fails at the third point.
-    const yB1 = t1 + getRandomInt(1, 3);
-    const yB2 = t2 + getRandomInt(1, 3);
-    const yB3 = t3 - getRandomInt(1, 3);
-
-    // Distractor 3: fails at the second point.
-    const yC1 = t1 + getRandomInt(2, 6);
-    const yC2 = t2 - getRandomInt(1, 3);
-    const yC3 = t3 + getRandomInt(2, 6);
-
-    // STEP 4: Table builder.
+    // STEP 2: Table builder (headers and values typeset).
     const cellTh = 'border: 1px solid currentColor; padding: 8px;';
     const cellTd = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
-    const buildTable = (ya: number, yb: number, yc: number) =>
+    const buildTable = (ys: number[]) =>
       `<table style="border-collapse: collapse; margin: 10px auto;"><thead><tr>` +
-      `<th style="${cellTh}">x</th><th style="${cellTh}">y</th></tr></thead><tbody>` +
-      `<tr><td style="${cellTd}">${x1}</td><td style="${cellTd}">${ya}</td></tr>` +
-      `<tr><td style="${cellTd}">${x2}</td><td style="${cellTd}">${yb}</td></tr>` +
-      `<tr><td style="${cellTd}">${x3}</td><td style="${cellTd}">${yc}</td></tr>` +
+      `<th style="${cellTh}">$x$</th><th style="${cellTh}">$y$</th></tr></thead><tbody>` +
+      xs.map((x, i) => `<tr><td style="${cellTd}">$${x}$</td><td style="${cellTd}">$${ys[i]}$</td></tr>`).join('') +
       `</tbody></table>`;
 
-    // STEP 5: Options (only the correct table satisfies every row).
+    const [correct, onLine, reversed, firstOnly] = tables;
     const optionsData = [
-      { text: buildTable(yA1, yA2, yA3), isCorrect: false },
-      { text: buildTable(yB1, yB2, yB3), isCorrect: false },
-      { text: buildTable(yC1, yC2, yC3), isCorrect: false },
-      { text: buildTable(yCorrect1, yCorrect2, yCorrect3), isCorrect: true },
+      { text: buildTable(correct), isCorrect: true, reason: '' },
+      { text: buildTable(onLine), isCorrect: false,
+        reason: `at $x = ${xs[eqRow]}$ its value $y = ${onLine[eqRow]}$ equals the boundary value $${ts[eqRow]}$, so that point lies on the line $y = ${lin}$; this table would work only for $y ${symNonStrict} ${lin}$, but the symbol $${sym}$ does not include equality` },
+      { text: buildTable(reversed), isCorrect: false,
+        reason: `every $y$ in it is ${greater ? 'less' : 'greater'} than its boundary value (for example, $${reversed[0]} ${symReversed} ${ts[0]}$ at $x = ${xs[0]}$), so it lists solutions to $y ${symReversed} ${lin}$, which reverses the inequality symbol` },
+      { text: buildTable(firstOnly), isCorrect: false,
+        reason: `only some of its rows work: at $x = ${xs[0]}$, $${firstOnly[0]} ${sym} ${ts[0]}$, but at $x = ${xs[badRow]}$, $y = ${firstOnly[badRow]}$ is not ${more} than the boundary value $${ts[badRow]}$; choosing it comes from checking only the first row` },
     ];
 
-    // STEP 6: Shuffle and assign letters.
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctIndex = shuffledOptions.findIndex(o => o.isCorrect);
     const correctOption = shuffledOptions[correctIndex];
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 7: Explanation (all values live; math spans balanced; no math span
-    // begins with a digit, so there is no currency-collision risk).
-    const explanation = `Choice ${correctOption.letter} is correct. Each row must satisfy $y > ${slope}x - ${absIntercept}$. At $x = ${x1}$ the boundary value is ${t1}, at $x = ${x2}$ it is ${t2}, and at $x = ${x3}$ it is ${t3}. Only the table in choice ${correctOption.letter} has every $y$ strictly greater than its boundary: the values ${yCorrect1}, ${yCorrect2}, and ${yCorrect3} exceed ${t1}, ${t2}, and ${t3}, respectively. Each of the other tables has at least one row whose $y$ is not greater than the boundary, so those points are not solutions.`;
+    // STEP 4: Explanation (all values live and typeset).
+    const explanation = `Choice ${correctOption.letter} is correct. Substituting each value of $x$ into $${lin}$ gives the boundary value of $y$: $${boundaryCalc(0)}$, $${boundaryCalc(1)}$, and $${boundaryCalc(2)}$. A point is a solution only if its $y$ is ${more} than its boundary value. In choice ${correctOption.letter}, $${correct[0]} ${sym} ${ts[0]}$, $${correct[1]} ${sym} ${ts[1]}$, and $${correct[2]} ${sym} ${ts[2]}$, so every row is a solution. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 8: Return question data. correctAnswer is the index of the correct
-    // (shuffled) option, since the options are figures rather than short text.
+    // STEP 5: Return question data. correctAnswer is the index of the correct (shuffled)
+    // option, since the options are tables rather than short text.
     return {
-      questionText: `For which of the following tables are all the values of $x$ and their corresponding values of $y$ solutions to the given inequality $y > ${slope}x - ${absIntercept}$?`,
+      questionText: `For which of the following tables are all the values of $x$ and their corresponding values of $y$ solutions to the given inequality $${ineq}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctIndex,
