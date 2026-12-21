@@ -34,46 +34,64 @@ export const generator_789 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Random values (match original magnitudes)
-    const minDaily = getRandomInt(50, 100);
-    const maxDaily = minDaily + getRandomInt(5, 15); // strictly greater than min
-    const days = getRandomInt(10, 25);
+    // Fixed (Q1260): the wrong-choice reasons named no values and did not say what each
+    // inequality claims, x and the per-day numbers in the explanation sat outside math, totals
+    // of 1,000 or more had no comma, and every draw was the same whale with a daily range of up
+    // to 115 miles. Now the setting varies (whale, hiker, delivery driver) with plausible
+    // ranges, totals are typeset with {,} commas, and each reason names its inequality, the
+    // slip and the range of totals it would give.
+    const settings = [
+      { stem: (lo: number, hi: number, d: number) => `A model estimates that whales from a certain species travel ${lo} to ${hi} miles in the ocean each day during their migration. Based on this model, which inequality represents the estimated total number of miles, $x$, a whale could travel in ${d} days of its migration?`,
+        who: 'the whale', verb: 'travels', units: 'days', loMin: 60, loMax: 75, spreadMin: 5, spreadMax: 15, dMin: 10, dMax: 25 },
+      { stem: (lo: number, hi: number, d: number) => `A hiker on a long trail plans to hike ${lo} to ${hi} miles each day. Based on this plan, which inequality represents the total number of miles, $x$, the hiker could hike in ${d} days?`,
+        who: 'the hiker', verb: 'hikes', units: 'days', loMin: 14, loMax: 18, spreadMin: 3, spreadMax: 6, dMin: 5, dMax: 12 },
+      { stem: (lo: number, hi: number, d: number) => `A delivery driver drives ${lo} to ${hi} miles each workday. Which inequality represents the total number of miles, $x$, the driver could drive in ${d} workdays?`,
+        who: 'the driver', verb: 'drives', units: 'workdays', loMin: 110, loMax: 140, spreadMin: 10, spreadMax: 30, dMin: 5, dMax: 20 }
+    ];
+    const s = settings[getRandomInt(0, settings.length - 1)];
 
-    // STEP 2: Products (all integers)
+    // STEP 1: Random values. days < minDaily always, so minDaily - days stays positive.
+    const minDaily = getRandomInt(s.loMin, s.loMax);
+    const maxDaily = minDaily + getRandomInt(s.spreadMin, s.spreadMax); // strictly greater than min
+    const days = getRandomInt(s.dMin, s.dMax);
+
+    // STEP 2: Products (all integers).
     const minTotal = minDaily * days;
     const maxTotal = maxDaily * days;
+    const fm = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    // STEP 3: Options tagged with kind.
-    // add:     adds days to the per-day range instead of multiplying
-    // correct: multiplies each bound by the number of days
-    // addX:    adds days to the unknown total instead of scaling it
-    // coeffX:  puts days as a coefficient on x with the per-day bounds
+    // STEP 3: Options, each wrong choice one slip with a reason naming its values.
+    const addText = `$${minDaily} + ${days} \\leq x \\leq ${maxDaily} + ${days}$`;
+    const correctText = `$(${minDaily})(${days}) \\leq x \\leq (${maxDaily})(${days})$`;
+    const addXText = `$${minDaily} \\leq ${days} + x \\leq ${maxDaily}$`;
+    const coeffXText = `$${minDaily} \\leq ${days}x \\leq ${maxDaily}$`;
     const optionsData = [
-      { text: `$${minDaily} + ${days} \\leq x \\leq ${maxDaily} + ${days}$`, isCorrect: false, kind: 'add' as const },
-      { text: `$(${minDaily})(${days}) \\leq x \\leq (${maxDaily})(${days})$`, isCorrect: true, kind: 'correct' as const },
-      { text: `$${minDaily} \\leq ${days} + x \\leq ${maxDaily}$`, isCorrect: false, kind: 'addX' as const },
-      { text: `$${minDaily} \\leq ${days}x \\leq ${maxDaily}$`, isCorrect: false, kind: 'coeffX' as const }
+      { text: addText, isCorrect: false,
+        reason: `${addText} adds the $${days}$ ${s.units} to each daily distance instead of multiplying, so it gives totals of only $${minDaily + days}$ to $${maxDaily + days}$ miles` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: addXText, isCorrect: false,
+        reason: `${addXText} adds the $${days}$ ${s.units} to the total $x$ instead of multiplying the daily distances by $${days}$, so it says $x$ is between $${minDaily - days}$ and $${maxDaily - days}$ miles` },
+      { text: coeffXText, isCorrect: false,
+        reason: `${coeffXText} multiplies $x$ by $${days}$ as if $x$ were the distance for one day, but $x$ is already the total, so it says $${days}x$ is at most $${maxDaily}$ miles, which would make the total smaller than the distance for a single day` }
     ];
 
-    // STEP 4: Shuffle and assign letters
+    // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const addOption = shuffledOptions.find(o => o.kind === 'add')!;
-    const addXOption = shuffledOptions.find(o => o.kind === 'addX')!;
-    const coeffXOption = shuffledOptions.find(o => o.kind === 'coeffX')!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Explanation. Numbers sit in prose or in $-segments opening on a
-    // digit or "("; no standalone $x$, so no bare $<letter> co-occurs.
-    const explanation = `Choice ${correctOption.letter} is correct. The whale travels at least ${minDaily} miles per day for ${days} days, so the minimum total distance is $${minDaily} \\times ${days} = ${minTotal}$ miles. The maximum total distance is $${maxDaily} \\times ${days} = ${maxTotal}$ miles. The total, x, must lie between these, giving $${minTotal} \\leq x \\leq ${maxTotal}$, which is written as $(${minDaily})(${days}) \\leq x \\leq (${maxDaily})(${days})$. Choice ${addOption.letter} is incorrect because it adds the number of days to the per-day mileage instead of multiplying. Choice ${addXOption.letter} is incorrect because it adds the number of days to the total distance rather than scaling it. Choice ${coeffXOption.letter} is incorrect because it treats the number of days as a coefficient of x while keeping the per-day bounds.`;
+    // STEP 5: Explanation (values typeset, totals with {,} commas).
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Each ${s.units.slice(0, -1)} ${s.who} ${s.verb} at least $${minDaily}$ miles and at most $${maxDaily}$ miles, so in $${days}$ ${s.units} the total distance is at least $(${minDaily})(${days}) = ${fm(minTotal)}$ miles and at most $(${maxDaily})(${days}) = ${fm(maxTotal)}$ miles. ` +
+      `The total distance $x$ must lie between these values, so $(${minDaily})(${days}) \\leq x \\leq (${maxDaily})(${days})$, which is $${fm(minTotal)} \\leq x \\leq ${fm(maxTotal)}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 6: Return question data. Mileage and day count are plain prose; only
-    // x appears in math, so questionText has no bare $<digit>.
+    // STEP 6: Return question data.
     return {
-      questionText: `A model estimates that whales from a certain species travel ${minDaily} to ${maxDaily} miles in the ocean each day during their migration. Based on this model, which inequality represents the estimated total number of miles, $x$, a whale could travel in ${days} days of its migration?`,
+      questionText: s.stem(minDaily, maxDaily, days),
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
