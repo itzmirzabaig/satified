@@ -22,42 +22,56 @@ export const generator_776 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1247): the wrong choices' reasons named no values and did not use the
+  // "Choice X is incorrect because" form, one wrong choice combined two slips at once, the
+  // explanation's numbers sat outside math, and every draw asked about a minimum. Now the stem
+  // gives a minimum or a maximum, the combined slip is replaced by the real slip of using a
+  // strict symbol (which leaves out the minimum or maximum itself), and each reason names its
+  // inequality and its slip.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // "The minimum value of x is `subtract` less than `multiplier` times n"
-    //   -> x >= multiplier*n - subtract
+    // STEP 1: Values. "The minimum (maximum) value of x is c less than k times n"
+    //   -> x >= kn - c (x <= kn - c).
     const multiplier = getRandomInt(4, 10);
     const subtract = getRandomInt(5, 20);
+    const isMin = getRandomInt(0, 1) === 1;
+    const word = isMin ? 'minimum' : 'maximum';
+    const otherWord = isMin ? 'maximum' : 'minimum';
+    const sign = isMin ? '\\geq' : '\\leq';
+    const wrongSign = isMin ? '\\leq' : '\\geq';
+    const strictSign = isMin ? '\\gt' : '\\lt';
+    const direction = isMin ? 'greater' : 'less';
 
-    // STEP 2: Options, tagged by kind so the explanation can reference each
-    // one's post-shuffle letter by identity (never by fixed position).
-    //  correct : x >= multiplier*n - subtract
-    //  wrongSign      : x <= multiplier*n - subtract  (maximum, not minimum)
-    //  reversedLeq    : x <= subtract - multiplier*n  (wrong sign + reversed)
-    //  reversedGeq    : x >= subtract - multiplier*n  (right sign, reversed)
+    const expr = `${multiplier}n - ${subtract}`;
+    const reversed = `${subtract} - ${multiplier}n`;
+
+    // STEP 2: Options. All four differ by value (the symbol or the expression differs).
     const optionsData = [
-      { text: `$x \\geq ${multiplier}n - ${subtract}$`, isCorrect: true, kind: 'correct' },
-      { text: `$x \\leq ${multiplier}n - ${subtract}$`, isCorrect: false, kind: 'wrongSign' },
-      { text: `$x \\leq ${subtract} - ${multiplier}n$`, isCorrect: false, kind: 'reversedLeq' },
-      { text: `$x \\geq ${subtract} - ${multiplier}n$`, isCorrect: false, kind: 'reversedGeq' }
+      { text: `$x ${sign} ${expr}$`, isCorrect: true, reason: '' },
+      { text: `$x ${wrongSign} ${expr}$`, isCorrect: false,
+        reason: `$x ${wrongSign} ${expr}$ uses $${wrongSign}$, which makes $${expr}$ the ${otherWord} value of $x$ rather than the ${word}` },
+      { text: `$x ${sign} ${reversed}$`, isCorrect: false,
+        reason: `$x ${sign} ${reversed}$ subtracts $${multiplier}n$ from $${subtract}$ instead of subtracting $${subtract}$ from $${multiplier}n$` },
+      { text: `$x ${strictSign} ${expr}$`, isCorrect: false,
+        reason: `$x ${strictSign} ${expr}$ leaves out $x = ${expr}$, but $x$ can equal its ${word} value` }
     ];
 
-    // STEP 3: Shuffle and assign letters
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Build explanation. Numbers stay as plain text and only variables
-    // sit inside $...$, so no bare currency-style "$number" can pair up.
-    const explanation = `Choice ${correctOption.letter} is correct. "Minimum value of $x$" means $x$ is at least the expression, so the sign is $\\geq$ (not $\\leq$). "${subtract} less than ${multiplier} times $n$" translates to $${multiplier}n - ${subtract}$ (not $${subtract} - ${multiplier}n$). Therefore $x \\geq ${multiplier}n - ${subtract}$. Choice ${letterOf('wrongSign')} uses $\\leq$, which would describe a maximum rather than a minimum. Choice ${letterOf('reversedLeq')} both uses the wrong sign and reverses the subtraction. Choice ${letterOf('reversedGeq')} has the correct sign but reverses the subtraction.`;
+    // STEP 4: Explanation.
+    const explanation =
+      `Choice ${correctOption.letter} is correct. A number that is $${subtract}$ less than $${multiplier}n$ is found by subtracting $${subtract}$ from $${multiplier}n$, which gives $${expr}$. ` +
+      `Since $${expr}$ is the ${word} value of $x$, $x$ can equal $${expr}$ or be ${direction} than it, so $x ${sign} ${expr}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Return question data
+    // STEP 5: Return question data.
     return {
-      questionText: `The minimum value of $x$ is ${subtract} less than ${multiplier} times another number $n$. Which inequality shows the possible values of $x$?`,
+      questionText: `The ${word} value of $x$ is ${subtract} less than ${multiplier} times another number $n$. Which inequality shows the possible values of $x$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
