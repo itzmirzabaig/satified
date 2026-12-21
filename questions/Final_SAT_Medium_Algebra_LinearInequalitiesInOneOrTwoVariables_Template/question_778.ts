@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 778
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [Simple inequalities y ≤ x and y ≤ -x]
  * - Difficulty factors: [System of inequalities, intersection region identification]
@@ -21,54 +21,106 @@ export const generator_778 = {
     skill: "Linear Inequalities In One Or Two Variables",
     difficulty: "Medium"
   },
-  
+
+  // Fixed (Q1249): the system was always y <= x and y <= -x with the same three wrong
+  // points, (1, 0), (-1, 0) and (0, 1), and the answer was always (0, a negative number);
+  // the stem said "system of inequalities below"; the explanation was a list of lines rather
+  // than sentences, never said which inequality each test belonged to, and had no "Choice X
+  // is incorrect because" reasons. Now the slopes, intercepts and symbols vary, the four
+  // points are drawn from a grid (one satisfies both, one only the first, one only the
+  // second, one neither), the stem says "given", and each reason names its tested values.
   generate: (): QuestionData => {
-    // STEP 1: System is fixed: y ≤ x and y ≤ -x
-    // This creates a "downward V" region below both lines
-    // The solution is the intersection: y ≤ min(x, -x), which means y ≤ -|x|
-    
-    // Generate a correct point in the solution region (y ≤ -|x|)
-    // For x=0, y must be ≤ 0. Choose negative y.
-    const correctY = -getRandomInt(1, 5);
-    const correctX = 0;
-    
-    // Distractor 1: (1, 0) - satisfies y ≤ x but NOT y ≤ -x (0 > -1)
-    const dist1X = 1;
-    const dist1Y = 0;
-    
-    // Distractor 2: (-1, 0) - satisfies y ≤ -x but NOT y ≤ x (0 > -1)
-    const dist2X = -1;
-    const dist2Y = 0;
-    
-    // Distractor 3: (0, 1) - satisfies neither
-    const dist3X = 0;
-    const dist3Y = 1;
-    
-    // STEP 2: Create options with tracking
+    type Ineq = { m: number; b: number; ge: boolean };
+
+    // Right side of y = mx + b as TeX, e.g. "2x - 3", "-x + 4", "x".
+    const lineTex = (q: Ineq) => {
+      const mx = q.m === 1 ? 'x' : q.m === -1 ? '-x' : `${q.m}x`;
+      const bb = q.b === 0 ? '' : q.b > 0 ? ` + ${q.b}` : ` - ${-q.b}`;
+      return `${mx}${bb}`;
+    };
+    // The right side after substituting x = a, e.g. "2(-1) - 3".
+    const subTex = (q: Ineq, a: number) => {
+      const ma = q.m === 1 ? `${a}` : q.m === -1 ? `-(${a})` : `${q.m}(${a})`;
+      const bb = q.b === 0 ? '' : q.b > 0 ? ` + ${q.b}` : ` - ${-q.b}`;
+      return `${ma}${bb}`;
+    };
+    const symTex = (q: Ineq) => (q.ge ? '\\geq' : '\\leq');
+    const ineqTex = (q: Ineq) => `y ${symTex(q)} ${lineTex(q)}`;
+    const rhs = (q: Ineq, a: number) => q.m * a + q.b;
+    // Strictly true (off the boundary line) and strictly false tests.
+    const strictTrue = (q: Ineq, a: number, c: number) => (q.ge ? c > rhs(q, a) : c < rhs(q, a));
+    const strictFalse = (q: Ineq, a: number, c: number) => (q.ge ? c < rhs(q, a) : c > rhs(q, a));
+
+    // STEP 1: System and points.
+    type Pt = { x: number; y: number };
+    let first: Ineq = { m: 1, b: 0, ge: false }, second: Ineq = { m: -1, b: 0, ge: false };
+    let both: Pt[] = [], onlyFirst: Pt[] = [], onlySecond: Pt[] = [], neither: Pt[] = [];
+    do {
+      // One line rises and one falls, so they always cross and all four regions exist.
+      const up: Ineq = { m: getRandomElement([1, 2, 3]), b: getRandomInt(-4, 4), ge: getRandomInt(0, 1) === 1 };
+      const down: Ineq = { m: -getRandomElement([1, 2, 3]), b: getRandomInt(-4, 4), ge: getRandomInt(0, 1) === 1 };
+      [first, second] = getRandomInt(0, 1) === 1 ? [up, down] : [down, up];
+      both = []; onlyFirst = []; onlySecond = []; neither = [];
+      // Points stay off both boundary lines so every test is clearly true or false.
+      for (let x = -5; x <= 5; x++) {
+        for (let y = -5; y <= 5; y++) {
+          const t1 = strictTrue(first, x, y), f1 = strictFalse(first, x, y);
+          const t2 = strictTrue(second, x, y), f2 = strictFalse(second, x, y);
+          if (t1 && t2) both.push({ x, y });
+          else if (t1 && f2) onlyFirst.push({ x, y });
+          else if (f1 && t2) onlySecond.push({ x, y });
+          else if (f1 && f2) neither.push({ x, y });
+        }
+      }
+    } while (!both.length || !onlyFirst.length || !onlySecond.length || !neither.length);
+
+    const pC = getRandomElement(both);
+    const p1 = getRandomElement(onlyFirst);
+    const p2 = getRandomElement(onlySecond);
+    const pN = getRandomElement(neither);
+
+    const pt = (p: Pt) => `(${p.x}, ${p.y})`;
+    // The test of inequality q at point p after simplifying, e.g. "4 \\leq -5".
+    const test = (q: Ineq, p: Pt) => `${p.y} ${symTex(q)} ${rhs(q, p.x)}`;
+    const I1 = ineqTex(first), I2 = ineqTex(second);
+
+    // STEP 2: Options. The four points come from four separate regions, so they are distinct.
     const optionsData = [
-      { text: `$(${dist1X}, ${dist1Y})$`, isCorrect: false },
-      { text: `$(${dist2X}, ${dist2Y})$`, isCorrect: false },
-      { text: `$(${dist3X}, ${dist3Y})$`, isCorrect: false },
-      { text: `$(${correctX}, ${correctY})$`, isCorrect: true }
+      { text: `$${pt(pC)}$`, isCorrect: true, reason: '' },
+      { text: `$${pt(p1)}$`, isCorrect: false,
+        reason: `$${pt(p1)}$ satisfies only the first inequality: $${test(first, p1)}$ is true, but $${test(second, p1)}$ is false` },
+      { text: `$${pt(p2)}$`, isCorrect: false,
+        reason: `$${pt(p2)}$ satisfies only the second inequality: $${test(second, p2)}$ is true, but $${test(first, p2)}$ is false` },
+      { text: `$${pt(pN)}$`, isCorrect: false,
+        reason: `$${pt(pN)}$ satisfies neither inequality, since $${test(first, pN)}$ and $${test(second, pN)}$ are both false` }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Build explanation. Numbers come from the same live variables;
-    // the correct letter comes from the shuffled array. For x=1, -x=-1, so
-    // (1,0) fails y<=-x; for x=-1, -x=1, so (-1,0) fails y<=x; (0,1) fails both;
-    // (0, correctY<0) satisfies both since correctY <= 0 = x = -x.
-    const explanation = `Choice ${correctOption.letter} is correct. Testing each ordered pair in both inequalities:\n\n$(${dist1X}, ${dist1Y})$: satisfies $${dist1Y} \\le ${dist1X}$ but not $${dist1Y} \\le ${-dist1X}$.\n$(${dist2X}, ${dist2Y})$: satisfies $${dist2Y} \\le ${-dist2X}$ but not $${dist2Y} \\le ${dist2X}$.\n$(${dist3X}, ${dist3Y})$: satisfies neither inequality since $${dist3Y} \\le ${dist3X}$ is false.\n$(${correctX}, ${correctY})$: satisfies $${correctY} \\le ${correctX}$ and $${correctY} \\le ${-correctX}$.\n\nTherefore, $(${correctX}, ${correctY})$ is the only pair that satisfies both inequalities.`;
+    // STEP 4: Explanation. Show the substitution, then its value when the two differ.
+    const step = (q: Ineq, p: Pt) => {
+      const sub = subTex(q, p.x);
+      const val = `${rhs(q, p.x)}`;
+      return sub === val
+        ? `$${test(q, p)}$`
+        : `$${p.y} ${symTex(q)} ${sub}$, or $${test(q, p)}$`;
+    };
+    const explanation =
+      `Choice ${correctOption.letter} is correct. A solution to the system must make both inequalities true. ` +
+      `Substituting $x = ${pC.x}$ and $y = ${pC.y}$ into $${I1}$ gives ${step(first, pC)}, which is true. ` +
+      `Substituting the same values into $${I2}$ gives ${step(second, pC)}, which is also true. ` +
+      `So $${pt(pC)}$ is a solution to the system. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Return question data
+    // STEP 5: Return question data.
     return {
-      questionText: `Which of the following ordered pairs $(x, y)$ is a solution to the system of inequalities below?\n\n$y \\le x$\n$y \\le -x$`,
+      questionText: `Which of the following ordered pairs $(x, y)$ is a solution to the given system of inequalities?\n\n$${I1}$\n$${I2}$`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
