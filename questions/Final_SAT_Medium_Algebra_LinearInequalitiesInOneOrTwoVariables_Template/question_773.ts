@@ -23,55 +23,70 @@ export const generator_773 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES).
-    const maxTotal = getRandomInt(100, 200);
-    const ratio = getRandomInt(2, 5); // "at most ratio times"
+    // Fixed (Q1244): it was always azaleas and boxwoods with "no more than" and "at most", so the
+    // answer was always a + b <= N and a <= kb; numbers in the stem, reasons and explanation sat
+    // outside math; and the reasons did not name the wrong inequality they described. Now the
+    // pair of bushes, which bush is compared, and each direction (no more than or at least, at
+    // most or at least) vary, values are typeset, and each reason names its wrong inequality.
+    const pairs = [
+      { p: 'azaleas', v: 'a', q: 'boxwoods', w: 'b' },
+      { p: 'hydrangeas', v: 'h', q: 'junipers', w: 'j' },
+      { p: 'camellias', v: 'c', q: 'gardenias', w: 'g' },
+      { p: 'rhododendrons', v: 'r', q: 'spireas', w: 's' },
+      { p: 'hollies', v: 'h', q: 'boxwoods', w: 'b' },
+    ];
+    const pair = pairs[getRandomInt(0, pairs.length - 1)];
+    // Variables are always listed in the same order (first bush, second bush).
+    const n1 = pair.p, x1 = pair.v, n2 = pair.q, x2 = pair.w;
+    // Which bush is compared to the other.
+    const firstIsSubject = getRandomInt(0, 1) === 1;
+    const subj = firstIsSubject ? { n: n1, x: x1 } : { n: n2, x: x2 };
+    const other = firstIsSubject ? { n: n2, x: x2 } : { n: n1, x: x1 };
 
-    const bush1 = "azaleas";
-    const bush2 = "boxwoods";
+    const total = getRandomInt(100, 200);
+    const ratio = getRandomInt(2, 5);
+    const totalAtMost = getRandomInt(0, 1) === 1;   // "no more than" vs "at least"
+    const ratioAtMost = getRandomInt(0, 1) === 1;   // "at most" vs "at least"
 
-    // STEP 2: Build the four systems. The correct one is a + b <= maxTotal
-    // and a <= ratio*b. Distractors flip the total's inequality sign and/or
-    // reverse the ratio (written as b <= ratio*a so no "$<digit>" appears).
-    // Each option carries its own reason so the explanation is shuffle-safe.
-    const totalLE = `$a + b \\leq ${maxTotal}$`;
-    const totalGE = `$a + b \\geq ${maxTotal}$`;
-    const ratioOK = `$a \\leq ${ratio}b$`;      // azaleas at most ratio times boxwoods
-    const ratioBad = `$b \\leq ${ratio}a$`;     // reversed relationship
+    const totalWords = totalAtMost ? 'no more than' : 'at least';
+    const totalWrongWords = totalAtMost ? 'at least' : 'no more than';
+    const ratioWords = ratioAtMost ? 'at most' : 'at least';
+    const tSym = totalAtMost ? '\\leq' : '\\geq';
+    const tSymBad = totalAtMost ? '\\geq' : '\\leq';
+    const rSym = ratioAtMost ? '\\leq' : '\\geq';
 
+    const sumOK = `${x1} + ${x2} ${tSym} ${total}`;
+    const sumBad = `${x1} + ${x2} ${tSymBad} ${total}`;
+    const ratioOK = `${subj.x} ${rSym} ${ratio}${other.x}`;
+    const ratioBad = `${other.x} ${rSym} ${ratio}${subj.x}`; // comparison reversed
+
+    const sumBadWhy = `$${sumBad}$ means ${totalWrongWords} $${total}$ bushes in total, but there will be ${totalWords} $${total}$ bushes`;
+    const ratioBadWhy = `$${ratioBad}$ says the number of ${other.n} is ${ratioWords} $${ratio}$ times the number of ${subj.n}, which reverses the comparison`;
+
+    // Each option carries its own reason so the explanation stays right after shuffling.
     const optionsData = [
-      { text: `${totalGE}\n${ratioBad}`, isCorrect: false,
-        reason: `uses $\\geq$ for the total, meaning at least ${maxTotal} bushes, and reverses the ratio` },
-      { text: `${totalGE}\n${ratioOK}`, isCorrect: false,
-        reason: `uses $\\geq$ for the total, meaning at least ${maxTotal} bushes, rather than no more than ${maxTotal}` },
-      { text: `${totalLE}\n${ratioBad}`, isCorrect: false,
-        reason: `reverses the ratio, making the number of boxwoods at most ${ratio} times the number of azaleas` },
-      { text: `${totalLE}\n${ratioOK}`, isCorrect: true, reason: '' },
+      { text: `$${sumOK}$\n$${ratioOK}$`, isCorrect: true, reason: '' },
+      { text: `$${sumBad}$\n$${ratioOK}$`, isCorrect: false, reason: sumBadWhy },
+      { text: `$${sumOK}$\n$${ratioBad}$`, isCorrect: false, reason: ratioBadWhy },
+      { text: `$${sumBad}$\n$${ratioBad}$`, isCorrect: false,
+        reason: `$${sumBad}$ means ${totalWrongWords} $${total}$ bushes in total instead of ${totalWords} $${total}$, and $${ratioBad}$ reverses the comparison by making the number of ${other.n} ${ratioWords} $${ratio}$ times the number of ${subj.n}` },
     ];
 
-    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctText = correctOption.text;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Build explanation from live variables and per-option reasons.
-    const distractorSentences = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`)
-      .join(' ');
+    const explanation = `Choice ${correctOption.letter} is correct. The total number of bushes planted is $${x1} + ${x2}$, and there will be ${totalWords} $${total}$ bushes, so $${sumOK}$. The number of ${subj.n}, $${subj.x}$, will be ${ratioWords} $${ratio}$ times the number of ${other.n}, $${other.x}$, so $${ratioOK}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    const explanation = `Choice ${correctOption.letter} is correct. There will be no more than ${maxTotal} total bushes, which is $a + b \\leq ${maxTotal}$. The number of ${bush1} will be at most ${ratio} times the number of ${bush2}, which is $a \\leq ${ratio}b$. ${distractorSentences}`;
-
-    // STEP 5: Return question data.
     return {
-      questionText: `A city employee will plant two types of bushes, ${bush1} and ${bush2}, in a park. There will be no more than ${maxTotal} total bushes planted, and the number of ${bush1} planted will be at most ${ratio} times the number of ${bush2} planted. Which of the following systems of inequalities best represents this situation, where $a$ is the number of ${bush1} that will be planted and $b$ is the number of ${bush2} that will be planted?`,
+      questionText: `A city employee will plant two types of bushes, ${n1} and ${n2}, in a park. There will be ${totalWords} $${total}$ bushes planted in all, and the number of ${subj.n} planted will be ${ratioWords} $${ratio}$ times the number of ${other.n} planted. Which of the following systems of inequalities best represents this situation, where $${x1}$ is the number of ${n1} that will be planted and $${x2}$ is the number of ${n2} that will be planted?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
