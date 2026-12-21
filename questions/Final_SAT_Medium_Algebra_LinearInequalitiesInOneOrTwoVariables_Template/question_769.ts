@@ -32,56 +32,62 @@ export const generator_769 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1240): the three wrong choices were all random ranges entirely below the cutoff,
+  // their reasons named no values and were near copies of each other ("also entirely below",
+  // "well below"), numbers in the explanation were outside math, options used a raw "<" and
+  // the question always asked for a tall species. Now the question asks for either a tall
+  // (more than) or a short (less than) species, each wrong choice is a real slip (a range that
+  // crosses the cutoff, chosen by checking only one bound; a range that stops at the cutoff;
+  // the opposite side of the cutoff), and each reason names its values.
   generate: (): QuestionData => {
-    // STEP 1: Threshold for "tall" and the unit.
-    const threshold = getRandomInt(80, 150);
+    // STEP 1: Cutoff, unit and which kind of species is asked for.
+    const T = getRandomInt(80, 150);
     const unit = getRandomInt(0, 1) === 0 ? 'centimeters' : 'inches';
+    const tall = getRandomInt(0, 1) === 0;
+    const kind = tall ? 'tall' : 'short';
+    const cmpWord = tall ? 'more than' : 'less than';
+    const ineq = (lo: number, hi: number) => `$${lo} \\lt h \\lt ${hi}$`;
 
-    // STEP 2: Correct range — entirely ABOVE the threshold.
-    const correctMin = threshold + getRandomInt(5, 15);
-    const correctMax = correctMin + getRandomInt(30, 60);
+    // STEP 2: Four ranges, built on fixed sides of the cutoff, so their values always differ.
+    let correct: { lo: number; hi: number };
+    let cross: { lo: number; hi: number };     // crosses the cutoff
+    let edge: { lo: number; hi: number };      // stops at the cutoff on the wrong side
+    let opposite: { lo: number; hi: number };  // entirely on the wrong side
+    if (tall) {
+      const cLo = T + getRandomInt(5, 15);
+      correct = { lo: cLo, hi: cLo + getRandomInt(20, 50) };
+      cross = { lo: T - getRandomInt(5, 15), hi: T + getRandomInt(10, 40) };
+      edge = { lo: T - getRandomInt(15, 40), hi: T };
+      const oHi = T - getRandomInt(5, 15);
+      opposite = { lo: oHi - getRandomInt(20, 50), hi: oHi };
+    } else {
+      const cHi = T - getRandomInt(5, 15);
+      correct = { lo: cHi - getRandomInt(20, 50), hi: cHi };
+      cross = { lo: T - getRandomInt(10, 40), hi: T + getRandomInt(5, 15) };
+      edge = { lo: T, hi: T + getRandomInt(15, 40) };
+      const oLo = T + getRandomInt(5, 15);
+      opposite = { lo: oLo, hi: oLo + getRandomInt(20, 50) };
+    }
 
-    // STEP 3: Three wrong ranges — entirely BELOW the threshold. Build them with
-    // a bounded-retry uniqueness guard so no two option strings ever coincide
-    // (the raw ranges for wrong2/wrong3 can overlap).
-    const asText = (mn: number, mx: number) => `$${mn} < h < ${mx}$`;
-    const used = new Set<string>([asText(correctMin, correctMax)]);
-    const wrongs: Array<{ mn: number; mx: number }> = [];
+    // STEP 3: Options with a reason for each wrong choice.
+    const crossReason = tall
+      ? `${ineq(cross.lo, cross.hi)} includes heights between $${cross.lo}$ and $${T}$ ${unit}, which are not more than $${T}$ ${unit}; this range comes from checking only that the upper bound, $${cross.hi}$, is more than $${T}$`
+      : `${ineq(cross.lo, cross.hi)} includes heights between $${T}$ and $${cross.hi}$ ${unit}, which are not less than $${T}$ ${unit}; this range comes from checking only that the lower bound, $${cross.lo}$, is less than $${T}$`;
+    const edgeReason = tall
+      ? `every height in ${ineq(edge.lo, edge.hi)} is less than $${T}$ ${unit}; this range only ends at the cutoff of $${T}$, so it describes heights up to the cutoff rather than heights more than it`
+      : `every height in ${ineq(edge.lo, edge.hi)} is more than $${T}$ ${unit}; this range only starts at the cutoff of $${T}$, so it describes heights past the cutoff rather than heights less than it`;
+    const oppositeReason = tall
+      ? `every height in ${ineq(opposite.lo, opposite.hi)} is less than $${T}$ ${unit}, so this range describes plants shorter than the cutoff, which reverses the meaning of more than`
+      : `every height in ${ineq(opposite.lo, opposite.hi)} is more than $${T}$ ${unit}, so this range describes plants taller than the cutoff, which reverses the meaning of less than`;
 
-    const makeWrong = (loSub: [number, number], hiSub: [number, number]) => {
-      // mn = threshold - (large offset), mx = threshold - (small offset); both < threshold.
-      let tries = 0;
-      while (tries++ < 50) {
-        const mn = threshold - getRandomInt(loSub[0], loSub[1]);
-        const mx = threshold - getRandomInt(hiSub[0], hiSub[1]);
-        if (mn >= mx) continue;              // keep a valid, non-empty range
-        if (mx >= threshold) continue;       // must stay strictly below threshold
-        const t = asText(mn, mx);
-        if (used.has(t)) continue;           // guarantee distinct option strings
-        used.add(t);
-        return { mn, mx };
-      }
-      // Deterministic fallback: nudge downward until unique (still < threshold).
-      let mn = threshold - loSub[1] - wrongs.length * 2;
-      let mx = threshold - hiSub[0] - wrongs.length;
-      while (used.has(asText(mn, mx)) || mn >= mx) { mn -= 1; }
-      used.add(asText(mn, mx));
-      return { mn, mx };
-    };
-
-    wrongs.push(makeWrong([20, 30], [5, 10]));   // just below
-    wrongs.push(makeWrong([40, 60], [15, 25]));  // clearly below
-    wrongs.push(makeWrong([60, 90], [20, 40]));  // well below
-
-    // STEP 4: Options.
     const optionsData = [
-      { text: asText(correctMin, correctMax), isCorrect: true },
-      { text: asText(wrongs[0].mn, wrongs[0].mx), isCorrect: false },
-      { text: asText(wrongs[1].mn, wrongs[1].mx), isCorrect: false },
-      { text: asText(wrongs[2].mn, wrongs[2].mx), isCorrect: false }
+      { text: ineq(correct.lo, correct.hi), isCorrect: true, reason: '' },
+      { text: ineq(cross.lo, cross.hi), isCorrect: false, reason: crossReason },
+      { text: ineq(edge.lo, edge.hi), isCorrect: false, reason: edgeReason },
+      { text: ineq(opposite.lo, opposite.hi), isCorrect: false, reason: oppositeReason }
     ];
 
-    // STEP 5: Shuffle and assign letters.
+    // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
@@ -90,17 +96,17 @@ export const generator_769 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // STEP 6: Explanation — letters from the shuffled array, numbers from live vars.
+    // STEP 5: Explanation.
+    const solution = tall
+      ? `A plant species is tall if its typical height when fully grown is more than $${T}$ ${unit}, so every possible height $h$ must be more than $${T}$. In ${ineq(correct.lo, correct.hi)}, every height $h$ is greater than $${correct.lo}$, and $${correct.lo} \\gt ${T}$. So every possible height is more than $${T}$ ${unit}, and this inequality represents a tall plant species.`
+      : `A plant species is short if its typical height when fully grown is less than $${T}$ ${unit}, so every possible height $h$ must be less than $${T}$. In ${ineq(correct.lo, correct.hi)}, every height $h$ is less than $${correct.hi}$, and $${correct.hi} \\lt ${T}$. So every possible height is less than $${T}$ ${unit}, and this inequality represents a short plant species.`;
     const explanation =
-      `Choice ${correctOption.letter} is correct. A species is classified as tall when its typical fully grown height is more than ${threshold} ${unit}. ` +
-      `For the correct range, every height $h$ is between ${correctMin} and ${correctMax} ${unit}, and both of those values exceed ${threshold}, so the entire range describes a tall species. ` +
-      `Choice ${incorrectOptions[0].letter} is incorrect because every height in that range is less than ${threshold} ${unit}. ` +
-      `Choice ${incorrectOptions[1].letter} is incorrect because that range is also entirely below ${threshold} ${unit}. ` +
-      `Choice ${incorrectOptions[2].letter} is incorrect because that range is well below ${threshold} ${unit}.`;
+      `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 7: Return.
+    // STEP 6: Return.
     return {
-      questionText: `A botanist classifies a species of plant as tall if its typical height when fully grown is more than ${threshold} ${unit}. Each of the following inequalities represents the possible heights $h$, in ${unit}, for a specific plant species when fully grown. Which inequality represents the possible heights $h$, in ${unit}, for a tall plant species?`,
+      questionText: `A botanist classifies a species of plant as ${kind} if its typical height when fully grown is ${cmpWord} ${T} ${unit}. Each of the following inequalities represents the possible heights $h$, in ${unit}, for a specific plant species when fully grown. Which inequality represents the possible heights $h$, in ${unit}, for a ${kind} plant species?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
