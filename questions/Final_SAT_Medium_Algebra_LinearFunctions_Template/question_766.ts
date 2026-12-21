@@ -24,23 +24,34 @@ export const generator_766 = {
 
   generate: (): QuestionData => {
     // STEP 1: Generate random values.
-    // Hourly rate (slope): 15-40. One-time fee (y-intercept): 40-80.
-    const hourlyRate = getRandomInt(15, 40);
-    const fee = getRandomInt(40, 80);
+    // FIX: before, the rate was 15-40 dollars per hour (too low for an
+    // electrician) and the fee 40-80, so neither could be read from a graph
+    // with labels every 50. Now the rate is 50, 75 or 100 dollars per hour and
+    // the fee 50, 100 or 150 dollars, so (0, fee) and (4, total) sit on gridlines.
+    const hourlyRate = getRandomElement([50, 75, 100]);
+    const fee = getRandomElement([50, 100, 150]);
     const maxX = 4; // graph domain 0..maxX hours
+    const top = hourlyRate * maxX + fee; // charge at x = maxX
+    const oneHour = hourlyRate + fee;    // charge at x = 1
+
+    // FIX: before, it was always an electrician and always asked for the slope,
+    // and the stem said "one-time fee", a hyphenated compound; now it says "fixed fee",
+    // the worker changes, and it asks for the slope or the y-intercept.
+    const pro = getRandomElement([
+      { name: 'electrician', a: 'an' },
+      { name: 'plumber', a: 'a' }
+    ]);
+    const ask = getRandomElement(['slope', 'intercept']);
 
     // STEP 2: Build the SVG line graph for y = hourlyRate * x + fee.
-    // The drawn line matches the question's model for every draw: it starts at
-    // (0, fee) and rises with slope = hourlyRate.
-    const width = 450;
-    const height = 260;
-    const margin = { top: 20, right: 30, bottom: 40, left: 55 };
+    const width = 460;
+    const height = 320;
+    const margin = { top: 20, right: 30, bottom: 45, left: 60 };
     const graphWidth = width - margin.left - margin.right;
     const graphHeight = height - margin.top - margin.bottom;
 
-    const yMaxData = hourlyRate * maxX + fee; // top of the line at x = maxX
-    // Round the y-axis top up to a clean multiple of 50 above the data.
-    const yMax = Math.ceil((yMaxData + 20) / 50) * 50;
+    // Y-axis top: the next multiple of 50 above the line's highest point.
+    const yMax = top + 50;
 
     const getX = (x: number) => margin.left + (x / maxX) * graphWidth;
     const getY = (y: number) => margin.top + graphHeight - (y / yMax) * graphHeight;
@@ -61,11 +72,11 @@ export const generator_766 = {
       xLabels += `<text x="${gx}" y="${height - margin.bottom + 18}" text-anchor="middle" font-size="11" fill="currentColor">${h}</text>`;
     }
 
-    // The line from (0, fee) to (maxX, hourlyRate*maxX + fee).
+    // The line from (0, fee) to (maxX, top).
     const x0 = getX(0), y0 = getY(fee);
-    const x1 = getX(maxX), y1 = getY(yMaxData);
+    const x1 = getX(maxX), y1 = getY(top);
 
-    const svgContent = `<div style="width:100%;max-width:${width}px;margin:0 auto;"><svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;font-family:sans-serif;user-select:none;">
+    const svgContent = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;font-family:sans-serif;user-select:none;">
       <rect width="${width}" height="${height}" fill="transparent"/>
       ${gridLines}
       ${xLabels}
@@ -79,12 +90,26 @@ export const generator_766 = {
     </svg></div>`;
 
     // STEP 3: Create options.
-    const optionsData = [
-      { text: `The electrician's hourly rate`, isCorrect: true },
-      { text: `The electrician's one-time fee`, isCorrect: false, reason: "describes the y-intercept of the graph, not the slope" },
-      { text: `The maximum amount that the electrician charges`, isCorrect: false, reason: "describes a single point on the graph, not its rate of change" },
-      { text: `The total amount that the electrician charges`, isCorrect: false, reason: "describes the value of the function, not the slope" }
-    ];
+    // FIX: before, the reasons named no values, and "the total amount" choice
+    // was vague; now each wrong choice is a real slip whose reason names its value.
+    const rateText = `The ${pro.name}'s hourly rate`;
+    const feeText = `The ${pro.name}'s fixed fee`;
+    const oneHourText = `The total amount that the ${pro.name} charges for $1$ hour of work`;
+    const maxText = `The maximum amount that the ${pro.name} charges`;
+
+    const optionsData = ask === 'slope'
+      ? [
+          { text: rateText, isCorrect: true, reason: '' },
+          { text: feeText, isCorrect: false, reason: `the fixed fee, $${fee}$ dollars, is the $y$-intercept of the graph, the charge for $0$ hours of work, not the slope` },
+          { text: oneHourText, isCorrect: false, reason: `the total charge for $1$ hour of work is $${oneHour}$ dollars, the charge where $x = 1$, which includes the fixed fee and is not the increase per hour` },
+          { text: maxText, isCorrect: false, reason: `the graph keeps rising by $${hourlyRate}$ dollars for each additional hour, so it shows no maximum charge; $${top}$ dollars is only the charge at the last point shown, $${maxX}$ hours` }
+        ]
+      : [
+          { text: feeText, isCorrect: true, reason: '' },
+          { text: rateText, isCorrect: false, reason: `the hourly rate, $${hourlyRate}$ dollars per hour, is the slope of the graph, the increase in the charge for each additional hour, not the $y$-intercept` },
+          { text: oneHourText, isCorrect: false, reason: `$${oneHour}$ dollars is the total charge for $1$ hour of work, the charge where $x = 1$, but the $y$-intercept is the charge where $x = 0$` },
+          { text: maxText, isCorrect: false, reason: `the $y$-intercept, $${fee}$ dollars, is the smallest charge on the graph, not the largest; the charge rises to $${top}$ dollars at $${maxX}$ hours` }
+        ];
 
     // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -93,16 +118,22 @@ export const generator_766 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
+    const feature = ask === 'slope' ? 'slope' : '$y$-intercept';
+    const solution = ask === 'slope'
+      ? `The graph passes through the points $(0, ${fee})$ and $(${maxX}, ${top})$. Over these $${maxX}$ hours the charge rises from $${fee}$ to $${top}$ dollars, so the slope is $\\frac{${top} - ${fee}}{${maxX}} = ${hourlyRate}$. The slope is the increase in the total charge, in dollars, for each additional hour of work. The fixed fee is charged only once, so the amount added for each hour is the hourly rate. So the slope, $${hourlyRate}$, is the ${pro.name}'s hourly rate of \\$${hourlyRate} per hour.`
+      : `The $y$-intercept is the point where $x = 0$, which is $(0, ${fee})$. It gives the total charge, $${fee}$ dollars, for $0$ hours of work. The only part of the charge that does not depend on the number of hours is the fixed fee, so the $y$-intercept, $${fee}$, is the ${pro.name}'s fixed fee of \\$${fee}.`;
+
     // STEP 5: Return question data. Currency escaped as \$ throughout.
+    // FIX: the explanation gave no steps from the graph and its reasons named
+    // no values; now it reads the points off the graph and each reason names a value.
     return {
-      questionText: `The graph represents the total charge, in dollars, by an electrician for $x$ hours of work. The electrician charges a one-time fee plus an hourly rate. What is the best interpretation of the slope of the graph?`,
+      questionText: `The graph represents the total charge, in dollars, by ${pro.a} ${pro.name} for $x$ hours of work. The ${pro.name} charges a fixed fee plus an hourly rate. What is the best interpretation of the ${feature} of the graph?`,
       figureCode: svgContent,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `The electrician's hourly rate`,
-      explanation: `Choice ${correctLetter} is correct. In a linear model $y = mx + b$, the slope $m$ is the rate of change of the total charge with respect to the number of hours. Here that rate is the additional cost per hour, which is the hourly rate of \\$${hourlyRate} per hour. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
