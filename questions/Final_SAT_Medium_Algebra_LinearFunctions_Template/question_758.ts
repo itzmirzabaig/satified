@@ -22,54 +22,88 @@ export const generator_758 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1229): the stem said "the table above"; the wrong choices were the answer minus 1,
+  // plus 1 and plus 2 with reasons like "it computation error" (no real slips, broken grammar,
+  // no values); the explanation left "y-intercept" and its value outside math, could show
+  // "+ 0", and wrapped positive numbers in parentheses; the table and choices were not typeset;
+  // and every draw used f, x = 0, 2, 6, a positive slope and asked for f(3). Now the function
+  // name, the x values, their spacing, the slope sign and the asked input vary, the table and
+  // choices are typeset, and each wrong choice is a real slip whose reason names its value.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // Slope: 2-5
-    const m = getRandomInt(2, 5);
-    // Intercept: -5 to 5
-    const b = getRandomInt(-5, 5);
-    // x values in table: 0, step, 3*step
-    const step = 2;
-    const x1 = 0;
-    const x2 = step;
-    const x3 = 3 * step;
-    // Target x for question
-    const targetX = step + 1; // Between x2 and x3
-    
-    // STEP 2: Calculate table values
-    const y1 = m * x1 + b;
-    const y2 = m * x2 + b;
-    const y3 = m * x3 + b;
-    const targetY = m * targetX + b;
-    
-    // STEP 3: Build table
-    const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">x</th><th style="border: 1px solid currentColor; padding: 8px;">f(x)</th></tr></thead><tbody><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x1}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y1}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x2}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y2}</td></tr><tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x3}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${y3}</td></tr></tbody></table>`;
-    
-    // STEP 4: Create options
-    const optionsData = [
-      { text: (targetY - 1).toString(), isCorrect: false, reason: "off by one error" },
-      { text: targetY.toString(), isCorrect: true },
-      { text: (targetY + 1).toString(), isCorrect: false, reason: "computation error" },
-      { text: (targetY + 2).toString(), isCorrect: false, reason: "computation error" }
-    ];
-    
-    // STEP 5: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 6: Return question data
-    return {
-      questionText: `Some values of the linear function $f$ are shown in the table above. What is the value of $f(${targetX})$? ${tableCode}`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: targetY.toString(),
-      explanation: `Choice ${correctLetter} is correct. The slope is $\\frac{${y2} - (${y1})}{${x2} - ${x1}} = \\frac{${y2 - y1}}{${step}} = ${m}$. The y-intercept is ${y1}. So $f(x) = ${m}x ${b >= 0 ? '+' : '-'} ${Math.abs(b)}$. Thus $f(${targetX}) = ${m}(${targetX}) ${b >= 0 ? '+' : '-'} ${Math.abs(b)} = ${targetY}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+    const p = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+    const term = (c: number) => (c < 0 ? ` - ${-c}` : ` + ${c}`);
+
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const fn = getRandomElement(['f', 'g', 'h']);
+      const m = getRandomElement([1, 1, -1]) * getRandomInt(2, 6);
+      const b = getRandomElement([1, -1]) * getRandomInt(1, 9);
+      // Spacing of 2 or 3 so that forgetting to divide by the change in x is a real slip.
+      const d = getRandomInt(2, 3);
+      const x1 = getRandomElement([0, 0, -2, -1, 1, 2, 3]);
+      const xs = [x1, x1 + d, x1 + 2 * d];
+      const ys = xs.map(x => m * x + b);
+      if (ys.some(y => y === 0 || Math.abs(y) > 60)) continue;
+      // When x = 0 is in the table, b is read from it directly.
+      const hasZero = xs.includes(0);
+
+      // Asked input: an integer near the table that is not in it and is not 0.
+      const candidates: number[] = [];
+      for (let x = x1 + 1; x <= x1 + 2 * d + 3; x++) if (!xs.includes(x) && x !== 0) candidates.push(x);
+      const t = getRandomElement(candidates);
+      const answer = m * t + b;
+
+      // Slope rows: the first two, or the second and third when the first row is x = 0 (avoids "- 0").
+      const r = x1 === 0 ? 1 : 0;
+      const [xA, xB] = [xs[r], xs[r + 1]];
+      const [yA, yB] = [ys[r], ys[r + 1]];
+      const [x0, y0] = [xs[0], ys[0]];
+      const dy = yB - yA;                       // m * d
+      const P = m * x0;
+
+      const noDivide = y0 + dy * (t - x0);      // used the change in f(x) per row as the slope
+      const noConst = m * t;                    // left out the constant term
+      const third = !hasZero
+        ? { value: m * t + y0,                  // used the first table value as the constant term
+            reason: `$${m * t + y0}$ results from using $${y0}$, the value of $${fn}(x)$ in the first row of the table, as the constant term, but the constant term is the value of $${fn}(x)$ when $x = 0$, which is $${b}$` }
+        : { value: -m * t + b,                  // slope with the wrong sign
+            reason: `$${-m * t + b}$ results from using $${-m}$ as the slope, which has the wrong sign and comes from subtracting the values of $${fn}(x)$ in one order and the values of $x$ in the other order` };
+
+      const optionsData = [
+        { value: answer, isCorrect: true, reason: '' },
+        { value: noDivide, isCorrect: false,
+          reason: `$${noDivide}$ results from using $${dy}$, the change in $${fn}(x)$ from one row to the next, as the slope, but the change in $x$ between rows is $${d}$, so the slope is $\\frac{${dy}}{${d}} = ${m}$` },
+        { value: noConst, isCorrect: false,
+          reason: `$${noConst}$ is $${m}(${t})$, which leaves out the constant term, $${b}$` },
+        { value: third.value, isCorrect: false, reason: third.reason }
+      ].map(o => ({ ...o, text: `$${o.value}$` }));
+      if (new Set(optionsData.map(o => o.value)).size < 4) continue;
+
+      const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+      const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;"><thead><tr><th style="${cell}">$x$</th><th style="${cell}">$${fn}(x)$</th></tr></thead><tbody>` +
+        xs.map((x, i) => `<tr><td style="${cell}">$${x}$</td><td style="${cell}">$${ys[i]}$</td></tr>`).join('') +
+        `</tbody></table>`;
+
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+      const slopeStep = `Write $${fn}(x) = mx + b$, where $m$ is the slope and $b$ is a constant. The slope is the change in $${fn}(x)$ divided by the change in $x$. Using the ${r === 0 ? 'first two rows' : 'second and third rows'} of the table, $m = \\frac{${yB} - ${p(yA)}}{${xB} - ${p(xA)}} = \\frac{${dy}}{${d}} = ${m}$.`;
+      const constStep = hasZero
+        ? ` The table shows that $${fn}(0) = ${b}$, so $b = ${b}$.`
+        : ` Substituting $${m}$ for $m$ and the first row, $x = ${x0}$ and $${fn}(x) = ${y0}$, gives $${y0} = ${m}(${x0}) + b$, or $${y0} = ${P} + b$, so $b = ${y0} ${P < 0 ? '+' : '-'} ${Math.abs(P)} = ${b}$.`;
+      const evalStep = ` Therefore, $${fn}(x) = ${m}x${term(b)}$, and $${fn}(${t}) = ${m}(${t})${term(b)} = ${m * t}${term(b)} = ${answer}$.`;
+
+      return {
+        questionText: `The table shows three values of $x$ and their corresponding values of $${fn}(x)$ for the linear function $${fn}$. What is the value of $${fn}(${t})$? ${tableCode}`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. ${slopeStep}${constStep}${evalStep} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_758: no valid draw');
   }
 };
