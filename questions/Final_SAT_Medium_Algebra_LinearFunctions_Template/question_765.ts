@@ -24,10 +24,11 @@ export const generator_765 = {
 
   generate: (): QuestionData => {
     // STEP 1: Generate random values.
-    // Denominator 3-6; numerator is a proper-fraction numerator (1..denom-1)
-    // so the fraction is always a genuine proper fraction (never n/n = 1).
-    const denom = getRandomInt(3, 6);
-    const num = getRandomInt(1, denom - 1);
+    // FIX: before, the fraction could be unreduced (2/4, 3/6, 2/6), which the
+    // SAT never prints; now only reduced proper fractions are used, and none
+    // above 3/4 so the share of pay saved stays believable.
+    const fractions: [number, number][] = [[1, 3], [2, 3], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [1, 6]];
+    const [num, denom] = getRandomElement(fractions);
     // Weeks: 6-12.
     const weeks = getRandomInt(6, 12);
 
@@ -37,18 +38,51 @@ export const generator_765 = {
     const maxMult = Math.floor(250 / denom);
     const weeklyEarnings = getRandomInt(minMult, maxMult) * denom;
 
-    // STEP 3: Calculate answer (all integer by construction).
+    // STEP 3: Calculate values (all integer by construction).
     const weeklySavings = (num * weeklyEarnings) / denom; // integer
     const totalSavings = weeklySavings * weeks;           // integer
 
+    // FIX: totals of 1,000 or more had no comma; m() is for math, t() for plain text.
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const t = (n: number) => n.toLocaleString('en-US');
+    const frac = `\\frac{${num}}{${denom}}`;
+    // Reciprocal for the earnings step; written as a whole number when num is 1 (never 3/1).
+    const recip = num === 1 ? `${denom}` : `\\frac{${denom}}{${num}}`;
+
+    // FIX: before, it always asked for the total saved; now it asks for the
+    // total saved, the number of weeks, or the weekly earnings.
+    const ask = getRandomElement(['total', 'weeks', 'earnings']);
+
     // STEP 4: Return question data. Currency is always written as \$ so
     // MathJax never pairs a bare $ with the $...$ math delimiters.
+    // FIX: the explanation did not start with "The correct answer is N." and
+    // its numbers were outside math; now it does and they are typeset.
+    if (ask === 'weeks') {
+      return {
+        questionText: `A worker saves $${frac}$ of the \\$${weeklyEarnings} they earn each week from their job. If the worker continues to save at this rate, how many weeks will it take the worker to save a total of \\$${t(totalSavings)}?`,
+        figureCode: null,
+        options: [],
+        correctAnswer: weeks.toString(),
+        explanation: `The correct answer is ${weeks}. Each week the worker saves $${frac}$ of \\$${weeklyEarnings}, which is $${frac} \\times ${weeklyEarnings} = ${weeklySavings}$ dollars. Dividing the total by the amount saved each week gives $${m(totalSavings)} \\div ${weeklySavings} = ${weeks}$. So it takes the worker $${weeks}$ weeks to save \\$${t(totalSavings)}.`
+      };
+    }
+
+    if (ask === 'earnings') {
+      return {
+        questionText: `A worker earns the same amount of money each week from their job and saves $${frac}$ of it. After ${weeks} weeks, the worker has saved a total of \\$${t(totalSavings)}. How much money, in dollars, does the worker earn each week?`,
+        figureCode: null,
+        options: [],
+        correctAnswer: weeklyEarnings.toString(),
+        explanation: `The correct answer is ${weeklyEarnings}. The worker saves \\$${t(totalSavings)} in $${weeks}$ weeks, so each week the worker saves $${m(totalSavings)} \\div ${weeks} = ${weeklySavings}$ dollars. Let $e$ be the amount, in dollars, the worker earns each week. Then $${frac}e = ${weeklySavings}$. Multiplying both sides by $${recip}$ gives $e = ${weeklySavings} \\times ${recip} = ${weeklyEarnings}$. So the worker earns \\$${weeklyEarnings} each week.`
+      };
+    }
+
     return {
-      questionText: `A worker saves $\\frac{${num}}{${denom}}$ of the \\$${weeklyEarnings} they earn each week from their job. If the worker continues to save at this rate, how much money, in dollars, will they save in ${weeks} weeks?`,
+      questionText: `A worker saves $${frac}$ of the \\$${weeklyEarnings} they earn each week from their job. If the worker continues to save at this rate, how much money, in dollars, will they save in ${weeks} weeks?`,
       figureCode: null,
       options: [],
       correctAnswer: totalSavings.toString(),
-      explanation: `Each week the worker saves $\\frac{${num}}{${denom}}$ of \\$${weeklyEarnings}, which is $\\frac{${num}}{${denom}} \\times ${weeklyEarnings} = ${weeklySavings}$ dollars per week. Over ${weeks} weeks, the total saved is $\\frac{${num}}{${denom}} \\times ${weeklyEarnings} \\times ${weeks} = ${totalSavings}$ dollars. Therefore, the worker saves \\$${totalSavings}.`
+      explanation: `The correct answer is ${t(totalSavings)}. Each week the worker saves $${frac}$ of \\$${weeklyEarnings}, which is $${frac} \\times ${weeklyEarnings} = ${weeklySavings}$ dollars. Over $${weeks}$ weeks, the total saved is $${weeklySavings} \\times ${weeks} = ${m(totalSavings)}$ dollars. So the worker saves \\$${t(totalSavings)} in $${weeks}$ weeks.`
     };
   }
 };
