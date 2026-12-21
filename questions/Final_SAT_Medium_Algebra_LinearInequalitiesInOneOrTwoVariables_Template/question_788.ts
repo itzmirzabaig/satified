@@ -13,21 +13,11 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [HTML Table inside each option]
  *
  * FIXED / REBUILT:
- * - correctAnswer now equals the correct option's exact text (the table HTML),
- *   like sibling question_786. The old code answered "Table D" while the option
- *   text was "Table D\n<table html>", so nothing matched -> CORRECT_MISMATCH.
- * - Removed the baked-in "Table A/B/C/D" labels: a fixed label is meaningless
- *   once options are shuffled. The choice letter now comes only from the shuffle.
- * - Rebuilt the y-value construction so EXACTLY ONE table satisfies the strict
- *   inequality for every draw. A row (x, y) satisfies ax - y > c iff y < ax - c
- *   (= y < threshold). The old distractors could all-satisfy for large a (e.g.
- *   the "increasing" table), producing two correct answers; the new four kinds
- *   (all-below / all-on / all-above / mixed) are provably single-answer and
- *   pairwise distinct every draw.
- * - Answer-first thresholds keep every y a small positive integer (no floats),
- *   and a*x1 >= 60 > threshold1 keeps the constant c strictly positive.
- * - Given inequality kept as display math opening on the coefficient (only
- *   $<digit>, no bare $<letter>) -> clears DOLLAR_RISK.
+ * - correctAnswer equals the correct option's exact text (the table HTML).
+ * - Removed the baked-in "Table A/B/C/D" labels; the choice letter comes only
+ *   from the shuffle.
+ * - Answer-first thresholds keep every y a small positive integer, and
+ *   a*x1 >= 60 > threshold1 + 5 keeps the constant c and every y positive.
  */
 
 export const generator_788 = {
@@ -40,82 +30,92 @@ export const generator_788 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Answer-first design. Pick a, the x-values, and the threshold at x1;
-    // derive the constant so ax - y > c <=> y < (ax - c) = threshold.
-    const a = getRandomInt(2, 5);          // coefficient of x
-    const x1 = getRandomInt(30, 50);       // moderate x, keeps c positive
-    const x2 = x1 + getRandomInt(1, 3);
-    const x3 = x2 + getRandomInt(1, 3);
-    const threshold1 = getRandomInt(15, 35); // y-boundary at x1 (positive, small)
+    // Fixed (Q1259): the explanation used the undefined letters a and c ("ax - y > c"), left
+    // x, y and the numbers outside math, said "fails because" instead of "is incorrect
+    // because", and two reasons named no values; two wrong tables were the same slip (a row on
+    // the boundary); the table values were not typeset; and every draw used the symbol >. Now
+    // the symbol (> or <) varies, the tables are typeset, and each wrong table is one real slip
+    // (a row on the boundary, not reversing the symbol when multiplying by -1, or checking only
+    // the first row) whose reason names the values that fail.
+    let a = 2, constant = 0, greater = true;
+    let xs: number[] = [], ts: number[] = [];
+    let tables: number[][] = [];
+    let eqRow = 0, badRow = 0;
+    for (let tries = 0; tries < 200; tries++) {
+      // STEP 1: Answer-first design. y-boundary t = a*x - c at each x.
+      a = getRandomInt(2, 5);
+      const x1 = getRandomInt(30, 50);
+      const x2 = x1 + getRandomInt(1, 3);
+      const x3 = x2 + getRandomInt(1, 3);
+      xs = [x1, x2, x3];
+      const threshold1 = getRandomInt(15, 35);
+      constant = a * x1 - threshold1; // >= 60 - 35 = 25 > 0
+      ts = xs.map(x => a * x - constant);
+      greater = getRandomInt(0, 1) === 1;
+      // a*x - y > c  <=>  y < t (solutions below);  a*x - y < c  <=>  y > t (solutions above)
+      const s = greater ? -1 : 1;
+      const good = (i: number) => ts[i] + s * getRandomInt(1, 5);
+      const wrong = (i: number) => ts[i] - s * getRandomInt(1, 5);
+      // Correct table: every row on the solution side.
+      const correct = [good(0), good(1), good(2)];
+      // Slip 1: one row on the boundary (treats the strict symbol as including equality).
+      eqRow = getRandomInt(0, 2);
+      const onLine = [0, 1, 2].map(i => (i === eqRow ? ts[i] : good(i)));
+      // Slip 2: every row on the other side (did not reverse the symbol after multiplying by -1).
+      const reversed = [wrong(0), wrong(1), wrong(2)];
+      // Slip 3: the first row works, a later row does not (checked only the first row).
+      badRow = getRandomInt(1, 2);
+      const firstOnly = [0, 1, 2].map(i => (i === badRow ? wrong(i) : good(i)));
+      tables = [correct, onLine, reversed, firstOnly];
+      if (new Set(tables.map(t => t.join(','))).size === 4) break;
+    }
 
-    // c = a*x1 - threshold1. Since a*x1 >= 2*30 = 60 and threshold1 <= 35,
-    // c >= 25 > 0 for every draw.
-    const constant = a * x1 - threshold1;
+    const sym = greater ? '\\gt' : '\\lt';
+    const solSym = greater ? '\\lt' : '\\gt';   // symbol in the solved form y ? ax - c
+    const cmp = greater ? 'greater than' : 'less than';
+    const yWord = greater ? 'less' : 'greater';  // solutions have y less (or greater) than t
+    const ineq = `${a}x - y ${sym} ${constant}`;
+    const value = (i: number, y: number) => a * xs[i] - y;
+    const boundaryCalc = (i: number) => `${a}(${xs[i]}) - ${constant} = ${ts[i]}`;
 
-    // Boundary (largest y still failing) at each x: y must be < threshold_i.
-    const threshold2 = a * x2 - constant; // = threshold1 + a*(x2 - x1)
-    const threshold3 = a * x3 - constant;
-
-    // STEP 2: Build the four y-triples. Margins are small positive integers, so
-    // every y stays a positive integer.
-    // correct: every y strictly below its threshold  -> ALL satisfy
-    const yCorrect = [
-      threshold1 - getRandomInt(1, 5),
-      threshold2 - getRandomInt(1, 5),
-      threshold3 - getRandomInt(1, 5)
-    ];
-    // on: every y exactly on its threshold -> ax - y = c, fails the strict ">"
-    const yOn = [threshold1, threshold2, threshold3];
-    // above: every y strictly above its threshold -> ALL fail
-    const yAbove = [
-      threshold1 + getRandomInt(1, 5),
-      threshold2 + getRandomInt(1, 5),
-      threshold3 + getRandomInt(1, 5)
-    ];
-    // mixed: first and last satisfy, middle sits on the boundary -> not ALL satisfy
-    const yMixed = [
-      threshold1 - getRandomInt(1, 5),
-      threshold2,
-      threshold3 - getRandomInt(1, 5)
-    ];
-
-    // STEP 3: Table builder (identical structure for all four; only y changes).
-    const buildTable = (r1: number, r2: number, r3: number) =>
-      `<table style="border-collapse: collapse; margin: 10px auto;"><thead><tr><th style="border: 1px solid currentColor; padding: 8px;">x</th><th style="border: 1px solid currentColor; padding: 8px;">y</th></tr></thead><tbody>` +
-      `<tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x1}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${r1}</td></tr>` +
-      `<tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x2}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${r2}</td></tr>` +
-      `<tr><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${x3}</td><td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${r3}</td></tr>` +
+    // STEP 2: Table builder (headers and values typeset).
+    const cellTh = 'border: 1px solid currentColor; padding: 8px;';
+    const cellTd = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
+    const buildTable = (ys: number[]) =>
+      `<table style="border-collapse: collapse; margin: 10px auto;"><thead><tr>` +
+      `<th style="${cellTh}">$x$</th><th style="${cellTh}">$y$</th></tr></thead><tbody>` +
+      xs.map((x, i) => `<tr><td style="${cellTd}">$${x}$</td><td style="${cellTd}">$${ys[i]}$</td></tr>`).join('') +
       `</tbody></table>`;
 
-    // STEP 4: Options. Text is the table itself; letter comes only from shuffle.
+    const [correct, onLine, reversed, firstOnly] = tables;
     const optionsData = [
-      { text: buildTable(yCorrect[0], yCorrect[1], yCorrect[2]), isCorrect: true,  kind: 'correct' as const, rows: yCorrect },
-      { text: buildTable(yOn[0], yOn[1], yOn[2]),               isCorrect: false, kind: 'on'      as const, rows: yOn },
-      { text: buildTable(yAbove[0], yAbove[1], yAbove[2]),      isCorrect: false, kind: 'above'   as const, rows: yAbove },
-      { text: buildTable(yMixed[0], yMixed[1], yMixed[2]),      isCorrect: false, kind: 'mixed'   as const, rows: yMixed }
+      { text: buildTable(correct), isCorrect: true, reason: '' },
+      { text: buildTable(onLine), isCorrect: false,
+        reason: `at $x = ${xs[eqRow]}$ its value $y = ${onLine[eqRow]}$ equals the boundary value, so $${a}(${xs[eqRow]}) - ${onLine[eqRow]} = ${constant}$, which is not ${cmp} $${constant}$ because the symbol $${sym}$ does not include equality` },
+      { text: buildTable(reversed), isCorrect: false,
+        reason: `every $y$ in it is ${greater ? 'greater' : 'less'} than its boundary value (for example, $${reversed[0]} ${sym} ${ts[0]}$ at $x = ${xs[0]}$), which comes from not reversing the symbol when multiplying both sides by $-1$ and using $y ${sym} ${a}x - ${constant}$` },
+      { text: buildTable(firstOnly), isCorrect: false,
+        reason: `only some of its rows work: at $x = ${xs[0]}$, $${a}(${xs[0]}) - ${firstOnly[0]} = ${value(0, firstOnly[0])}$, which is ${cmp} $${constant}$, but at $x = ${xs[badRow]}$, $${a}(${xs[badRow]}) - ${firstOnly[badRow]} = ${value(badRow, firstOnly[badRow])}$, which is not; choosing it comes from checking only the first row` }
     ];
 
-    // STEP 5: Shuffle and assign letters
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const onOption = shuffledOptions.find(o => o.kind === 'on')!;
-    const aboveOption = shuffledOptions.find(o => o.kind === 'above')!;
-    const mixedOption = shuffledOptions.find(o => o.kind === 'mixed')!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 6: Explanation. All numbers come from the same live variables. Math
-    // segments open on a digit; the variables x and y stay in prose, so no field
-    // carries both $<digit> and $<letter>.
-    const explanation = `Choice ${correctOption.letter} is correct. A pair (x, y) is a solution only when ax - y > c, that is, when y is strictly less than $${a}x - ${constant}$. Evaluating that boundary gives ${threshold1} at x = ${x1}, ${threshold2} at x = ${x2}, and ${threshold3} at x = ${x3}. In Choice ${correctOption.letter} every y-value is strictly below its boundary ($${correctOption.rows[0]} < ${threshold1}$, $${correctOption.rows[1]} < ${threshold2}$, $${correctOption.rows[2]} < ${threshold3}$), so all three pairs satisfy the inequality. Choice ${onOption.letter} fails because each y equals its boundary value exactly, and the inequality is strict. Choice ${aboveOption.letter} fails because every y is greater than its boundary value. Choice ${mixedOption.letter} fails because at x = ${x2} the value y = ${mixedOption.rows[1]} equals the boundary rather than falling below it.`;
+    // STEP 4: Explanation (all values live and typeset).
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Subtracting $${a}x$ from both sides of $${ineq}$ gives $-y ${sym} ${constant} - ${a}x$, and multiplying both sides by $-1$ reverses the symbol, so $y ${solSym} ${a}x - ${constant}$. ` +
+      `Substituting each value of $x$ into $${a}x - ${constant}$ gives the boundary value of $y$: $${boundaryCalc(0)}$, $${boundaryCalc(1)}$, and $${boundaryCalc(2)}$. ` +
+      `A point is a solution only if its $y$ is ${yWord} than its boundary value. In choice ${correctOption.letter}, $${correct[0]} ${solSym} ${ts[0]}$, $${correct[1]} ${solSym} ${ts[1]}$, and $${correct[2]} ${solSym} ${ts[2]}$, so every row is a solution. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 7: Return question data. The given inequality is display math opening
-    // on the coefficient; x and y in the prose are plain letters (no $), so the
-    // field has no bare $<letter> to pair with the $<digit>.
+    // STEP 5: Return question data.
     return {
-      questionText: `$$${a}x - y > ${constant}$$ For which of the following tables are all the values of x and their corresponding values of y solutions to the given inequality?`,
+      questionText: `For which of the following tables are all the values of $x$ and their corresponding values of $y$ solutions to the given inequality $${ineq}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
