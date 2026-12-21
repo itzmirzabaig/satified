@@ -1,4 +1,4 @@
-import { getRandomInt } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -30,28 +30,54 @@ export const generator_762 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1233): the explanation did not start with "The correct answer is N.", and every draw
+  // used the name f, the form k(x - 1), the given value f(5) and asked for f(10), so the answer
+  // was always 10 plus 9 times k. Now the function name, the number subtracted inside k( ), the
+  // given input and the asked input vary, and it asks either for a function value or for the
+  // input that gives a stated value. The explanation starts with the answer.
   generate: (): QuestionData => {
     // STEP 1: Generate random values (answer-first, all integers)
-    // f(x) = a*x + k*(x - 1), with a and k positive integers.
+    // f(x) = a*x + k*(x - c), with a, k and c positive integers.
+    const fn = getRandomElement(['f', 'g', 'h']);
     const a = getRandomInt(3, 6);       // leading coefficient (3..6)
-    const k = getRandomInt(2, 7);       // constant multiplier (2..7)
-    const knownPoint = 5;
-    const evalPoint = 10;
+    const k = getRandomInt(2, 7);       // the constant to find (2..7)
+    const c = getRandomInt(1, 3);       // number subtracted inside k( )
+    const p = c + getRandomInt(2, 5);   // given input, so p - c is 2..5
+    const ask = getRandomElement(['value', 'input']);
 
-    // STEP 2: Derive the given value f(5) = 5a + 4k (integer by construction).
-    // f(x) = a*x + k*(x - 1)  =>  f(5) = 5a + k*(5 - 1) = 5a + 4k
-    const givenVal = a * knownPoint + k * (knownPoint - 1);
+    // STEP 2: The given value f(p) = a*p + k*(p - c) (integer by construction).
+    const givenVal = a * p + k * (p - c);
+    const slope = a + k;
+    const constant = k * c;             // f(x) = (a + k)x - kc
 
-    // STEP 3: Evaluate at x = 10.  f(10) = 10a + k*(10 - 1) = 10a + 9k
-    const fAtEval = a * evalPoint + k * (evalPoint - 1);
+    const intro = `The function $${fn}$ is defined by $${fn}(x)=${a}x+k(x-${c})$, where $k$ is a constant, and $${fn}(${p})=${givenVal}$.`;
+    const findK = `First find $k$. Substituting $${p}$ for $x$ gives $${fn}(${p}) = ${a}(${p}) + k(${p}-${c}) = ${a * p} + ${p - c}k$. Setting this equal to $${givenVal}$ gives $${a * p} + ${p - c}k = ${givenVal}$, so $${p - c}k = ${givenVal - a * p}$ and $k = ${k}$. Then $${fn}(x) = ${a}x + ${k}(x-${c}) = ${slope}x - ${constant}$.`;
 
-    // STEP 4: Return question data (fill-in: plain integer string)
+    if (ask === 'value') {
+      // STEP 3a: Evaluate at a new input q.
+      // q differs from the given input p (p can be 8 when c is 3).
+      let q = getRandomInt(8, 12);
+      while (q === p) q = getRandomInt(8, 12);
+      const fq = slope * q - constant;
+      return {
+        questionText: `${intro} What is the value of $${fn}(${q})$?`,
+        figureCode: null,
+        options: [],
+        correctAnswer: fq.toString(),
+        explanation: `The correct answer is ${fq}. ${findK} So $${fn}(${q}) = ${slope}(${q}) - ${constant} = ${slope * q} - ${constant} = ${fq}$.`
+      };
+    }
+
+    // STEP 3b: Ask for the input x0 (not the given input p) whose output is T.
+    let x0 = getRandomInt(6, 12);
+    while (x0 === p) x0 = getRandomInt(6, 12);
+    const T = slope * x0 - constant;
     return {
-      questionText: `The function $f$ is defined by $f(x)=${a}x+k(x-1)$, where $k$ is a constant, and $f(${knownPoint})=${givenVal}$. What is the value of $f(${evalPoint})$?`,
+      questionText: `${intro} For what value of $x$ is $${fn}(x)=${T}$?`,
       figureCode: null,
       options: [],
-      correctAnswer: fAtEval.toString(),
-      explanation: `First find $k$. Substituting $x=${knownPoint}$ gives $f(${knownPoint}) = ${a}(${knownPoint}) + k(${knownPoint}-1) = ${a * knownPoint} + ${knownPoint - 1}k$. Setting $f(${knownPoint})=${givenVal}$ and solving gives $k = \\frac{${givenVal} - ${a * knownPoint}}{${knownPoint - 1}} = ${k}$. Then $f(x) = ${a}x + ${k}(x-1) = ${a + k}x - ${k}$, so $f(${evalPoint}) = ${a + k}(${evalPoint}) - ${k} = ${fAtEval}$.`
+      correctAnswer: x0.toString(),
+      explanation: `The correct answer is ${x0}. ${findK} Setting $${slope}x - ${constant} = ${T}$ and adding $${constant}$ to both sides gives $${slope}x = ${T + constant}$. Dividing both sides by $${slope}$ gives $x = ${x0}$.`
     };
   }
 };
