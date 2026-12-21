@@ -23,49 +23,58 @@ export const generator_771 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES).
-    // Standard width lies between minWidth and maxWidth feet; the curb is
-    // curbLength feet long. Redraw (bounded) until the resulting option
-    // strings are all distinct.
+    // Fixed (Q1242): the stem claimed "in North America" the standard width was a random range
+    // (as wide as 12.5 feet or as narrow as 6 feet), which is false; it never said the spaces
+    // fill the whole curb, so the lower bound was not answerable; the quotients were rarely
+    // whole numbers, so the explanation needed floor and ceiling; one wrong choice
+    // ("swaps the lower bound") was no real slip, and no reason named the wrong value; numbers
+    // in the explanation sat outside math. Now the width rule is a town's rule with realistic
+    // widths, the spaces fill the curb exactly, both quotients are whole numbers by
+    // construction, the business varies, and each wrong choice is a real slip naming its value.
+    const fmtW = (w: number) => (Number.isInteger(w) ? `${w}` : w.toFixed(1));
+    const fmtN = (v: number) => {
+      const s = Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      return s.replace(/,/g, '{,}');
+    };
+
     let minWidth = 0, maxWidth = 0, curbLength = 0, minSpaces = 0, maxSpaces = 0;
-    let optionStrings: string[] = [];
-    let tries = 0;
-    do {
-      minWidth = getRandomInt(6, 9) + getRandomInt(0, 1) * 0.5; // 6.0 .. 9.0 in .5 steps
-      maxWidth = minWidth + getRandomInt(1, 3) + getRandomInt(0, 1) * 0.5; // strictly > minWidth
-      curbLength = getRandomInt(100, 200);
+    for (let tries = 0; tries < 500; tries++) {
+      // Realistic widths of a parking space: 7.5 to 10 feet in half feet.
+      const lo = getRandomInt(15, 18) / 2;           // 7.5, 8, 8.5, 9
+      const hi = lo + getRandomInt(1, 5) / 2;        // 0.5 to 2.5 feet wider
+      if (hi > 10) continue;
+      // Pick the fewest spaces so that the curb length is a whole number of feet.
+      const fewest = getRandomInt(12, 32); // well above any width, so no choice repeats another
+      const L = fewest * hi;
+      if (!Number.isInteger(L)) continue;
+      const most = L / lo;
+      if (!Number.isInteger(most) || most <= fewest) continue;
+      if (L < 60 || L > 300) continue;
+      // Keep the multiplied wrong choice in whole numbers.
+      if (!Number.isInteger(L * lo) || !Number.isInteger(L * hi)) continue;
+      minWidth = lo; maxWidth = hi; curbLength = L; minSpaces = fewest; maxSpaces = most;
+      break;
+    }
+    if (curbLength === 0) { minWidth = 7.5; maxWidth = 9; curbLength = 135; minSpaces = 15; maxSpaces = 18; }
 
-      // Narrower spaces fit the most: maxSpaces = floor(L / minWidth).
-      // Wider spaces fit the fewest: minSpaces = ceil(L / maxWidth).
-      maxSpaces = Math.floor(curbLength / minWidth);
-      minSpaces = Math.ceil(curbLength / maxWidth);
+    const lowProd = curbLength * minWidth;
+    const highProd = curbLength * maxWidth;
 
-      // Trim decimals so any width value prints cleanly (e.g. 7.5, 8).
-      const minW = Number.isInteger(minWidth) ? `${minWidth}` : minWidth.toFixed(1);
-      const maxW = Number.isInteger(maxWidth) ? `${maxWidth}` : maxWidth.toFixed(1);
+    const businesses = ['restaurant', 'grocery store', 'library', 'dental clinic', 'hardware store', 'bakery'];
+    const business = businesses[getRandomInt(0, businesses.length - 1)];
+    const article = /^[aeiou]/.test(business) ? 'an' : 'a';
 
-      optionStrings = [
-        `$${minSpaces} \\leq n \\leq ${maxSpaces}$`,          // correct
-        `$${minSpaces} \\leq n \\leq ${curbLength}$`,         // curb length as upper bound
-        `$${maxSpaces} \\leq n \\leq ${curbLength}$`,         // both bounds wrong (curb-based)
-        `$${minW} \\leq n \\leq ${maxW}$`,                    // width range, not a count
-      ];
-    } while (
-      (minSpaces >= maxSpaces || new Set(optionStrings).size !== 4) && tries++ < 50
-    );
+    const minW = fmtW(minWidth), maxW = fmtW(maxWidth);
 
-    const correctText = optionStrings[0];
-
-    // STEP 2: Build options, each carrying its own distractor reason so the
-    // explanation stays correct after shuffling.
+    // STEP 2: Options, each with its own reason so the explanation stays right after shuffling.
     const optionsData = [
-      { text: optionStrings[0], isCorrect: true, reason: '' },
-      { text: optionStrings[1], isCorrect: false,
-        reason: `uses the curb length, ${curbLength}, as the upper bound instead of the maximum number of spaces` },
-      { text: optionStrings[2], isCorrect: false,
-        reason: `uses the curb length, ${curbLength}, as the upper bound and swaps the lower bound` },
-      { text: optionStrings[3], isCorrect: false,
-        reason: `gives the range of possible widths of one space, not the range of the number of spaces` },
+      { text: `$${minSpaces} \\leq n \\leq ${maxSpaces}$`, isCorrect: true, reason: '' },
+      { text: `$${minW} \\leq n \\leq ${maxW}$`, isCorrect: false,
+        reason: `$${minW} \\leq n \\leq ${maxW}$ is the range of possible widths of one space, in feet, not the range of the number of spaces` },
+      { text: `$${fmtN(lowProd)} \\leq n \\leq ${fmtN(highProd)}$`, isCorrect: false,
+        reason: `$${fmtN(lowProd)} \\leq n \\leq ${fmtN(highProd)}$ comes from multiplying the curb length, $${curbLength}$ feet, by each width instead of dividing it by each width` },
+      { text: `$${minSpaces} \\leq n \\leq ${curbLength}$`, isCorrect: false,
+        reason: `$${curbLength}$ is the curb length in feet; using it as the greatest number of spaces would mean each space is only $1$ foot wide, not at least $${minW}$ feet wide` },
     ];
 
     // STEP 3: Shuffle and assign letters.
@@ -73,26 +82,19 @@ export const generator_771 = {
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const minWDisp = Number.isInteger(minWidth) ? `${minWidth}` : minWidth.toFixed(1);
-    const maxWDisp = Number.isInteger(maxWidth) ? `${maxWidth}` : maxWidth.toFixed(1);
-
-    // STEP 4: Build explanation from the same live variables.
-    const distractorSentences = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`)
-      .join(' ');
-
-    const explanation = `Choice ${correctOption.letter} is correct. Spaces are as narrow as ${minWDisp} feet, so at most $\\lfloor ${curbLength} \\div ${minWDisp} \\rfloor = ${maxSpaces}$ spaces fit along the ${curbLength}-foot curb. Spaces are as wide as ${maxWDisp} feet, so at least $\\lceil ${curbLength} \\div ${maxWDisp} \\rceil = ${minSpaces}$ spaces are needed to span the same curb. Therefore the number of spaces satisfies $n \\geq ${minSpaces}$ and $n \\leq ${maxSpaces}$. ${distractorSentences}`;
+    // STEP 4: Explanation.
+    const explanation = `Choice ${correctOption.letter} is correct. If each of the $n$ spaces is $w$ feet wide and together they fill the curb, then $nw = ${curbLength}$, so $w = \\frac{${curbLength}}{n}$. The width must satisfy $${minW} \\leq \\frac{${curbLength}}{n} \\leq ${maxW}$. Wider spaces mean fewer spaces: with the widest spaces, $n = \\frac{${curbLength}}{${maxW}} = ${minSpaces}$, and with the narrowest spaces, $n = \\frac{${curbLength}}{${minW}} = ${maxSpaces}$. Therefore $${minSpaces} \\leq n \\leq ${maxSpaces}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
     // STEP 5: Return question data.
     return {
-      questionText: `In North America, the standard width of a parking space is at least ${minWDisp} feet and no more than ${maxWDisp} feet. A restaurant owner recently resurfaced the restaurant's parking lot and wants to determine the number of parking spaces, $n$, that could be placed perpendicular to a curb that is ${curbLength} feet long, based on the standard width of a parking space. Which of the following describes all the possible values of $n$?`,
+      questionText: `A town's parking rules require each parking space to be at least $${minW}$ feet wide and no more than $${maxW}$ feet wide. The owner of ${article} ${business} is repainting the parking lot and wants to place $n$ parking spaces of equal width side by side, perpendicular to a curb that is $${curbLength}$ feet long, so that the spaces fill the entire length of the curb. Which of the following describes all the possible values of $n$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
