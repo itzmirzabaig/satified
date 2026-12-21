@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 777
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [current cost: 4334, new cost: 2712, install: 25000]
  * - Difficulty factors: [Savings calculation, inequality setup for payback]
@@ -21,52 +21,74 @@ export const generator_777 = {
     skill: "Linear Inequalities In One Or Two Variables",
     difficulty: "Medium"
   },
-  
+
+  // Fixed (Q1248): money was written as "4334 dollars" with no dollar sign and no commas on
+  // 1,000+, the wrong choices' reasons named no values and did not use the "Choice X is
+  // incorrect because" form, two wrong choices (subtracting the current cost from the
+  // installation cost, and a ratio of the two yearly costs) were not real slips, and every
+  // draw was a geothermal system asking when savings exceed the cost. Now money shows with a
+  // dollar sign and commas in the stem and as 4{,}334 in math, the wrong choices are the real
+  // slips of reversing the symbol, using the new yearly cost as the savings, and using the
+  // current yearly cost as the savings, each reason names its values, and the system and the
+  // question's direction vary.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    const currentCost = getRandomInt(3500, 5500);
-    const savings = getRandomInt(1000, 2500);
-    const newCost = currentCost - savings;
+    // STEP 1: Values. Redraw until the yearly savings differs from the new yearly cost, so
+    // the "new cost as savings" choice never equals the correct choice.
+    let currentCost = 0, newCost = 0, annualSavings = 0;
+    do {
+      currentCost = getRandomInt(3500, 5500);
+      annualSavings = getRandomInt(1000, 2500);
+      newCost = currentCost - annualSavings;
+    } while (newCost === annualSavings);
     const installCost = getRandomInt(20000, 30000);
 
-    // Annual savings = current cost - new cost = savings.
-    // Total savings after t years = annualSavings * t; we want this to exceed
-    // the installation cost: installCost < annualSavings * t.
-    const annualSavings = currentCost - newCost;
+    const system = getRandomElement(['a geothermal heating system', 'solar panels']);
+    // exceed: the savings are more than the cost, installCost < annualSavings*t (\\lt in math,
+    // since a bare < can be read as an HTML tag).
+    // not exceed: the savings are still less than the cost, installCost > annualSavings*t.
+    const exceed = getRandomInt(0, 1) === 1;
+    const sym = exceed ? '\\lt' : '\\gt';
+    const wrongSym = exceed ? '\\gt' : '\\lt';
+    const askPhrase = exceed
+      ? 'will exceed the installation cost'
+      : 'will still be less than the installation cost';
+    const otherPhrase = exceed ? 'less than' : 'more than';
+    const thisPhrase = exceed ? 'more than' : 'less than';
 
-    // STEP 2: Create options (each already wrapped in $...$ so correctAnswer
-    // can be the full option text — the grader matches option text, not letters).
-    // Each distractor carries the reason it is wrong so the explanation can
-    // describe it by identity, not by post-shuffle position.
+    // Plain text keeps commas; math writes {,} so the comma is not read as a separator.
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const fm = (n: number) => fmt(n).replace(/,/g, '{,}');
+    const I = fm(installCost), C = fm(currentCost), N = fm(newCost), S = fm(annualSavings);
+
+    // STEP 2: Options. All four differ by value: the symbol or the coefficient differs, and
+    // currentCost > annualSavings, currentCost > newCost, newCost !== annualSavings.
     const optionsData = [
-      { text: `$${installCost} > ${annualSavings}t$`, isCorrect: false, reason: `reverses the inequality` },
-      { text: `$${installCost} < ${annualSavings}t$`, isCorrect: true, reason: `` },
-      { text: `$${installCost} - ${currentCost} > ${newCost}t$`, isCorrect: false, reason: `subtracts the current cost instead of accumulating the yearly savings` },
-      { text: `$${installCost} > \\frac{${currentCost}}{${newCost}}t$`, isCorrect: false, reason: `uses a ratio, which does not represent the accumulated savings` }
+      { text: `$${I} ${sym} ${S}t$`, isCorrect: true, reason: '' },
+      { text: `$${I} ${wrongSym} ${S}t$`, isCorrect: false,
+        reason: `$${I} ${wrongSym} ${S}t$ reverses the inequality symbol, so it describes the years when the total savings is ${otherPhrase} the installation cost` },
+      { text: `$${I} ${sym} ${N}t$`, isCorrect: false,
+        reason: `$${I} ${sym} ${N}t$ uses the new yearly energy cost of $${N}$ dollars as the yearly savings instead of the difference $${C} - ${N} = ${S}$` },
+      { text: `$${I} ${sym} ${C}t$`, isCorrect: false,
+        reason: `$${I} ${sym} ${C}t$ uses the current yearly energy cost of $${C}$ dollars as the yearly savings without subtracting the new yearly cost of $${N}$ dollars` }
     ];
 
-    // STEP 3: Shuffle and assign letters
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    // Distractor sentences, ordered by letter, each tied to its own option.
-    const distractorSentences = shuffledOptions
-      .filter(o => !o.isCorrect)
-      .map(o => `Choice ${o.letter} ${o.reason}.`)
-      .join(' ');
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Build explanation — numbers come from the same live variables,
-    // letters come from the shuffled array. Money figures are written as plain
-    // numbers + "dollars" (no $) so no bare currency symbol can pair with the
-    // math-mode variable expressions.
-    const explanation = `Choice ${correctOption.letter} is correct. The annual savings is ${currentCost} dollars minus ${newCost} dollars, which is ${annualSavings} dollars. After $t$ years the total savings is $${annualSavings}t$ dollars. This must exceed the installation cost of ${installCost} dollars, so $${installCost} < ${annualSavings}t$. ${distractorSentences}`;
+    // STEP 4: Explanation.
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Each year the homeowner saves the difference between the current and the new yearly energy costs, which is $${C} - ${N} = ${S}$ dollars. ` +
+      `After $t$ years, the total savings is $${S}t$ dollars. The total savings is ${thisPhrase} the installation cost of $${I}$ dollars when $${I} ${sym} ${S}t$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Return question data
+    // STEP 5: Return question data.
     return {
-      questionText: `The average annual energy cost for a certain home is ${currentCost} dollars. The homeowner plans to spend ${installCost} dollars to install a geothermal heating system. The homeowner estimates that the average annual energy cost will then be ${newCost} dollars. Which of the following inequalities can be solved to find $t$, the number of years after installation at which the total amount of energy cost savings will exceed the installation cost?`,
+      questionText: `The average annual energy cost for a certain home is \\$${fmt(currentCost)}. The homeowner plans to spend \\$${fmt(installCost)} to install ${system}. The homeowner estimates that the average annual energy cost will then be \\$${fmt(newCost)}. Which of the following inequalities can be solved to find $t$, the number of years after installation at which the total amount of energy cost savings ${askPhrase}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
