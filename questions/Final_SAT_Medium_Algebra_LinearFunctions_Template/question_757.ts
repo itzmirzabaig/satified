@@ -34,104 +34,84 @@ export const generator_757 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1228): choices were plain text, not typeset; every reason was generic and named no
+  // values; the wrong intercept choice was the answer's intercept plus a random 1 to 3 (no real
+  // slip); the explanation put positive numbers in parentheses and skipped the intercept step
+  // ("using point-slope form gives the y-intercept"); the function was always f, the first point
+  // always had a negative x and the second a positive x. Now the function name, the points and
+  // their order vary, choices are typeset, each wrong choice is a real slip whose reason names its
+  // value, and the explanation solves for the intercept step by step.
   generate: (): QuestionData => {
-    // Format a slope value s*(p/q) as a LaTeX coefficient of x.
-    // Handles integer slopes (p===q would be excluded, but p/q can be integer
-    // only when q===1, which never happens here) and the sign cleanly.
-    const slopeTerm = (sign: number, p: number, q: number): string => {
-      const signStr = sign < 0 ? '-' : '';
-      if (q === 1) return `${signStr}${p}`;
-      return `${signStr}\\frac{${p}}{${q}}`;
-    };
-    // Format "+ b" / "- |b|" as an intercept term (b is a nonzero integer here).
-    const interceptTerm = (b: number): string => (b < 0 ? `-${Math.abs(b)}` : `+${b}`);
-    // Full function string f(x)=<slope>x<intercept>.
-    const fnStr = (sign: number, p: number, q: number, b: number): string =>
-      `f(x)=${slopeTerm(sign, p, q)}x${interceptTerm(b)}`;
+    const p = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+    const term = (c: number) => (c < 0 ? ` - ${-c}` : ` + ${c}`);
+    // Slope s*n/d as TeX (d === 1 gives a whole number; n/d is always reduced here).
+    const slopeTex = (s: number, n: number, d: number) =>
+      `${s < 0 ? '-' : ''}${d === 1 ? `${n}` : `\\frac{${n}}{${d}}`}`;
 
-    // Valid (p, q) fraction shapes: reduced, q>1, and not equal to 1.
+    // Reduced slope magnitudes p/q with q > 1, so the slope is a genuine fraction.
     const fractionShapes = [
-      { p: 1, q: 2 }, { p: 3, q: 2 },
-      { p: 1, q: 3 }, { p: 2, q: 3 },
-      { p: 1, q: 4 }, { p: 3, q: 4 }
+      { n: 1, d: 2 }, { n: 3, d: 2 }, { n: 5, d: 2 },
+      { n: 1, d: 3 }, { n: 2, d: 3 }, { n: 4, d: 3 },
+      { n: 1, d: 4 }, { n: 3, d: 4 }
     ];
 
-    let attempt = 0;
-    // These are assigned inside the loop; declared here for use after it.
-    let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-    let sign = 1, p = 1, q = 2, b = 1;
-    let correctText = '';
-    let optionsData: { text: string; isCorrect: boolean; reason?: string }[] = [];
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const fn = getRandomElement(['f', 'g', 'h']);
+      const { n, d } = getRandomElement(fractionShapes);
+      const s = getRandomElement([1, -1]);
+      const b = getRandomElement([1, -1]) * getRandomInt(1, 9);
 
-    do {
-      attempt++;
+      // x-coordinates are nonzero multiples of d, so every coordinate and the intercept are integers.
+      const t1 = getRandomElement([-3, -2, -1, 1, 2, 3]);
+      const t2 = getRandomElement([-3, -2, -1, 1, 2, 3]);
+      if (t1 === t2) continue;
+      const x1 = d * t1, x2 = d * t2;
+      const y1 = s * n * t1 + b, y2 = s * n * t2 + b;
+      // No zero coordinates, so the slope fraction never shows "- 0".
+      if (y1 === 0 || y2 === 0 || Math.abs(y1) > 20 || Math.abs(y2) > 20) continue;
 
-      const shape = getRandomElement(fractionShapes);
-      p = shape.p;
-      q = shape.q;
-      sign = Math.random() < 0.5 ? 1 : -1;
+      const P = s * n * t2;           // slope times x2, an integer
+      const bSlip = y2 + P;           // moved P across without changing its sign
+      if (bSlip === 0 || bSlip === b) continue;
 
-      // Integer y-intercept, nonzero, small.
-      b = getRandomElement([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6]);
+      const mTex = slopeTex(s, n, d);
+      const eq = (slope: string, c: number) => `$${fn}(x) = ${slope}x${term(c)}$`;
 
-      // x-coordinates as multiples of q so y-values are integers.
-      // t1 negative, t2 positive, distinct -> x1 < 0 < x2.
-      const t1 = getRandomInt(-2, -1);
-      const t2 = getRandomInt(1, 2);
-      x1 = q * t1;
-      x2 = q * t2;
-      // y = sign*p*(x/q) + b = sign*p*t + b  (integers)
-      y1 = sign * p * t1 + b;
-      y2 = sign * p * t2 + b;
-
-      // Correct function and three distractors.
-      correctText = fnStr(sign, p, q, b);
-
-      // A: wrong-sign slope, same intercept.
-      const distA = fnStr(-sign, p, q, b);
-      // B: reciprocal-magnitude slope (q/p), same sign, same intercept.
-      const distB = fnStr(sign, q, p, b);
-      // D: correct slope, wrong intercept. Shift by a nonzero amount and avoid
-      // landing on 0 so the intercept term never renders as "+0".
-      let bWrong = b + getRandomElement([-3, -2, -1, 1, 2, 3]);
-      if (bWrong === 0) bWrong = b > 0 ? b + 1 : b - 1;
-      const distD = fnStr(sign, p, q, bWrong);
-
-      optionsData = [
-        { text: distA, isCorrect: false, reason: "uses the slope with the wrong sign" },
-        { text: distB, isCorrect: false, reason: "inverts the slope fraction" },
-        { text: correctText, isCorrect: true },
-        { text: distD, isCorrect: false, reason: "uses the correct slope but the wrong $y$-intercept" }
+      const optionsData = [
+        { text: eq(mTex, b), isCorrect: true, reason: '' },
+        { text: eq(slopeTex(-s, n, d), b), isCorrect: false,
+          reason: `its slope, $${slopeTex(-s, n, d)}$, has the wrong sign, which results from subtracting the $y$-coordinates in one order and the $x$-coordinates in the other order` },
+        { text: eq(slopeTex(s, d, n), b), isCorrect: false,
+          reason: `its slope, $${slopeTex(s, d, n)}$, is the change in $x$ divided by the change in $y$, which is the reciprocal of the slope $${mTex}$` },
+        { text: eq(mTex, bSlip), isCorrect: false,
+          reason: `its constant term, $${bSlip}$, results from moving $${P}$ to the other side of $${y2} = ${P} + b$ without changing its sign, which gives $b = ${y2} + ${p(P)}$ instead of $b = ${y2} - ${p(P)}$` }
       ];
+      if (new Set(optionsData.map(o => o.text)).size < 4) continue;
 
-      // Guard: all four rendered strings must be distinct.
-      const texts = optionsData.map(o => o.text);
-      const unique = new Set(texts).size === texts.length;
-      // Also guard bWrong nonzero-shift already ensured != b; keep going if collision.
-      if (unique) break;
-    } while (attempt < 50);
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Shuffle and assign letters (letters only known after shuffle).
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+      const dy = y2 - y1, dx = x2 - x1;
+      const raw = `\\frac{${dy}}{${dx}}`;
+      // Show the reduced slope after the raw quotient unless the two are written the same way.
+      const slopeLine = raw === mTex ? raw : `${raw} = ${mTex}`;
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+      const solution = `The slope of the graph is the change in $y$ divided by the change in $x$: $\\frac{${y2} - ${p(y1)}}{${x2} - ${p(x1)}} = ${slopeLine}$. ` +
+        `Write $${fn}(x) = ${mTex}x + b$, where $b$ is a constant. Substituting the point $(${x2}, ${y2})$ gives $${y2} = ${mTex}(${x2}) + b$, or $${y2} = ${P} + b$, so $b = ${y2} ${P < 0 ? '+' : '-'} ${Math.abs(P)} = ${b}$. ` +
+        `Therefore, $${fn}(x) = ${mTex}x${term(b)}$.`;
 
-    // Explanation slope, recomputed from the live integer points.
-    const dy = y2 - y1;
-    const dx = x2 - x1;
-    const slopeStr = slopeTerm(sign, p, q);
-
-    return {
-      questionText: `In the $xy$-plane, the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$ lie on the graph of which of the following linear functions?`,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The slope is $m = \\frac{${y2} - (${y1})}{${x2} - (${x1})} = \\frac{${dy}}{${dx}} = ${slopeStr}$. Using point-slope form with $(${x2}, ${y2})$ gives the $y$-intercept, so the function is $${correctText}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
+      return {
+        questionText: `In the $xy$-plane, the points $(${x1}, ${y1})$ and $(${x2}, ${y2})$ lie on the graph of the linear function $${fn}$. Which equation defines $${fn}$?`,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('generator_757: no valid draw');
   }
 };
