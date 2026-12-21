@@ -22,12 +22,16 @@ export const generator_779 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1250): the wrong choices' reasons named no values, the explanation's numbers sat
+  // outside math, and one context was a windstorm measuring "wind speed" in centimeters per hour,
+  // which is not a real unit for wind. Now the storm is snow or rain, the gap is kept realistic,
+  // the explanation's values are typeset, and each reason names its inequality and its slip.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES).
+    // STEP 1: Generate random values.
     // Work in integer tenths so every displayed decimal and every sum is exact
     // (0.7 + 1.9 in float gives 2.5999...; 7 + 19 = 26 -> 26/10 = 2.6 exactly).
     const minTenths = getRandomInt(1, 8);              // 0.1 .. 0.8
-    const maxTenths = minTenths + getRandomInt(10, 30); // gap of 1.0 .. 3.0
+    const maxTenths = minTenths + getRandomInt(10, 25); // gap of 1.0 .. 2.5
     const sumTenths = minTenths + maxTenths;           // exact integer sum
 
     // Format an integer number of tenths as a clean 1-decimal string with no
@@ -42,54 +46,46 @@ export const generator_779 = {
     const maxVal = fmt(maxTenths); // e.g. "1.8"
     const sumVal = fmt(sumTenths); // e.g. "2.4"
 
-    const context = getRandomElement([
-      "snowstorm", "rainstorm", "windstorm", "hailstorm"
-    ]);
-    const phenomenon = context === 'snowstorm' ? 'snowfall'
-      : context === 'rainstorm' ? 'rainfall'
-      : context === 'windstorm' ? 'wind speed'
-      : 'hail accumulation';
+    // Only storms whose rate is really measured as a length per hour (the windstorm was removed).
+    const context = getRandomElement(["snowstorm", "rainstorm"]);
+    const phenomenon = context === 'snowstorm' ? 'snowfall' : 'rainfall';
 
     const measurement = getRandomElement([
       "inches per hour", "centimeters per hour", "millimeters per hour"
     ]);
 
-    // STEP 2: Build options. The correct answer is the compound inequality
-    // minVal <= s <= maxVal. Distractors follow common SAT error patterns:
-    //  A: s >= (min + max)   — sums the two endpoints
-    //  B: s >= max           — uses only the maximum
-    //  C: 0 <= s <= min      — collapses the range to the wrong endpoint
-    // minVal >= 0.1 > 0 and maxVal > minVal, so all four strings are distinct.
-    // Each distractor carries the reason it is wrong so the explanation can
-    // describe it by identity, not by post-shuffle position.
+    // STEP 2: Options. The correct answer is minVal <= s <= maxVal. The wrong choices are the
+    // classic slips: adding the two endpoints, using only the maximum as a lower bound, and using
+    // the minimum as an upper bound. minVal > 0 and maxVal > minVal, so all four differ by value.
     const correctText = `$${minVal} \\leq s \\leq ${maxVal}$`;
     const optionsData = [
-      { text: `$s \\geq ${sumVal}$`, isCorrect: false, reason: `adds the minimum and maximum instead of using them as bounds` },
-      { text: `$s \\geq ${maxVal}$`, isCorrect: false, reason: `uses only the maximum value` },
-      { text: `$0 \\leq s \\leq ${minVal}$`, isCorrect: false, reason: `uses the minimum as an upper bound instead of a lower bound` },
-      { text: correctText, isCorrect: true, reason: `` }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: `$s \\geq ${sumVal}$`, isCorrect: false,
+        reason: `$s \\geq ${sumVal}$ adds the minimum $${minVal}$ and the maximum $${maxVal}$ instead of using them as the lower and upper bounds, and no recorded rate was greater than $${maxVal}$` },
+      { text: `$s \\geq ${maxVal}$`, isCorrect: false,
+        reason: `$s \\geq ${maxVal}$ uses the maximum $${maxVal}$ as a lower bound, but the recorded rates were at most $${maxVal}$ and could be as low as $${minVal}$` },
+      { text: `$0 \\leq s \\leq ${minVal}$`, isCorrect: false,
+        reason: `$0 \\leq s \\leq ${minVal}$ uses the minimum $${minVal}$ as an upper bound instead of a lower bound, but the recorded rates reached $${maxVal}$` }
     ];
 
-    // STEP 3: Shuffle and assign letters
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    // Distractor sentences, ordered by letter, each tied to its own option.
-    const distractorSentences = shuffledOptions
-      .filter(o => !o.isCorrect)
-      .map(o => `Choice ${o.letter} is incorrect because it ${o.reason}.`)
-      .join(' ');
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Build explanation. All math (including the combined inequality) is
-    // inside $...$; letters come from the shuffled array.
-    const explanation = `Choice ${correctOption.letter} is correct. The minimum recorded rate was ${minVal} ${measurement}, so $s \\geq ${minVal}$. The maximum recorded rate was ${maxVal} ${measurement}, so $s \\leq ${maxVal}$. Combining these gives $${minVal} \\leq s \\leq ${maxVal}$. ${distractorSentences}`;
+    // STEP 4: Explanation, with every value inside $...$.
+    const explanation =
+      `Choice ${correctOption.letter} is correct. The minimum rate recorded was $${minVal}$ ${measurement}, so every recorded rate was at least $${minVal}$, which means $s \\geq ${minVal}$. ` +
+      `The maximum rate recorded was $${maxVal}$ ${measurement}, so every recorded rate was at most $${maxVal}$, which means $s \\leq ${maxVal}$. ` +
+      `Combining these gives $${minVal} \\leq s \\leq ${maxVal}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Return question data
+    // STEP 5: Return question data.
     return {
-      questionText: `For a ${context} in a certain town, the minimum rate of ${phenomenon} recorded was ${minVal} ${measurement}, and the maximum rate recorded was ${maxVal} ${measurement}. Which inequality is true for all values of $s$, where $s$ represents the rate of ${phenomenon}, in ${measurement}, recorded for this ${context}?`,
+      questionText: `For a ${context} in a certain town, the minimum rate of ${phenomenon} recorded was ${minVal} ${measurement}, and the maximum rate of ${phenomenon} recorded was ${maxVal} ${measurement}. Which inequality is true for all values of $s$, where $s$ represents a rate of ${phenomenon}, in ${measurement}, recorded for this ${context}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
