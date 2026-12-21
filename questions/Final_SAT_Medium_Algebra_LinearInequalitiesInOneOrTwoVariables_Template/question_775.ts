@@ -22,59 +22,65 @@ export const generator_775 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1246): the wrong choices' reasons named no values and did not use the
+  // "Choice X is incorrect because" form, numbers in the explanation sat outside math,
+  // values of 1,000 or more had no commas, the math used a bare <, one wrong choice ("added
+  // the birth weight twice") was no real slip, the day count could pass 365 although the rates
+  // hold only during the first year, and it always used pounds. Now the day count stays inside
+  // the first year, the unit is pounds or kilograms, the third wrong choice is the real slip of
+  // using a full year of 365 days, and each reason names its values.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    const birthWeight = getRandomInt(150, 250); // pounds at birth
-    const minGain = getRandomInt(1, 3);         // min daily gain
-    const maxGain = minGain + getRandomInt(1, 2); // max daily gain (> minGain)
-    const days = getRandomInt(300, 400);          // days after birth
+    const fmtM = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const fmt = (lo: number, hi: number) => `$${fmtM(lo)} \\lt w \\lt ${fmtM(hi)}$`;
 
-    // STEP 2: Correct compound inequality.
-    // The animal gains strictly between minGain and maxGain per day for `days`
-    // days, so total gain is between days*minGain and days*maxGain; add the
-    // birth weight to both bounds.
-    const minWeight = birthWeight + days * minGain;
-    const maxWeight = birthWeight + days * maxGain;
+    let unit = 'pounds', birthWeight = 0, minGain = 0, maxGain = 0, days = 0;
+    let optionsData: { text: string; isCorrect: boolean; reason: string }[] = [];
+    for (let tries = 0; tries < 100; tries++) {
+      // STEP 1: Values. The rates hold during the first year, so the day count stays below 365.
+      const kg = getRandomInt(0, 1) === 1;
+      unit = kg ? 'kilograms' : 'pounds';
+      birthWeight = kg ? getRandomInt(60, 110) : getRandomInt(150, 250);
+      minGain = kg ? getRandomInt(1, 2) : getRandomInt(1, 3);
+      maxGain = minGain + (kg ? 1 : getRandomInt(1, 2));
+      days = getRandomInt(200, 350);
 
-    // STEP 3: Distractors — all integer-valued and provably distinct from the
-    // correct answer and from each other for every draw in the declared ranges.
-    //  correct lower  = birthWeight + days*minGain
-    //  A lower        = birthWeight + minGain      (forgot to multiply by days)
-    //  B lower        = days*minGain               (forgot the birth weight)
-    //  C lower        = 2*birthWeight + days*minGain (added birth weight twice)
-    // Since days >= 300 and 150 <= birthWeight <= 250, the four lower bounds are
-    // pairwise distinct, so no two options can ever coincide.
-    const distA = { lo: birthWeight + minGain, hi: birthWeight + maxGain };
-    const distB = { lo: days * minGain, hi: days * maxGain };
-    const distC = { lo: 2 * birthWeight + days * minGain, hi: 2 * birthWeight + days * maxGain };
+      // STEP 2: Correct bounds and the three slips.
+      const lo = birthWeight + days * minGain;
+      const hi = birthWeight + days * maxGain;
+      const yearLo = birthWeight + 365 * minGain;
+      const yearHi = birthWeight + 365 * maxGain;
+      optionsData = [
+        { text: fmt(lo, hi), isCorrect: true, reason: '' },
+        { text: fmt(birthWeight + minGain, birthWeight + maxGain), isCorrect: false,
+          reason: `${fmt(birthWeight + minGain, birthWeight + maxGain)} adds only one day's gain, more than $${minGain}$ and less than $${maxGain}$ ${unit}, to the birth weight instead of the gain over $${days}$ days` },
+        { text: fmt(days * minGain, days * maxGain), isCorrect: false,
+          reason: `${fmt(days * minGain, days * maxGain)} gives only the weight gained over the $${days}$ days and leaves out the birth weight of $${birthWeight}$ ${unit}` },
+        { text: fmt(yearLo, yearHi), isCorrect: false,
+          reason: `${fmt(yearLo, yearHi)} uses the gain over a full year of $365$ days instead of the gain over $${days}$ days` }
+      ];
+      if (new Set(optionsData.map(o => o.text)).size === 4) break;
+    }
 
-    const fmt = (lo: number, hi: number) => `$${lo} < w < ${hi}$`;
+    const lo = birthWeight + days * minGain;
+    const hi = birthWeight + days * maxGain;
 
-    // STEP 4: Options tagged by kind so the explanation can find each letter
-    // after shuffling (letters are only meaningful post-shuffle).
-    const optionsData = [
-      { text: fmt(minWeight, maxWeight), isCorrect: true, kind: 'correct' },
-      { text: fmt(distA.lo, distA.hi), isCorrect: false, kind: 'noDays' },
-      { text: fmt(distB.lo, distB.hi), isCorrect: false, kind: 'noBirth' },
-      { text: fmt(distC.lo, distC.hi), isCorrect: false, kind: 'doubleBirth' }
-    ];
-
-    // STEP 5: Shuffle and assign letters
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const letterOf = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 6: Build explanation — each distractor is described by its own
-    // shuffled letter, so the reasons always match the choices shown.
-    const explanation = `Choice ${correctOption.letter} is correct. The animal gains between ${minGain} and ${maxGain} pounds per day for ${days} days, so the total gain is between $${days} \\times ${minGain} = ${days * minGain}$ and $${days} \\times ${maxGain} = ${days * maxGain}$ pounds. Adding the birth weight of ${birthWeight} pounds to each bound gives $${minWeight} < w < ${maxWeight}$. Choice ${letterOf('noDays')} adds only a single day's gain instead of multiplying by ${days} days. Choice ${letterOf('noBirth')} forgets to add the birth weight of ${birthWeight} pounds. Choice ${letterOf('doubleBirth')} adds the birth weight twice.`;
+    // STEP 4: Explanation.
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Each day the animal gains more than $${minGain}$ and less than $${maxGain}$ ${unit}, so over $${days}$ days it gains more than $${days} \\times ${minGain} = ${fmtM(days * minGain)}$ ${unit} and less than $${days} \\times ${maxGain} = ${fmtM(days * maxGain)}$ ${unit}. ` +
+      `Adding the birth weight of $${birthWeight}$ ${unit} to each bound gives $${birthWeight} + ${fmtM(days * minGain)} = ${fmtM(lo)}$ and $${birthWeight} + ${fmtM(days * maxGain)} = ${fmtM(hi)}$, so ${fmt(lo, hi)}. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 7: Return question data
+    // STEP 5: Return question data.
     return {
-      questionText: `A certain animal weighs $${birthWeight}$ pounds at birth and gains more than $${minGain}$ but less than $${maxGain}$ pounds per day during its first year. Which of the following inequalities represents all possible weights $w$, in pounds, of the animal $${days}$ days after birth?`,
+      questionText: `A certain animal weighs $${birthWeight}$ ${unit} at birth and gains more than $${minGain}$ but less than $${maxGain}$ ${unit} per day during its first year. Which of the following inequalities represents all possible weights $w$, in ${unit}, of the animal $${days}$ days after birth?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
