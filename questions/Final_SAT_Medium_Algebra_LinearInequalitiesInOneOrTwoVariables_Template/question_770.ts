@@ -31,22 +31,40 @@ export const generator_770 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1241): the wrong choices' reasons named no values (and quoted the signs as
+  // "$\geq$"), numbers in the explanation were outside math, the fourth choice combined two
+  // slips at once, and every draw gave the length, used inches and said "at most". Now the
+  // known side (length or width), the unit and "at most" or "at least" vary, the fourth choice
+  // is the common slip of using the area instead of the perimeter, and each reason names its
+  // values.
   generate: (): QuestionData => {
-    // STEP 1: Rectangle length and the perimeter cap.
-    const length = getRandomInt(40, 80);
-    const maxPerimeter = 2 * length + getRandomInt(50, 150); // keeps a valid width range
-    const doubleLength = 2 * length;
+    // STEP 1: Which side is known, its value, the unit and the direction of the limit.
+    const knowLength = getRandomInt(0, 1) === 0;
+    const side = knowLength ? 'length' : 'width';
+    const other = knowLength ? 'width' : 'length';
+    const unit = ['inches', 'centimeters', 'feet'][getRandomInt(0, 2)];
+    const atMost = getRandomInt(0, 1) === 0;
+    const limitWord = atMost ? 'at most' : 'at least';
+    const sign = atMost ? '\\leq' : '\\geq';
+    const wrongSign = atMost ? '\\geq' : '\\leq';
+    const wrongWord = atMost ? 'at least' : 'at most';
 
-    // STEP 2: Options.
-    //   correct : 2x + 2*length <= maxPerimeter
-    //   B       : wrong sign  (>=)
-    //   C       : wrong formula (length not doubled), correct sign
-    //   D       : wrong formula and wrong sign
+    // A known length stays longer than the width bound, and a known width stays shorter than
+    // the length bound, so the rectangle reads naturally.
+    const k = knowLength ? getRandomInt(40, 80) : getRandomInt(20, 45);
+    const extra = knowLength ? getRandomInt(20, 2 * k - 20) : getRandomInt(2 * k + 20, 2 * k + 120);
+    const P = 2 * k + extra;
+    const twoK = 2 * k;
+
+    // STEP 2: Options. All four differ by value (the constant, the sign or the form differ).
     const optionsData = [
-      { text: `$2x + ${doubleLength} \\leq ${maxPerimeter}$`, isCorrect: true },
-      { text: `$2x + ${doubleLength} \\geq ${maxPerimeter}$`, isCorrect: false },
-      { text: `$2x + ${length} \\leq ${maxPerimeter}$`, isCorrect: false },
-      { text: `$2x + ${length} \\geq ${maxPerimeter}$`, isCorrect: false }
+      { text: `$2x + ${twoK} ${sign} ${P}$`, isCorrect: true, reason: '' },
+      { text: `$2x + ${twoK} ${wrongSign} ${P}$`, isCorrect: false,
+        reason: `$2x + ${twoK} ${wrongSign} ${P}$ uses $${wrongSign}$, which means ${wrongWord}, but the perimeter is ${limitWord} $${P}$ ${unit}` },
+      { text: `$2x + ${k} ${sign} ${P}$`, isCorrect: false,
+        reason: `$2x + ${k} ${sign} ${P}$ counts the ${side} of $${k}$ ${unit} only once; a rectangle has two sides of this ${side}, so the perimeter includes $2(${k}) = ${twoK}$` },
+      { text: `$${k}x ${sign} ${P}$`, isCorrect: false,
+        reason: `$${k}x ${sign} ${P}$ uses the area of the rectangle, $${k}x$, instead of its perimeter` }
     ];
 
     // STEP 3: Shuffle and assign letters.
@@ -58,25 +76,16 @@ export const generator_770 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // Identify each distractor by its defining error so the explanation labels
-    // them correctly regardless of shuffle order.
-    const wrongSign = incorrectOptions.find(o => o.text === `$2x + ${doubleLength} \\geq ${maxPerimeter}$`)!;
-    const wrongFormula = incorrectOptions.find(o => o.text === `$2x + ${length} \\leq ${maxPerimeter}$`)!;
-    const wrongBoth = incorrectOptions.find(o => o.text === `$2x + ${length} \\geq ${maxPerimeter}$`)!;
-
-    // STEP 4: Explanation — "P = ..." keeps math segments from starting with a
-    // bare digit; numbers computed from the same live variables.
+    // STEP 4: Explanation.
     const explanation =
-      `Choice ${correctOption.letter} is correct. The perimeter of a rectangle is $P = 2l + 2w$. ` +
-      `With length ${length} and width $x$, this gives $P = 2(${length}) + 2x = 2x + ${doubleLength}$. ` +
-      `Because the perimeter is at most ${maxPerimeter}, we need $P \\leq ${maxPerimeter}$, which is exactly the inequality in Choice ${correctOption.letter}. ` +
-      `Choice ${wrongSign.letter} is incorrect because it uses "$\\geq$" (at least) instead of "$\\leq$" (at most). ` +
-      `Choice ${wrongFormula.letter} is incorrect because it does not double the length (it uses ${length} instead of ${doubleLength}). ` +
-      `Choice ${wrongBoth.letter} is incorrect because it has both the wrong constant and the wrong inequality sign.`;
+      `Choice ${correctOption.letter} is correct. The perimeter of a rectangle is the sum of the lengths of its four sides: two sides equal to the length and two sides equal to the width. ` +
+      `With a ${side} of $${k}$ ${unit} and a ${other} of $x$ ${unit}, the perimeter, in ${unit}, is $2(${k}) + 2x$, or $2x + ${twoK}$. ` +
+      `The perimeter is ${limitWord} $${P}$ ${unit}, so $2x + ${twoK} ${sign} ${P}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
     // STEP 5: Return.
     return {
-      questionText: `The length of a rectangle is ${length} inches and the width is $x$ inches. The perimeter of the rectangle is at most ${maxPerimeter} inches. Which inequality represents this situation?`,
+      questionText: `The ${side} of a rectangle is ${k} ${unit} and the ${other} is $x$ ${unit}. The perimeter of the rectangle is ${limitWord} ${P} ${unit}. Which inequality represents this situation?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
