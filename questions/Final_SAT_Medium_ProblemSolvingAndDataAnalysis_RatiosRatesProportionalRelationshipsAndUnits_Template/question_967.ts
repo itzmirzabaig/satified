@@ -34,10 +34,11 @@ export const generator_967 = {
     // STEP 3: Create distractors. Each is a distinct algebraic expression;
     // none can equal the correct scaling expression for any multiplier.
     const optionsData = [
-      { text: `$${multiplier} - t$`, isCorrect: false, reason: `subtracts the mass, but scaling the number of objects does not subtract a quantity from the mass` },
-      { text: `$${multiplier} + t$`, isCorrect: false, reason: `adds a fixed amount to the mass, but scaling the number of objects does not add a constant` },
-      { text: `$\\frac{t}{${multiplier}}$`, isCorrect: false, reason: `divides the original mass by ${multiplier}, which would be the mass of $\\frac{r}{${multiplier}}$ objects rather than $(${multiplier}r)$ objects` },
-      { text: correctAnswer, isCorrect: true }
+      // Fixed: reasons did not start with or name their values; now each names the choice and the slip.
+      { text: `$${multiplier} - t$`, isCorrect: false, reason: `$${multiplier} - t$ subtracts the mass $t$ from ${multiplier}, but multiplying the number of objects by ${multiplier} multiplies the mass by ${multiplier}` },
+      { text: `$${multiplier} + t$`, isCorrect: false, reason: `$${multiplier} + t$ adds ${multiplier} to the mass $t$ instead of multiplying the mass by ${multiplier}` },
+      { text: `$\\frac{t}{${multiplier}}$`, isCorrect: false, reason: `$\\frac{t}{${multiplier}}$ divides the mass by ${multiplier}, which is the mass of $\\frac{r}{${multiplier}}$ objects, not $${multiplier}r$ objects` },
+      { text: correctAnswer, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -54,7 +55,8 @@ export const generator_967 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctAnswer,
-      explanation: `Choice ${correctLetter} is correct. The mass of one object is $\\frac{t}{r}$. The mass of $(${multiplier}r)$ objects is $(${multiplier}r) \\times \\frac{t}{r} = ${multiplier}t$. Equivalently, $(${multiplier}r)$ is ${multiplier} times as many objects, so the total mass is ${multiplier} times the original mass $t$, which is $(${multiplier}t)$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      // Fixed: the explanation wrote the answer as "(159t)" in odd parentheses.
+      explanation: `Choice ${correctLetter} is correct. The mass of one object is $\\frac{t}{r}$ kilograms. The mass of $${multiplier}r$ objects is $${multiplier}r \\cdot \\frac{t}{r} = ${multiplier}t$ kilograms. Equivalently, there are ${multiplier} times as many objects as before, so the total mass is ${multiplier} times the original mass $t$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
