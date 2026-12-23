@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,44 +22,62 @@ export const generator_860 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1331): reasons used "is incorrect;" instead of "is incorrect because" and did not start
+  // with their values, a number in the explanation sat outside math, the choices were not typeset,
+  // the wrong choice "volume coefficient minus height" was no real slip (a student who subtracted
+  // would still take a square root), and it always asked for the radius. Now it asks for the radius
+  // or the diameter, the choices are typeset, and the three wrong choices are real slips (radius or
+  // diameter mixed up, forgot the square root, took the square root before dividing by the height)
+  // with reasons naming their values.
   generate: (): QuestionData => {
-    // STEP 1: Generate radius and height first, then derive the volume
-    // coefficient so the radius is always a clean integer (V = pi*r^2*h,
-    // coefficient = r^2*h). Re-roll (bounded) if any distractor collides with
-    // the correct answer or another distractor.
-    let radius = getRandomInt(2, 6);
-    let height = getRandomInt(3, 8);
-    let volumeCoeff = radius * radius * height; // coefficient of pi in V
-    let rSquared = radius * radius;
+    // STEP 1: Pick radius and height, then derive the volume coefficient (V = pi r^2 h), so the
+    // radius is always a whole number. The height is never a perfect square, so the
+    // "square root before dividing by h" slip gives a radical that never equals another choice.
+    const askDiameter = getRandomInt(0, 1) === 1;
 
-    // Distractor definitions (all clean integers):
-    //   B = 2r            -> reported the diameter instead of the radius
-    //   C = r^2           -> stopped at r^2 and forgot the square root
-    //   D = coeff - height-> subtracted the height instead of dividing
-    const buildDistractors = () => [2 * radius, radius * radius, radius * radius * height - height];
+    // sqrt(r^2 h) in simplest radical form: h = 8 gives 2r*sqrt(2); 3, 5, 6, 7 are squarefree.
+    const radicalOf = (coef: number, h: number) =>
+      h === 8 ? `${2 * coef}\\sqrt{2}` : `${coef}\\sqrt{${h}}`;
 
-    let tries = 0;
-    while (tries++ < 50) {
-      const [b, c, d] = buildDistractors();
-      const set = new Set([radius, b, c, d]);
-      if (set.size === 4) break; // all four options distinct
+    let radius = 0, height = 0;
+    let correctVal = '', wrong: { val: string; reason: string }[] = [];
+    for (let tries = 0; tries < 100; tries++) {
       radius = getRandomInt(2, 6);
-      height = getRandomInt(3, 8);
+      height = getRandomElement([3, 5, 6, 7, 8]);
+      const coeff = radius * radius * height;
+      const rSq = radius * radius;
+      if (!askDiameter) {
+        correctVal = `${radius}`;
+        wrong = [
+          { val: `${2 * radius}`,
+            reason: `$${2 * radius}$ is the diameter of the cylinder, which is twice the radius` },
+          { val: `${rSq}`,
+            reason: `$${rSq}$ is the value of $r^2$, found by stopping before taking the square root` },
+          { val: radicalOf(radius, height),
+            reason: `$${radicalOf(radius, height)}$ is $\\sqrt{${coeff}}$, which takes the square root of $${coeff}$ without first dividing by the height, $${height}$` }
+        ];
+      } else {
+        correctVal = `${2 * radius}`;
+        wrong = [
+          { val: `${radius}`,
+            reason: `$${radius}$ is the radius of the cylinder, not the diameter` },
+          { val: `${2 * rSq}`,
+            reason: `$${2 * rSq}$ is twice the value of $r^2$, found by doubling $r^2$ without first taking its square root` },
+          { val: radicalOf(2 * radius, height),
+            reason: `$${radicalOf(2 * radius, height)}$ is $2\\sqrt{${coeff}}$, which takes the square root of $${coeff}$ without first dividing by the height, $${height}$` }
+        ];
+      }
+      // Whole number choices must differ by value (the radical choice is never a whole number)
+      const ints = [correctVal, wrong[0].val, wrong[1].val];
+      if (new Set(ints).size === 3) break;
     }
-    volumeCoeff = radius * radius * height;
-    rSquared = radius * radius;
+    const coeff = radius * radius * height;
+    const rSq = radius * radius;
 
     // STEP 2: Create options with tracking
-    const correctText = radius.toString();
-    const distractorB = (2 * radius).toString();               // diameter
-    const distractorC = rSquared.toString();                   // forgot sqrt
-    const distractorD = (volumeCoeff - height).toString();     // subtraction error
-
     const optionsData = [
-      { text: correctText, isCorrect: true },
-      { text: distractorB, isCorrect: false },
-      { text: distractorC, isCorrect: false },
-      { text: distractorD, isCorrect: false }
+      { text: `$${correctVal}$`, isCorrect: true, reason: '' },
+      ...wrong.map(w => ({ text: `$${w.val}$`, isCorrect: false, reason: w.reason }))
     ];
 
     // STEP 3: Shuffle and assign letters
@@ -67,27 +85,24 @@ export const generator_860 = {
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Map each incorrect option to the reason that matches its actual value,
-    // so the explanation stays correct regardless of the shuffle.
-    const reasonFor = (text: string): string => {
-      if (text === distractorB) return `it is the diameter (twice the radius), not the radius itself`;
-      if (text === distractorC) return `it is the value of $r^2$ before taking the square root`;
-      return `it results from subtracting ${height} from ${volumeCoeff} rather than dividing by the height`;
-    };
-
     // STEP 4: Build explanation (numbers derived from the same live variables)
-    const explanation = `Choice ${correctLetter} is correct. The volume of a cylinder is $V = \\pi r^2 h$. Substituting $V = ${volumeCoeff}\\pi$ and $h = ${height}$ gives the equation $\\pi r^2 (${height}) = ${volumeCoeff}\\pi$. Dividing both sides by $\\pi$ and then by ${height} yields $r^2 = ${rSquared}$, so $r = ${radius}$. Choice ${incorrectOptions[0].letter} is incorrect; ${reasonFor(incorrectOptions[0].text)}. Choice ${incorrectOptions[1].letter} is incorrect; ${reasonFor(incorrectOptions[1].text)}. Choice ${incorrectOptions[2].letter} is incorrect; ${reasonFor(incorrectOptions[2].text)}.`;
+    const finish = askDiameter
+      ? `The diameter is twice the radius, so the diameter is $2(${radius}) = ${2 * radius}$.`
+      : ``;
+    const explanation =
+      `Choice ${correctOption.letter} is correct. The volume of a right circular cylinder is $V = \\pi r^2 h$, where $r$ is the radius and $h$ is the height. ` +
+      `Substituting $V = ${coeff}\\pi$ and $h = ${height}$ gives $${coeff}\\pi = \\pi r^2 (${height})$. ` +
+      `Dividing both sides by $${height}\\pi$ gives $r^2 = ${rSq}$, and since the radius is positive, $r = ${radius}$.${finish ? ' ' + finish : ''} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
     return {
-      questionText: `A right circular cylinder has a volume of $${volumeCoeff}\\pi$. If the height of the cylinder is $${height}$, what is the radius of the cylinder?`,
+      questionText: `A right circular cylinder has a volume of $${coeff}\\pi$. If the height of the cylinder is $${height}$, what is the ${askDiameter ? 'diameter' : 'radius'} of the cylinder?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
