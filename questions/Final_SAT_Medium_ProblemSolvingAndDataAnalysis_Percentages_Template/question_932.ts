@@ -31,26 +31,38 @@ export const generator_932 = {
     skill: "Percentages",
     difficulty: "Medium"
   },
-  
-  generate: (): QuestionData => {
-    // STEP 1: Answer-first construction so total is always a clean integer.
-    // percent is a multiple of 10 in {60,70,80,90}; total is a multiple of 10.
-    // faulty = (percent/10) * (total/10) is then an
-    // exact integer for every draw, and the answer (total) is an exact integer.
-    const percent = getRandomInt(6, 9) * 10;       // 60, 70, 80, 90
-    const totalItems = getRandomInt(6, 15) * 10;   // 60, 70, ..., 150
-    const faultyItems = (percent / 10) * (totalItems / 10); // exact integer
 
-    // STEP 2: Answer is the total number of items.
+  // Review fix: before, numbers of 1,000 or more inside math had no comma
+  // ("70x = 6300"), the percent was always 60, 70, 80 or 90 (a sample where
+  // most items are faulty), and only multiples of 10 were used. Now the
+  // percent is a believable share (4% to 25%), the total is any whole number
+  // that makes the faulty count exact, and large numbers in math use {,}.
+  // Percents stay plain % in prose, as elsewhere in this file's history.
+  generate: (): QuestionData => {
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => fmt(n).replace(/,/g, '{,}');
+
+    // Pick the percent first, then a total that is a multiple of
+    // 100 / gcd(percent, 100), so every percent is equally likely and the
+    // faulty count is always a whole number.
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    let percent = 0, totalItems = 0, faultyItems = 0;
+    for (let attempt = 0; attempt < 1000; attempt++) {
+      percent = getRandomElement([4, 5, 6, 8, 10, 12, 15, 16, 18, 20, 24, 25]);
+      const step = 100 / gcd(percent, 100);
+      totalItems = step * getRandomInt(Math.ceil(40 / step), Math.floor(600 / step));
+      faultyItems = (percent * totalItems) / 100;
+      if (faultyItems < 6) continue;
+      break;
+    }
     const correctAnswer = totalItems.toString();
 
-    // STEP 3: Return question data
     return {
-      questionText: `In a sample, ${percent}% of the items are faulty. There are ${faultyItems} faulty items in the sample. How many total items are in the sample?`,
+      questionText: `In a sample of items from a factory, ${percent}% of the items are faulty. There are ${faultyItems} faulty items in the sample. How many items in total are in the sample?`,
       figureCode: null,
       options: [],
-      correctAnswer: correctAnswer,
-      explanation: `The correct answer is ${correctAnswer}. Let $x$ represent the total number of items in the sample. It's given that ${percent}% of the items are faulty and that there are ${faultyItems} faulty items in the sample. Therefore, ${percent}% of $x$ is ${faultyItems}. Since ${percent}% can be rewritten as $\\frac{${percent}}{100}$, it follows that $\\frac{${percent}}{100}x=${faultyItems}$. Multiplying both sides of this equation by 100 yields $${percent}x=${faultyItems * 100}$. Dividing both sides of this equation by ${percent} yields $x=${correctAnswer}$. Therefore, there are ${correctAnswer} total items in the sample.`
+      correctAnswer,
+      explanation: `The correct answer is ${totalItems}. Let $x$ represent the total number of items in the sample. It's given that ${percent}% of the items are faulty and that there are ${faultyItems} faulty items, so ${percent}% of $x$ is ${faultyItems}. Since ${percent}% can be rewritten as $\\frac{${percent}}{100}$, it follows that $\\frac{${percent}}{100}x = ${faultyItems}$. Multiplying both sides of this equation by 100 yields $${percent}x = ${tex(faultyItems * 100)}$. Dividing both sides of this equation by ${percent} yields $x = ${totalItems}$. Therefore, there are ${totalItems} items in total in the sample.`
     };
   }
 };
