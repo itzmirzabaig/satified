@@ -54,6 +54,7 @@ export const generator_1007 = {
 
     // Live count of points strictly below the line = the answer.
     const belowCount = points.filter(p => p.y < slope * p.x + intercept).length;
+    const belowXs = points.filter(p => p.y < slope * p.x + intercept).map(p => p.x);
 
     // Determine y-range from the actual data so everything stays on-screen.
     const ys = points.map(p => p.y);
@@ -99,7 +100,9 @@ export const generator_1007 = {
       const W = 400, H = 300, P = 40;
       const mx = (x) => Math.round((P + (x-xmin)/(xmax-xmin)*(W-2*P))*100)/100;
       const my = (y) => Math.round((H-P - (y-ymin)/(ymax-ymin)*(H-2*P))*100)/100;
-      const x1 = xmin, x2 = xmax;
+      // Clipped at the top of the grid (it used to run past the top label).
+      const x1 = xmin;
+      const x2 = Math.min(xmax, (ymax - intercept) / slope);
       const y1 = slope * x1 + intercept;
       const y2 = slope * x2 + intercept;
       return '<line x1="'+mx(x1)+'" y1="'+my(y1)+'" x2="'+mx(x2)+'" y2="'+my(y2)+'" stroke="currentColor" stroke-width="2"/>';
@@ -121,7 +124,10 @@ export const generator_1007 = {
       figureCode: mafsCode,
       options: [],
       correctAnswer: String(belowCount),
-      explanation: `The line of best fit predicts a greater $y$-value than the actual value for any data point that lies below the line. Counting the points that fall below the line of best fit gives ${belowCount} such data points.`
+      // REVIEW FIX (Q1470): the explanation did not open with "The correct answer is"
+      // and never said which points lie below the line; the line ran past the top of
+      // the grid. Now it opens with the answer and names the x-values of those points.
+      explanation: `The correct answer is ${belowCount}. The line of best fit predicts a greater $y$-value than the actual $y$-value for each data point that lies below the line. In the scatterplot, the points below the line are the ones at $x = ${belowXs.slice(0, -1).join('$, $x = ')}$, and $x = ${belowXs[belowXs.length - 1]}$, so there are ${belowCount} such data points.`
     };
   }
 };
