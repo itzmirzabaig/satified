@@ -1,16 +1,21 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 955
  *
  * ORIGINAL ANALYSIS:
- * - Number ranges: [total 275, probA 0.44, probB 0.24]
+ * - Number ranges: [total 250-300, two given probabilities in hundredths]
  * - Difficulty factors: [Probability to count conversion, fill-in-blank]
  * - Distractor patterns: [N/A - fill in blank]
- * - Constraints: [P(C) = 1 - P(A) - P(B), count = total × P(C)]
- * - Question type: [Word Problem→Fill in the Blank]
+ * - Constraints: [P(missing) = 1 - sum of the other two, count = total x P(missing)]
+ * - Question type: [Word Problem->Fill in the Blank]
  * - Figure generation: [No figure needed]
+ *
+ * FIX NOTES: before, the total and probabilities were independent, so the count was
+ * Math.round-ed yet shown as exact (0.27 x 268 = 72, really 72.36), and the explanation
+ * had its math outside $...$. Now the total is drawn so that total x p is a whole number
+ * for every probability, the math is typeset, and the asked group is A, B or C.
  */
 
 export const generator_955 = {
@@ -23,23 +28,35 @@ export const generator_955 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters (similar to 1fc4f47b but fill-in-blank)
-    const totalAttendees = getRandomInt(250, 300);
-    const probA = parseFloat((getRandomInt(40, 50) / 100).toFixed(2));
-    const probB = parseFloat((getRandomInt(20, 30) / 100).toFixed(2));
-    const probC = parseFloat((1 - probA - probB).toFixed(2));
+    const names = ['A', 'B', 'C'];
+    // Totals that each allow many probability triples with whole number counts.
+    const totals = [250, 260, 275, 280, 300];
+    let total = 0;
+    let pInt: number[] = [];
+    let ok = false;
+    for (let tries = 0; tries < 2000 && !ok; tries++) {
+      if (tries % 50 === 0) total = totals[getRandomInt(0, totals.length - 1)];
+      const p1 = getRandomInt(40, 50);
+      const p2 = getRandomInt(20, 30);
+      pInt = shuffle([p1, p2, 100 - p1 - p2]);
+      ok = pInt.every(p => (total * p) % 100 === 0);
+    }
+    if (!ok) { total = 300; pInt = shuffle([45, 25, 30]); }
 
-    // STEP 2: Calculate
-    const countA = Math.round(totalAttendees * probA);
-    const countB = Math.round(totalAttendees * probB);
-    const countC = totalAttendees - countA - countB;
+    const target = getRandomInt(0, 2);
+    const others = [0, 1, 2].filter(i => i !== target);
+    const fmtP = (p: number) => (p / 100).toString();
+    const pA = fmtP(pInt[others[0]]);
+    const pB = fmtP(pInt[others[1]]);
+    const pT = fmtP(pInt[target]);
+    const count = (total * pInt[target]) / 100;
 
     return {
-      questionText: `At a conference, there are a total of ${totalAttendees} attendees. Each attendee is assigned to either group A, group B, or group C. If one of these attendees is selected at random, the probability of selecting an attendee who is assigned to group A is ${probA} and the probability of selecting an attendee who is assigned to group B is ${probB}. How many attendees are assigned to group C?`,
+      questionText: `At a conference, there are a total of ${total} attendees. Each attendee is assigned to either group A, group B, or group C. If one of these attendees is selected at random, the probability of selecting an attendee who is assigned to group ${names[others[0]]} is ${pA}, and the probability of selecting an attendee who is assigned to group ${names[others[1]]} is ${pB}. How many attendees are assigned to group ${names[target]}?`,
       figureCode: null,
       options: [],
-      correctAnswer: countC.toString(),
-      explanation: `The correct answer is ${countC}. The probability of selecting an attendee in group C is 1 - ${probA} - ${probB} = ${probC}. Therefore, the number of attendees in group C is ${probC} × ${totalAttendees} = ${countC}.`
+      correctAnswer: count.toString(),
+      explanation: `The correct answer is ${count}. Since every attendee is in exactly one of the three groups, the three probabilities must sum to 1. So the probability of selecting an attendee in group ${names[target]} is $1 - ${pA} - ${pB} = ${pT}$. Therefore, the number of attendees in group ${names[target]} is $${pT} \\times ${total} = ${count}$.`
     };
   }
 };
