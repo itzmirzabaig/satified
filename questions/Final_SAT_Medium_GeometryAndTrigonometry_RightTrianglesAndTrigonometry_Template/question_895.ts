@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 895
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [Legs: 28 and 20 (double-digit), Hypotenuse: 4√74 (simplified radical)]
  * - Difficulty factors: [Pythagorean theorem, simplifying radicals, recognizing non-perfect squares]
@@ -21,78 +21,112 @@ export const generator_895 = {
     skill: "Right Triangles And Trigonometry",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate values that create simplifyable radical
-    // Original: 28² + 20² = 784 + 400 = 1184 = 16 × 74, so √1184 = 4√74
-    // Use multiples that create perfect square factor
-    
-    const factor = getRandomInt(2, 6); // Scaling factor
-    const base1 = 7;
-    const base2 = 5;
-    
-    const leg1 = base1 * factor * 4; // 28 when factor=1
-    const leg2 = base2 * factor * 4; // 20 when factor=1
-    
-    const sumSquares = leg1 * leg1 + leg2 * leg2;
-    
-    // Simplify radical: find largest perfect square factor
-    let perfectSquareFactor = 1;
-    let coefficient = 1;
-    let radicand = sumSquares;
-    
-    for (let i = Math.floor(Math.sqrt(sumSquares)); i >= 2; i--) {
-      if (sumSquares % (i * i) === 0) {
-        perfectSquareFactor = i * i;
-        coefficient = i;
-        radicand = sumSquares / perfectSquareFactor;
-        break;
+    // Fixed (Q1366): the choices were raw TeX outside $...$ (\sqrt{74} showed as text), two wrong
+    // choices (double the coefficient, the rounded root) were no real slip and their reasons said
+    // "conceptual or calculation errors", c^2 of 1,000 or more had no comma, the legs were always
+    // in the ratio 7 to 5 so the radicand was always 74, and it always asked for the hypotenuse.
+    // Now the legs vary, it asks for the hypotenuse or a missing leg, every value is typeset with
+    // {,} commas, and the wrong choices are real slips (forgot the square root, took the root of
+    // each term separately, added or subtracted the squares the wrong way) whose reasons name values.
+    const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const isSquare = (n: number) => Number.isInteger(Math.sqrt(n));
+    // Largest perfect square factor k^2 of n, so that sqrt(n) = k sqrt(n / k^2).
+    const split = (n: number) => {
+      for (let k = Math.floor(Math.sqrt(n)); k >= 1; k--) {
+        if (n % (k * k) === 0) return { k, r: n / (k * k) };
       }
+      return { k: 1, r: n };
+    };
+    const rad = (n: number) => {
+      const { k, r } = split(n);
+      if (r === 1) return `${k}`;
+      return k === 1 ? `\\sqrt{${r}}` : `${k}\\sqrt{${r}}`;
+    };
+    // "= sqrt(n)", then "= simplified form" when simplifying changes it.
+    const tail = (n: number) => ` = \\sqrt{${fmt(n)}}` + (rad(n) !== `\\sqrt{${n}}` ? ` = ${rad(n)}` : '');
+    const unit = getRandomElement(['centimeters', 'inches', 'meters', 'feet', 'millimeters', 'yards']);
+    const askHyp = getRandomInt(0, 1) === 1;
+
+    let a = 0, b = 0, h = 0, target = 0, kAns = 1, rAns = 2;
+    for (let tries = 0; tries < 1000; tries++) {
+      if (askHyp) {
+        a = getRandomInt(6, 48);
+        b = getRandomInt(6, 48);
+        if (a <= b) continue;
+        target = a * a + b * b;
+      } else {
+        h = getRandomInt(12, 60);
+        a = getRandomInt(4, h - 3);
+        target = h * h - a * a;
+      }
+      if (isSquare(target)) continue;
+      const sp = split(target);
+      kAns = sp.k; rAns = sp.r;
+      // The answer must need simplifying (a perfect square factor greater than 1).
+      if (kAns < 2) continue;
+      const vals = askHyp
+        ? [Math.sqrt(target), target, a + b, Math.sqrt(a * a - b * b)]
+        : [Math.sqrt(target), target, h - a, Math.sqrt(h * h + a * a)];
+      const distinct = vals.every((v, i) => vals.every((w, j) => i === j || Math.abs(v - w) > 1e-9));
+      if (distinct) break;
     }
-    
-    // Format answer
-    let answer;
-    if (coefficient === 1) {
-      answer = `\\sqrt{${radicand}}`;
-    } else if (radicand === 1) {
-      answer = coefficient.toString();
+    const answer = rad(target);
+
+    let optionsData;
+    let solution;
+    if (askHyp) {
+      const diff = a * a - b * b;
+      optionsData = [
+        { text: `$${answer}$`, isCorrect: true, reason: '' },
+        { text: `$${fmt(target)}$`, isCorrect: false,
+          reason: `$${fmt(target)}$ is the square of the hypotenuse, $${a}^2 + ${b}^2$, and the square root was not taken` },
+        { text: `$${a + b}$`, isCorrect: false,
+          reason: `$${a + b}$ is the sum of the legs, $${a} + ${b}$, which treats $\\sqrt{${a}^2 + ${b}^2}$ as if it were $${a} + ${b}$` },
+        { text: `$${rad(diff)}$`, isCorrect: false,
+          reason: `$${rad(diff)}$ comes from subtracting the squares of the legs, $\\sqrt{${a}^2 - ${b}^2}${tail(diff)}$, but the squares of the legs must be added` },
+      ];
+      solution = `By the Pythagorean theorem, the square of the hypotenuse $c$ equals the sum of the squares of the legs: ` +
+        `$c^2 = ${a}^2 + ${b}^2 = ${fmt(a * a)} + ${fmt(b * b)} = ${fmt(target)}$. ` +
+        `So $c = \\sqrt{${fmt(target)}} = \\sqrt{${fmt(kAns * kAns)} \\cdot ${rAns}} = ${answer}$. ` +
+        `The length of the hypotenuse is $${answer}$ ${unit}.`;
     } else {
-      answer = `${coefficient}\\sqrt{${radicand}}`;
+      const sum = h * h + a * a;
+      optionsData = [
+        { text: `$${answer}$`, isCorrect: true, reason: '' },
+        { text: `$${fmt(target)}$`, isCorrect: false,
+          reason: `$${fmt(target)}$ is the square of the missing leg, $${h}^2 - ${a}^2$, and the square root was not taken` },
+        { text: `$${h - a}$`, isCorrect: false,
+          reason: `$${h - a}$ is the difference of the given lengths, $${h} - ${a}$, which treats $\\sqrt{${h}^2 - ${a}^2}$ as if it were $${h} - ${a}$` },
+        { text: `$${rad(sum)}$`, isCorrect: false,
+          reason: `$${rad(sum)}$ comes from adding the squares, $\\sqrt{${h}^2 + ${a}^2}${tail(sum)}$, which treats the hypotenuse of length $${h}$ as a leg` },
+      ];
+      solution = `By the Pythagorean theorem, $a^2 + b^2 = c^2$, where $a$ and $b$ are the lengths of the legs and $c$ is the length of the hypotenuse. ` +
+        `With $c = ${h}$ and $a = ${a}$, this gives $b^2 = ${h}^2 - ${a}^2 = ${fmt(h * h)} - ${fmt(a * a)} = ${fmt(target)}$. ` +
+        `So $b = \\sqrt{${fmt(target)}} = \\sqrt{${fmt(kAns * kAns)} \\cdot ${rAns}} = ${answer}$. ` +
+        `The length of the other leg is $${answer}$ ${unit}.`;
     }
-    
-    // STEP 2: Create distractors
-    const distractorA = coefficient === 2 ? `8\\sqrt{${radicand / 4}}` : `${coefficient * 2}\\sqrt{${radicand}}`; // Wrong coefficient
-    const distractorC = Math.round(Math.sqrt(sumSquares)); // Approximation
-    const distractorD = sumSquares.toString(); // Squared value
-    
-    // STEP 3: Create options with tracking
-    const correctText = answer;
-    const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "may result from conceptual or calculation errors" },
-      { text: answer, isCorrect: true, reason: "" },
-      { text: distractorC.toString(), isCorrect: false, reason: "may result from conceptual or calculation errors" },
-      { text: distractorD, isCorrect: false, reason: "is the square of the hypotenuse, not the hypotenuse itself" }
-    ];
-    
-    // STEP 4: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
-    // STEP 5: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. By the Pythagorean theorem: $${leg1}^2 + ${leg2}^2 = c^2$, so $c^2 = ${leg1 * leg1} + ${leg2 * leg2} = ${sumSquares}$. Taking the square root: $c = \\sqrt{${sumSquares}} = ${answer}$ (since $\\sqrt{${sumSquares}} = \\sqrt{${perfectSquareFactor} \\times ${radicand}} = ${coefficient}\\sqrt{${radicand}}$). Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
-    // STEP 6: Return question data
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const explanation = `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
+    const questionText = askHyp
+      ? `A right triangle has legs with lengths of $${a}$ ${unit} and $${b}$ ${unit}. What is the length of this triangle's hypotenuse, in ${unit}?`
+      : `The hypotenuse of a right triangle has a length of $${h}$ ${unit}, and one leg has a length of $${a}$ ${unit}. What is the length of the other leg, in ${unit}?`;
+
     return {
-      questionText: `A right triangle has legs with lengths of ${leg1} centimeters and ${leg2} centimeters. What is the length of this triangle's hypotenuse, in centimeters?`,
+      questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
