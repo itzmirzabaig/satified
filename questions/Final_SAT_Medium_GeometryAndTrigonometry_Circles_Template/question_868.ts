@@ -22,31 +22,57 @@ export const generator_868 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1339): every draw put the point directly to the right of the center and asked for
+  // its y-coordinate, so the answer was always the center's y-coordinate, and the center was
+  // always in the first quadrant. The explanation also left numbers outside math ("Subtracting 9")
+  // and wrote $(9)+(c-5)^{2}$ with stray parentheses. Now the point is the leftmost, rightmost,
+  // highest or lowest point of the circle (so the answer is still unique), the question asks for
+  // the missing x-coordinate or y-coordinate, the center can have negative or zero coordinates,
+  // and every value in the explanation is typeset.
   generate: (): QuestionData => {
-    // STEP 1: Generate center coordinates and radius (similar to original: center (3,5), r=3)
-    const h = getRandomInt(1, 6);
-    const k = getRandomInt(2, 8);
-    const r = getRandomInt(2, 5); // Small radius for clean numbers
+    // STEP 1: Center (h, k) and radius r. Coordinates may be negative or zero.
+    const h = getRandomInt(-6, 8);
+    const k = getRandomInt(-6, 8);
+    const r = getRandomInt(2, 6);
     const rSquared = r * r;
 
-    // STEP 2: Generate a point on the circle with the same y-coordinate as the
-    // center. Then (x - h)^2 = r^2, so x = h +/- r. We take x = h + r (the point
-    // directly to the right of the center), which forces c = k every draw.
-    const pointX = h + r;
-    const c = k; // y-coordinate equals the center's y-coordinate
+    // "(x-3)^{2}", "(x+3)^{2}" or "x^{2}" depending on the sign of the center coordinate
+    const sq = (v: string, c: number) =>
+      c === 0 ? `${v}^{2}` : `(${v}${c > 0 ? '-' : '+'}${Math.abs(c)})^{2}`;
+    const minus = (a: number, c: number) =>
+      c === 0 ? `${a}` : `${a}${c > 0 ? '-' : '+'}${Math.abs(c)}`;
+    const eqTex = `${sq('x', h)}+${sq('y', k)}=${rSquared}`;
+    // Substituting a number a for x (or y) when the center coordinate is c: "(8-3)^{2}", or
+    // "(-6)^{2}" when c = 0 (so a negative number is never squared without parentheses), and
+    // the sentence that evaluates the difference.
+    const sqNum = (a: number, c: number) => (c === 0 && a >= 0 ? `${a}^{2}` : `(${minus(a, c)})^{2}`);
+    const since = (a: number, c: number) =>
+      c === 0 ? `Since $${sqNum(a, c)}=${rSquared}$` : `Since $(${minus(a, c)})^{2}=${a - c < 0 ? `(${a - c})` : a - c}^{2}=${rSquared}$`;
 
-    // Build the substituted (x - h) difference literally so the explanation shows
-    // pointX - h = r without introducing a "+ -" glitch when h happens to be 0
-    // (h is >= 1 here, so pointX - h = r is always a positive integer).
-    const xDiff = pointX - h; // always equals r
+    // STEP 2: Choose which extreme point of the circle the point (.., c) is. A point on the
+    // circle with x = h + r or x = h - r must have y = k (and with y = k + r or y = k - r it
+    // must have x = h), so the missing coordinate c is unique.
+    const sign = getRandomElement([1, -1]);
+    const askY = getRandomInt(0, 1) === 1;
 
-    // STEP 3: Return question data
+    if (askY) {
+      const px = h + sign * r;
+      return {
+        questionText: `In the $xy$-plane, the graph of the equation $${eqTex}$ is a circle. The point $(${px}, c)$, where $c$ is a constant, lies on this circle. What is the value of $c$?`,
+        figureCode: null,
+        options: [],
+        correctAnswer: k.toString(),
+        explanation: `The correct answer is ${k}. Since the point $(${px}, c)$ lies on the circle, substituting $x = ${px}$ and $y = c$ into the equation gives $${sqNum(px, h)}+${sq('c', k)}=${rSquared}$. ${since(px, h)}, this becomes $${rSquared}+${sq('c', k)}=${rSquared}$. Subtracting $${rSquared}$ from both sides gives $${sq('c', k)}=0$, ${k === 0 ? 'so $c=0$' : `so $${minus(0, k).replace(/^0/, 'c')}=0$ and $c=${k}$`}.`
+      };
+    }
+
+    const py = k + sign * r;
     return {
-      questionText: `In the xy-plane, the graph of the equation $(x-${h})^{2}+(y-${k})^{2}=${rSquared}$ is a circle. The point $(${pointX}, c)$, where $c$ is a constant, lies on this circle. What is the value of $c$?`,
+      questionText: `In the $xy$-plane, the graph of the equation $${eqTex}$ is a circle. The point $(c, ${py})$, where $c$ is a constant, lies on this circle. What is the value of $c$?`,
       figureCode: null,
       options: [],
-      correctAnswer: c.toString(),
-      explanation: `The correct answer is ${c}. Substitute the point $(${pointX}, c)$ into the equation to get $(${pointX}-${h})^{2}+(c-${k})^{2}=${rSquared}$. Since $(${pointX}-${h})=${xDiff}$, this becomes $(${xDiff})^{2}+(c-${k})^{2}=${rSquared}$, which is $(${rSquared})+(c-${k})^{2}=${rSquared}$. Subtracting ${rSquared} from both sides gives $(c-${k})^{2}=0$, so $(c-${k})=0$ and the value of the constant is $c=${k}$.`
+      correctAnswer: h.toString(),
+      explanation: `The correct answer is ${h}. Since the point $(c, ${py})$ lies on the circle, substituting $x = c$ and $y = ${py}$ into the equation gives $${sq('c', h)}+${sqNum(py, k)}=${rSquared}$. ${since(py, k)}, this becomes $${sq('c', h)}+${rSquared}=${rSquared}$. Subtracting $${rSquared}$ from both sides gives $${sq('c', h)}=0$, ${h === 0 ? 'so $c=0$' : `so $${minus(0, h).replace(/^0/, 'c')}=0$ and $c=${h}$`}.`
     };
   }
 };
