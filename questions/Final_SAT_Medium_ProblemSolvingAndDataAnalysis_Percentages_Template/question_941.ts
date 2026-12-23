@@ -19,7 +19,24 @@ import type { QuestionData } from '../../study/types';
  * plain % per the house rule. The stem's percents were already plain. The
  * explanation's one math segment ($0.40 \times 0.30 = 0.12$) is correctly
  * formed and unchanged. No question logic changed.
+ *
+ * FIXED (site Q1412 review): no wrong choice reason named its value; equal
+ * percents could show a "0%" choice (subtracting 20% from 20%); the subtract
+ * slip was replaced because it is not a likely mistake; and every draw was
+ * red items with stripes from only 16 combinations. Now the two percents
+ * differ, range from 20% to 80%, the context varies, and the wrong choices
+ * are real slips (adding the percents, the second percent alone, and the
+ * part of the first group NOT in the second), each reason naming its value.
  */
+
+interface Ctx { group: string; noun: string; first: string; second: string; both: string; firstGroup: string; firstNot: string; }
+
+const CONTEXTS: Ctx[] = [
+  { group: 'items in a group', noun: 'items', first: 'are red', second: 'also have stripes', both: 'are red with stripes', firstGroup: 'red items', firstNot: 'are red without stripes' },
+  { group: 'students at a school', noun: 'students', first: 'play a sport', second: 'play soccer', both: 'play soccer', firstGroup: 'students who play a sport', firstNot: 'play a sport other than soccer' },
+  { group: 'books in a library', noun: 'books', first: 'are fiction', second: 'are mysteries', both: 'are fiction mysteries', firstGroup: 'fiction books', firstNot: 'are fiction but not mysteries' },
+  { group: 'cars in a parking lot', noun: 'cars', first: 'are electric', second: 'are white', both: 'are white electric cars', firstGroup: 'electric cars', firstNot: 'are electric but not white' },
+];
 
 export const generator_941 = {
   metadata: {
@@ -31,39 +48,33 @@ export const generator_941 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (percentages that are multiples of 10).
-    // Original: 40% and 30% -> 12%. Redraw until the correct answer and all
-    // three distractors are pairwise distinct (guaranteed to terminate: only
-    // 1 of the 16 combinations collides, so the retry almost never fires).
+    // STEP 1: Generate random values (multiples of 10, so the product is a
+    // whole percent). Redraw until all four choices differ by value.
     let percent1 = 0, percent2 = 0, result = 0;
-    let distractorAdd = 0, distractorSub = 0, distractorSecond = 0;
-    let tries = 0;
+    let added = 0, notSecond = 0;
     do {
-      percent1 = getRandomInt(2, 5) * 10; // 20, 30, 40, 50
-      percent2 = getRandomInt(2, 5) * 10; // 20, 30, 40, 50
-      result = (percent1 * percent2) / 100;   // compound percentage (correct answer)
-      distractorAdd = percent1 + percent2;    // adding the percentages
-      distractorSub = Math.abs(percent1 - percent2); // subtracting the percentages
-      distractorSecond = percent2;            // reporting only the second percentage
+      percent1 = getRandomInt(2, 8) * 10; // 20 to 80
+      percent2 = getRandomInt(2, 8) * 10; // 20 to 80
+      result = (percent1 * percent2) / 100;            // correct: percent2 of percent1
+      added = percent1 + percent2;                     // adding the percents
+      notSecond = (percent1 * (100 - percent2)) / 100; // the part of the first group NOT in the second
     } while (
-      tries++ < 50 &&
-      new Set([result, distractorAdd, distractorSub, distractorSecond]).size !== 4
+      percent1 === percent2 || added >= 100 ||
+      new Set([result, added, notSecond, percent2]).size !== 4
     );
+    const ctx = getRandomElement(CONTEXTS);
+    const noun = ctx.noun;
 
     // STEP 2: Build display strings.
     const correctText = `${result}%`;
-    // Decimal form of the answer, e.g. 12 -> "0.12", 4 -> "0.04". Always a
-    // clean two-place decimal because result is a multiple of 1 in [4, 25].
-    const productDecimal = (result / 100).toFixed(2); // "0.04" .. "0.25"
-    const p1Decimal = (percent1 / 100).toFixed(2);    // "0.20" .. "0.50"
-    const p2Decimal = (percent2 / 100).toFixed(2);    // "0.20" .. "0.50"
+    const dec = (n: number) => String(n / 100); // 0.4, 0.12, 0.08
 
     // STEP 3: Options.
     const optionsData = [
-      { text: `${distractorSub}%`, isCorrect: false, reason: "results from subtracting the percentages instead of multiplying them" },
-      { text: correctText, isCorrect: true },
-      { text: `${distractorAdd}%`, isCorrect: false, reason: "results from adding the percentages instead of multiplying them" },
-      { text: `${distractorSecond}%`, isCorrect: false, reason: "gives only the second percentage without applying it to the first group" }
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: `${added}%`, isCorrect: false, reason: `${added}% results from adding ${percent1}% and ${percent2}% instead of finding ${percent2}% of ${percent1}%` },
+      { text: `${percent2}%`, isCorrect: false, reason: `${percent2}% is a percent of only the ${ctx.firstGroup}, not of all the ${noun}` },
+      { text: `${notSecond}%`, isCorrect: false, reason: `${notSecond}% is the percent of all the ${noun} that ${ctx.firstNot}, which uses ${100 - percent2}% instead of ${percent2}%` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -76,11 +87,11 @@ export const generator_941 = {
 
     // STEP 4: Return question data
     return {
-      questionText: `In a group, ${percent1}% of the items are red. Of all the red items in the group, ${percent2}% also have stripes. What percentage of the items in the group are red with stripes?`,
+      questionText: `Of the ${ctx.group}, ${percent1}% ${ctx.first}. Of those, ${percent2}% ${ctx.second}. What percent of all the ${noun} ${ctx.both}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. To find the percentage of items that are both red and have stripes, take ${percent2}% of ${percent1}%. In decimal form: $${p1Decimal} \\times ${p2Decimal} = ${productDecimal}$, which equals ${result}%. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. The ${noun} asked about are ${percent2}% of the ${percent1}% that ${ctx.first}. In decimal form, $${dec(percent2)} \\times ${dec(percent1)} = ${dec(result)}$, which is ${result}% of all the ${noun}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
