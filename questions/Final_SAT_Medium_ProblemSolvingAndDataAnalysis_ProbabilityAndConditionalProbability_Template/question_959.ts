@@ -4,19 +4,20 @@ import type { QuestionData } from '../../study/types';
 /**
  * Question 959
  *
- * Simple probability from a two-way frequency table.
- * P(hybrid AND priced <= $25,000) = hybridLowPrice / totalCars.
+ * Simple (joint) probability from a two-way frequency table of cars by type
+ * (nonhybrid or hybrid) and price (no more than $25,000 or greater than $25,000).
  *
- * FIXES:
- * - Currency now escaped as \$ everywhere it is user-visible (questionText,
- *   explanation, AND the table headers, which MathJax scans), removing the
- *   odd-$ TEX_UNBALANCED and the DOLLAR_RISK.
- * - correctAnswer now exactly equals the correct option string (with $...$),
- *   eliminating CORRECT_FUZZY / numeric-equivalence mis-resolution.
- * - Bounded retry (<=50) guarantees all four option VALUES are distinct,
- *   eliminating DUP_OPTIONS for every draw.
- * - Distractors carry reasons; explanation references each distractor by its
- *   post-shuffle letter, so letters stay consistent.
+ * FIXES (earlier):
+ * - Currency escaped as \$ everywhere it is user-visible (stem, explanation, table).
+ * - correctAnswer exactly equals the correct option string (with $...$).
+ *
+ * FIXES (this pass):
+ * - "The table above shows" -> "The table shows".
+ * - The explanation printed "2/13 = 2/13" when the fraction did not reduce; the
+ *   reduction step now appears only when it changes the fraction.
+ * - Reasons now name their values, and "low-priced" (hyphenated) is gone.
+ * - It always asked for a hybrid priced at no more than $25,000; now the asked cell
+ *   is any of the four type and price combinations.
  */
 
 const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
@@ -36,78 +37,86 @@ export const generator_959 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate counts, retrying (bounded) until the correct answer and
-    // all three distractors are distinct values. Distractors are derived from
-    // the same counts, so we regenerate the counts rather than nudge a value.
-    let hybridLowPrice = 0, hybridHighPrice = 0, nonHybridLowPrice = 0, nonHybridHighPrice = 0;
-    let hybridTotal = 0, nonHybridTotal = 0, totalCars = 0;
-    let lowTotal = 0, highTotal = 0;
-    let correct = frac(0, 1), d1 = frac(0, 1), d2 = frac(0, 1), d3 = frac(0, 1);
+    const typeSing = ['nonhybrid car', 'hybrid car'];
+    const typePl = ['nonhybrid cars', 'hybrid cars'];
+    const priceText = ['priced at no more than \\$25,000', 'priced greater than \\$25,000'];
+
+    let cells: number[][] = [];
+    let rowT: number[] = [], colT: number[] = [], total = 0;
+    let r = 0, c = 0;
+    let correct = frac(0, 1);
+    let pool: { f: { tex: string; value: number }; reason: string }[] = [];
 
     let tries = 0;
     do {
-      hybridLowPrice = getRandomInt(1, 3);
-      hybridHighPrice = getRandomInt(2, 5);
-      nonHybridLowPrice = getRandomInt(3, 7);
-      nonHybridHighPrice = getRandomInt(2, 5);
+      tries++;
+      // rows: [nonhybrid, hybrid]; columns: [no more than $25,000, greater than $25,000]
+      cells = [
+        [getRandomInt(3, 7), getRandomInt(2, 5)],
+        [getRandomInt(2, 4), getRandomInt(2, 5)] // every cell at least 2, so no "1 cars"
+      ];
+      rowT = [cells[0][0] + cells[0][1], cells[1][0] + cells[1][1]];
+      colT = [cells[0][0] + cells[1][0], cells[0][1] + cells[1][1]];
+      total = rowT[0] + rowT[1];
+      r = getRandomInt(0, 1);
+      c = getRandomInt(0, 1);
+      const cell = cells[r][c];
 
-      hybridTotal = hybridLowPrice + hybridHighPrice;
-      nonHybridTotal = nonHybridLowPrice + nonHybridHighPrice;
-      totalCars = hybridTotal + nonHybridTotal;
-      lowTotal = hybridLowPrice + nonHybridLowPrice;
-      highTotal = hybridHighPrice + nonHybridHighPrice;
-
-      // STEP 2: Correct answer + three common wrong approaches.
-      correct = frac(hybridLowPrice, totalCars);   // hybrid & low-priced / all cars
-      d1 = frac(hybridTotal, totalCars);           // all hybrids / all cars
-      d2 = frac(hybridLowPrice, hybridTotal);      // low-priced among hybrids only
-      d3 = frac(nonHybridTotal, totalCars);        // all nonhybrids / all cars
+      correct = frac(cell, total);
+      const fRow = frac(rowT[r], total);
+      const fCondRow = frac(cell, rowT[r]);
+      const fCondCol = frac(cell, colT[c]);
+      const fOtherRow = frac(cells[1 - r][c], total);
+      pool = shuffle([
+        { f: fRow, reason: `${fRow.tex} counts all ${rowT[r]} ${typePl[r]}, not just the ${cell} ${priceText[c]}` },
+        { f: fCondRow, reason: `${fCondRow.tex} divides the ${cell} cars by the ${rowT[r]} ${typePl[r]} instead of by all ${total} cars, which is the probability that a ${typeSing[r]} is ${priceText[c]}` },
+        { f: fCondCol, reason: `${fCondCol.tex} divides the ${cell} cars by the ${colT[c]} cars ${priceText[c]} instead of by all ${total} cars` },
+        { f: fOtherRow, reason: `${fOtherRow.tex} uses the ${cells[1 - r][c]} ${typePl[1 - r]} ${priceText[c]}, which is the wrong row of the table` }
+      ]).slice(0, 3);
     } while (
-      new Set([correct.value, d1.value, d2.value, d3.value]).size !== 4 &&
-      tries++ < 50
+      tries < 200 &&
+      new Set([correct.value, ...pool.map(p => p.f.value)]).size !== 4
     );
 
-    const simplifiedNum = hybridLowPrice / (gcd(hybridLowPrice, totalCars) || 1);
-    const simplifiedDen = totalCars / (gcd(hybridLowPrice, totalCars) || 1);
+    const cell = cells[r][c];
+    const g = gcd(cell, total);
+    const reducedStep = g > 1 ? ` = \\frac{${cell / g}}{${total / g}}` : '';
 
-    // STEP 3: Build HTML table (currency escaped for MathJax with \$).
+    const td = 'border: 1px solid currentColor; padding: 8px;';
     const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 500px;">
   <thead>
     <tr>
-      <th style="border: 1px solid currentColor; padding: 8px;">Type of car</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Priced at no more than \\$25,000</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Priced greater than \\$25,000</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Total</th>
+      <th style="${td}">Type of car</th>
+      <th style="${td}">Priced at no more than \\$25,000</th>
+      <th style="${td}">Priced greater than \\$25,000</th>
+      <th style="${td}">Total</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Nonhybrid</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${nonHybridLowPrice}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${nonHybridHighPrice}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${nonHybridTotal}</td>
+      <td style="${td}">Nonhybrid</td>
+      <td style="${td}">${cells[0][0]}</td>
+      <td style="${td}">${cells[0][1]}</td>
+      <td style="${td}">${rowT[0]}</td>
     </tr>
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Hybrid</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${hybridLowPrice}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${hybridHighPrice}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${hybridTotal}</td>
+      <td style="${td}">Hybrid</td>
+      <td style="${td}">${cells[1][0]}</td>
+      <td style="${td}">${cells[1][1]}</td>
+      <td style="${td}">${rowT[1]}</td>
     </tr>
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Total</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${lowTotal}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${highTotal}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${totalCars}</td>
+      <td style="${td}">Total</td>
+      <td style="${td}">${colT[0]}</td>
+      <td style="${td}">${colT[1]}</td>
+      <td style="${td}">${total}</td>
     </tr>
   </tbody>
 </table>`;
 
-    // STEP 4: Create options with distractor reasons.
     const optionsData = [
       { text: correct.tex, isCorrect: true, reason: '' },
-      { text: d1.tex, isCorrect: false, reason: `counts all ${hybridTotal} hybrid cars, not just the ${hybridLowPrice} priced at no more than \\$25,000` },
-      { text: d2.tex, isCorrect: false, reason: `divides by the ${hybridTotal} hybrid cars instead of all ${totalCars} cars` },
-      { text: d3.tex, isCorrect: false, reason: `counts the ${nonHybridTotal} nonhybrid cars instead of the low-priced hybrids` }
+      ...pool.map(p => ({ text: p.f.tex, isCorrect: false, reason: p.reason }))
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -119,11 +128,11 @@ export const generator_959 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `The table above shows information about ${totalCars} cars listed for sale on an auto dealership's website. If one of the cars listed for sale is selected at random, what is the probability that the car selected will be a hybrid car priced at no more than \\$25,000?`,
+      questionText: `The table shows information about ${total} cars listed for sale on an auto dealership's website. If one of the cars listed for sale is selected at random, what is the probability that the car selected will be a ${typeSing[r]} ${priceText[c]}?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correct.tex,
-      explanation: `Choice ${correctLetter} is correct. Of the ${totalCars} cars, ${hybridLowPrice} are hybrid cars priced at no more than \\$25,000, so the probability is $\\frac{${hybridLowPrice}}{${totalCars}} = \\frac{${simplifiedNum}}{${simplifiedDen}}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The car is selected from all ${total} cars, and the table shows that ${cell} of them are ${typePl[r]} ${priceText[c]}. So the probability is $\\frac{${cell}}{${total}}${reducedStep}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
