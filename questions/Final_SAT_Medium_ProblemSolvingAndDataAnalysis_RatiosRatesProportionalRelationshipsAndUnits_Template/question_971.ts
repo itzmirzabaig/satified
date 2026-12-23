@@ -34,9 +34,15 @@ export const generator_971 = {
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
     // STEP 1: Build a reduced length:width ratio p:q with length > width.
-    const widthRatio = getRandomInt(2, 9);
-    const lengthRatio = getRandomInt(widthRatio + 1, widthRatio * 4);
-    const g = gcd(lengthRatio, widthRatio);
+    // Fixed: a ratio like 12 to 6 reduced to 2/1, which showed "\frac{2}{1}" and
+    // allowed a width change of 1 ("1 units"). Redraw until the reduced width
+    // part is at least 2, so every amount is at least 2 units.
+    let widthRatio = 0, lengthRatio = 0, g = 1;
+    do {
+      widthRatio = getRandomInt(2, 9);
+      lengthRatio = getRandomInt(widthRatio + 1, widthRatio * 4);
+      g = gcd(lengthRatio, widthRatio);
+    } while (widthRatio / g < 2);
     const p = lengthRatio / g; // reduced length part
     const q = widthRatio / g;  // reduced width part
 
@@ -53,11 +59,14 @@ export const generator_971 = {
     const wrongDecreaseWidthAmt = `It must decrease by $${widthIncrease}$ units.`;
     const wrongIncreaseWidthAmt = `It must increase by $${widthIncrease}$ units.`;
 
+    // Fixed: reasons did not name their values, and one said the choice "adds the
+    // width's change" when the choice decreases the length. Each reason now names
+    // its amount and direction and says what is wrong with it.
     const optionsData = [
-      { text: wrongDecreaseCorrectAmt, isCorrect: false, reason: "uses the correct amount but the wrong direction; the length must increase, not decrease, when the width increases" },
-      { text: correctText, isCorrect: true },
-      { text: wrongDecreaseWidthAmt, isCorrect: false, reason: "both reverses the direction and adds the width's change instead of scaling by the ratio" },
-      { text: wrongIncreaseWidthAmt, isCorrect: false, reason: "assumes the length grows by the same amount as the width, which is only true when the ratio is 1 to 1" }
+      { text: wrongDecreaseCorrectAmt, isCorrect: false, reason: `decreasing the length by ${lengthIncrease} units uses the right amount in the wrong direction; when the width increases, the length must also increase to keep the ratio` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: wrongDecreaseWidthAmt, isCorrect: false, reason: `decreasing the length by ${widthIncrease} units reverses the direction and also uses the change in the width, ${widthIncrease} units, instead of multiplying it by $\\frac{${p}}{${q}}$` },
+      { text: wrongIncreaseWidthAmt, isCorrect: false, reason: `increasing the length by ${widthIncrease} units adds the same amount as the width, which keeps the ratio only when the ratio is $1$ to $1$; here the length must grow $\\frac{${p}}{${q}}$ times as much as the width` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -80,7 +89,7 @@ export const generator_971 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The ratio of length to width is $${ratioDisplay}$. To keep this ratio, any change in the width must be scaled by that ratio. Multiplying the width increase of ${widthIncrease} units by $\\frac{${p}}{${q}}$ gives a length increase of ${lengthIncrease} units, so the length must increase by ${lengthIncrease} units. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The ratio of length to width is $${ratioDisplay}$. Since the length is always $\\frac{${p}}{${q}}$ of the width, any change in the width must be matched by $\\frac{${p}}{${q}}$ of that change in the length. Multiplying the width increase by this ratio gives $\\frac{${p}}{${q}} \\cdot ${widthIncrease} = ${lengthIncrease}$, so the length must increase by ${lengthIncrease} units. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
