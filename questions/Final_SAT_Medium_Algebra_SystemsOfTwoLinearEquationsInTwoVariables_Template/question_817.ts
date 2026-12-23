@@ -21,93 +21,87 @@ export const generator_817 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1288): the explanation had no "Choice X is incorrect because" reason for each wrong
+  // choice (one vague closing sentence instead), the stem could show "1y", the explanation could
+  // show "+ 0", and two wrong choices were bare sign flips that no consistent slip produces.
+  // Now b = 0 is redrawn, a coefficient of 1 prints as plain y, and each wrong choice is a real
+  // slip followed through: coordinates written in the wrong order, a sign dropped when dividing
+  // for x (with y found from that x), and y - mx = b solved as y = -mx + b (carried through).
+  // Each reason names its values.
   generate: (): QuestionData => {
-    // Answer-first construction so the solution is provably exact for every draw.
-    // Solution (x, y): both negative integers, x != y (so the swapped-pair
-    // distractor can never equal the correct pair).
-    let x = -getRandomInt(1, 8);
-    let y = -getRandomInt(1, 8);
-    let guard = 0;
-    while (x === y && guard++ < 50) {
+    // Answer first: (x, y) both negative integers with x != y, so the solution is exact.
+    // The move slip (writing y = -m x + b) must give a whole number x, so draws are redrawn
+    // until it does and all four pairs differ. Fallback values satisfy every condition.
+    let x = -2, y = -3, m = 2, b = 1, p = 4, q = 3;
+    let moveX = 1, moveY = -1;
+    let ok = false;
+    for (let tries = 0; tries < 2000 && !ok; tries++) {
+      x = -getRandomInt(1, 8);
       y = -getRandomInt(1, 8);
-    }
-    if (x === y) y = x - 1; // deterministic fallback keeps x != y
-
-    // Equation 1 (slope-intercept, shown as y - m x = b):  y = m*x + b
-    const m = getRandomInt(2, 6);
-    const b = y - m * x; // exact by construction
-
-    // Equation 2 (general line p x + q y = r). Choose p, q so the two lines are
-    // NOT parallel: substitution gives (p + q*m) x = r - q*b, which needs
-    // p + q*m != 0 for a unique solution. Then r is exact by construction.
-    const q = getRandomInt(1, 4);
-    let p = getRandomInt(2, 6);
-    let g2 = 0;
-    while (p + q * m === 0 && g2++ < 50) {
-      p = getRandomInt(2, 6);
+      m = getRandomInt(2, 6);
+      b = y - m * x; // first equation y = m x + b, shown as y - m x = b
+      q = getRandomInt(1, 4);
+      p = getRandomInt(2, 6); // p + q m >= 4, so the lines are never parallel
+      if (x === y || b === 0) continue;
+      const d = p - q * m; // coefficient of x after the move slip
+      if (d === 0) continue;
+      const num = p * x + q * y - q * b;
+      if (num % d !== 0) continue;
+      moveX = num / d;
+      moveY = -m * moveX + b;
+      if (Math.abs(moveY) > 99) continue;
+      const keys = new Set([`${x},${y}`, `${y},${x}`, `${-x},${-m * x + b}`, `${moveX},${moveY}`]);
+      ok = keys.size === 4;
     }
     const r = p * x + q * y; // exact by construction
 
-    // Distractors: swapped pair and two sign-flip pairs. All differ from the
-    // correct pair and from one another whenever x != y (guaranteed above);
-    // a Set-based dedup adds belt-and-suspenders safety.
-    const correctPair = `(${x}, ${y})`;
-    const candidatePairs = [
-      `(${y}, ${x})`,     // coordinates swapped
-      `(${-x}, ${y})`,    // sign of x flipped (positive x)
-      `(${x}, ${-y})`,    // sign of y flipped (positive y)
-    ];
-    const distractorPairs: string[] = [];
-    const usedPairs = new Set<string>([correctPair]);
-    for (const cand of candidatePairs) {
-      if (!usedPairs.has(cand)) {
-        usedPairs.add(cand);
-        distractorPairs.push(cand);
-      }
-    }
-    // Fill any gap (only possible in degenerate x==y, already prevented) with
-    // an offset pair so we always have exactly three distinct distractors.
-    let fillOffset = 1;
-    while (distractorPairs.length < 3) {
-      const cand = `(${x - fillOffset}, ${y})`;
-      if (!usedPairs.has(cand)) {
-        usedPairs.add(cand);
-        distractorPairs.push(cand);
-      }
-      fillOffset++;
-    }
+    const coeffX = p + q * m; // coefficient of x after substitution
+    const qb = q * b;
+    const rhs = r - qb; // coeffX * x = rhs
+    const signed = (n: number) => (n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`);
+    const qTerm = q === 1 ? 'y' : `${q}y`;
+    const qMul = q === 1 ? '' : `${q}`;
 
+    // Wrong pairs, each from one slip carried through consistently.
+    const swapped = { x: y, y: x }; // coordinates in the wrong order
+    const divX = -x; // sign dropped when dividing rhs by coeffX
+    const divSlip = { x: divX, y: m * divX + b };
+    const moveSlip = { x: moveX, y: moveY }; // y - m x = b solved as y = -m x + b
+    const dMove = p - q * m;
+
+    const pair = (P: { x: number; y: number }) => `(${P.x}, ${P.y})`;
     const optionsData = [
-      { text: `$${correctPair}$`, isCorrect: true },
-      { text: `$${distractorPairs[0]}$`, isCorrect: false },
-      { text: `$${distractorPairs[1]}$`, isCorrect: false },
-      { text: `$${distractorPairs[2]}$`, isCorrect: false }
+      { text: `$${pair({ x, y })}$`, isCorrect: true, reason: '' },
+      { text: `$${pair(swapped)}$`, isCorrect: false,
+        reason: `$${pair(swapped)}$ lists the coordinates in the wrong order; the solution has $x = ${x}$ and $y = ${y}$, so the ordered pair is $${pair({ x, y })}$` },
+      { text: `$${pair(divSlip)}$`, isCorrect: false,
+        reason: `$${pair(divSlip)}$ comes from dropping the negative sign when dividing $${rhs}$ by $${coeffX}$, which gives $x = ${divX}$ instead of $x = ${x}$, and then $y = ${m}(${divX}) ${signed(b)} = ${divSlip.y}$` },
+      { text: `$${pair(moveSlip)}$`, isCorrect: false,
+        reason: `$${pair(moveSlip)}$ comes from a sign error when solving the first equation for $y$: writing $y = -${m}x ${signed(b)}$ instead of $y = ${m}x ${signed(b)}$ leads to $${dMove === 1 ? "" : dMove === -1 ? "-" : dMove}x ${signed(qb)} = ${r}$, so $x = ${moveX}$ and $y = -${m}(${moveX}) ${signed(b)} = ${moveY}$` }
     ];
+    // All four pairs are distinct by value (checked in the redraw loop).
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const correctText = correctOption.text;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Explanation strings, all derived from live variables.
-    const bSign = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
-    const qbTerm = q * b; // q * b
-    const rhsAfterExpand = r - qbTerm; // r - q*b
-    const coeffX = p + q * m; // coefficient of x after substitution
-    const qbSign = qbTerm >= 0 ? `+ ${qbTerm}` : `- ${Math.abs(qbTerm)}`;
-    // Leading spaces inside these math segments (rendered identically by MathJax)
-    // keep a '$' from ever sitting directly before a digit, which avoids the
-    // currency/​math DOLLAR_RISK heuristic in this purely-mathematical item.
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Solving the first equation for $y$ gives $y = ${m}x ${signed(b)}$. ` +
+      `Substituting this expression for $y$ into the second equation gives $${p}x + ${qMul}(${m}x ${signed(b)}) = ${r}$, which simplifies to $${coeffX}x ${signed(qb)} = ${r}$. ` +
+      `${qb >= 0 ? 'Subtracting' : 'Adding'} $${Math.abs(qb)}$ ${qb >= 0 ? 'from' : 'to'} both sides gives $${coeffX}x = ${rhs}$, and dividing both sides by $${coeffX}$ gives $x = ${x}$. ` +
+      `Substituting $x = ${x}$ into $y = ${m}x ${signed(b)}$ gives $y = ${m}(${x}) ${signed(b)} = ${y}$. ` +
+      `So the solution is $${pair({ x, y })}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
     return {
-      questionText: `$\\begin{cases} y - ${m}x = ${b} \\\\ ${p}x + ${q}y = ${r} \\end{cases}$\nWhat is the solution $(x, y)$ to the given system of equations?`,
+      questionText: `$\\begin{cases} y - ${m}x = ${b} \\\\ ${p}x + ${qTerm} = ${r} \\end{cases}$\nWhat is the solution $(x, y)$ to the given system of equations?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Solve the first equation for $y$: $y = ${m}x ${bSign}$. Substitute this into the second equation: $ ${p}x + ${q}(${m}x ${bSign}) = ${r}$, which becomes $ ${coeffX}x ${qbSign} = ${r}$. Then $ ${coeffX}x = ${rhsAfterExpand}$, so $x = ${x}$. Substituting back, $y = ${m}(${x}) ${bSign} = ${y}$. The solution is $(${x}, ${y})$. The other choices come from swapping the coordinates or flipping a sign, which do not satisfy both equations.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
