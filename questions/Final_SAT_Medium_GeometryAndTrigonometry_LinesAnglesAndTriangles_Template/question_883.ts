@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -12,15 +12,13 @@ import type { QuestionData } from '../../study/types';
  * - Question type: [Figure→Multiple Choice Text]
  * - Figure generation: [Two similar right triangles representing trees and shadows]
  *
- * FIXED:
- * - Rebuilt corrupted nested-IIFE figure as a plain SVG template literal drawing
- *   both right triangles (tree = vertical leg, shadow = horizontal leg, sun ray =
- *   hypotenuse); labels match the live variables every draw (h1, s1, h, s2).
- * - Collapsed \\\\ backslash runs to \\ so MathJax renders \frac correctly.
- * - Replaced structurally-colliding distractors with three distinct, integer,
- *   pedagogically-meaningful ones; a shadow1 != shadow2 guard makes all four
- *   option values provably distinct (only shadow1==shadow2 could ever collide).
- * - correctAnswer stays a plain integer string (fill-in-safe, exact option match).
+ * CURRENT VERSION (after the Q1354 fix):
+ * - Height to shadow ratio p/q (above or below 1), tree heights p*m and shadows q*m.
+ * - Asks for the other tree's height or the other tree's shadow length.
+ * - Wrong choices (a = asked quantity, b = the other one): a1*b1/b2 (pairs in the wrong
+ *   order), a1 + (b2 - b1) (keeps the difference instead of the ratio), a1*b2 (did not divide
+ *   by b1). A redraw loop keeps every value a whole number and all four distinct.
+ * - Figure drawn with one scale for both axes, so both sun rays have the same slope.
  */
 
 export const generator_883 = {
@@ -32,69 +30,80 @@ export const generator_883 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1354): the figure was not to scale (heights and shadows used different scales, so a
+  // 3 to 1 tree looked about 1 to 1) and used fixed green and blue strokes; the ratio of height to
+  // shadow was always 2 or 3 and the shadow of the other tree was always shorter; it always asked
+  // for the height; the wrong choice "sum of both heights" is not a real slip, and no reason named
+  // its value. Now the ratio varies (including ratios below 1), the question asks for the other
+  // tree's height or its shadow, the wrong choices are real slips whose reasons name their values,
+  // and the figure is drawn in currentColor with one scale for both directions.
   generate: (): QuestionData => {
-    // STEP 1: Generate integer values with a clean integer answer.
-    // height/shadow ratio is constant across both similar triangles, so
-    // height2 = ratio * shadow2 is always an integer.
-    const ratio = getRandomInt(2, 3);          // 2:1 or 3:1 height-to-shadow
-    const shadow1 = getRandomInt(4, 8);
-    let shadow2 = getRandomInt(2, 4);
-    // Guard: shadow1 == shadow2 is the ONLY case that lets any two option
-    // values coincide. Nudge shadow2 off shadow1 (both fall in [2,8]).
-    let tries = 0;
-    while (shadow2 === shadow1 && tries++ < 50) {
-      shadow2 = getRandomInt(2, 4);
-    }
-    if (shadow2 === shadow1) shadow2 = shadow1 === 4 ? 3 : shadow2; // final safety
+    const ratios: [number, number][] = [[2, 1], [3, 1], [3, 2], [5, 2], [4, 3], [5, 3], [5, 4], [3, 4], [2, 3]];
+    let p = 2, q = 1, m1 = 2, m2 = 3;
+    let h1 = 0, s1 = 0, h2 = 0, s2 = 0;
+    let askHeight = true;
+    let a1 = 0, b1 = 0, b2 = 0, answer = 0, dInv = 0, dAdd = 0, dMul = 0;
+    const whole = (x: number) => Number.isInteger(x) && x > 0;
+    do {
+      [p, q] = getRandomElement(ratios);
+      m1 = getRandomInt(2, 8);
+      m2 = getRandomInt(2, 8);
+      h1 = p * m1; s1 = q * m1; h2 = p * m2; s2 = q * m2;
+      askHeight = getRandomInt(0, 1) === 0;
+      // a = quantity asked about, b = the other quantity (the proportion is a1/b1 = a2/b2).
+      a1 = askHeight ? h1 : s1;
+      b1 = askHeight ? s1 : h1;
+      b2 = askHeight ? s2 : h2;
+      answer = askHeight ? h2 : s2;
+      dInv = (a1 * b1) / b2;      // pairs the trees in the wrong order: x/a1 = b1/b2
+      dAdd = a1 + (b2 - b1);      // keeps the difference the same instead of the ratio
+      dMul = a1 * b2;             // multiplied by b2 but did not divide by b1
+    } while (
+      m1 === m2 ||
+      Math.min(h1, h2) < 6 || Math.max(h1, h2) > 40 || Math.max(s1, s2) > 36 ||
+      !whole(dInv) || !whole(dAdd) || dMul >= 1000 ||
+      new Set([answer, dInv, dAdd, dMul]).size !== 4
+    );
 
-    const height1 = ratio * shadow1;
-    const height2 = ratio * shadow2;           // the answer
+    const v = askHeight ? 'h' : 's';
+    const aWord = askHeight ? 'height' : 'shadow length';
+    const bWords = askHeight ? 'shadow lengths' : 'tree heights';
+    const diff = b2 - b1;
+    const addReason = diff > 0
+      ? `$${dAdd}$ comes from adding the difference in ${bWords}, $${b2}-${b1}=${diff}$, to the first tree's ${aWord} of $${a1}$ feet, which keeps the difference the same instead of the ratio`
+      : `$${dAdd}$ comes from subtracting the difference in ${bWords}, $${b1}-${b2}=${-diff}$, from the first tree's ${aWord} of $${a1}$ feet, which keeps the difference the same instead of the ratio`;
+    const invReason = `$${dInv}$ comes from pairing the values in the wrong order, $\\frac{${v}}{${a1}}=\\frac{${b1}}{${b2}}$, which would make the tree with the longer shadow the shorter of the two trees`;
+    const mulReason = `$${dMul}$ comes from multiplying the first tree's ${aWord} of $${a1}$ feet by $${b2}$ without dividing by $${b1}$`;
 
-    // STEP 2: Build a plain SVG figure with two right triangles to relative scale.
-    const W = 440, H = 300, P = 40;
-    const maxH = Math.max(height1, height2);
-    const baseY = H - P;                        // ground line (pixels)
-    const topY = P + 10;                        // top of the tallest tree
-    const usableH = baseY - topY;
-    const pxH = (h: number) => baseY - (h / maxH) * usableH;   // tree top y
-    // Horizontal layout: tree1 at x1, its shadow to the right; tree2 further right.
-    const x1 = P + 20;
-    const s1px = 26;                            // pixels per shadow unit (compact)
-    const gap = 60;
-    const x2 = x1 + shadow1 * s1px + gap;
-
-    const t1TopY = pxH(height1);
-    const t2TopY = pxH(height2);
-    const t1ShadowX = x1 + shadow1 * s1px;
-    const t2ShadowX = x2 + shadow2 * s1px;
-
-    const figureCode = `<div style="width:100%;max-width:440px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
-      <line x1="${P - 10}" y1="${baseY}" x2="${W - P + 10}" y2="${baseY}" stroke="currentColor" stroke-width="2"/>
-      <!-- Tree 1 -->
-      <line x1="${x1}" y1="${baseY}" x2="${x1}" y2="${t1TopY}" stroke="#16a34a" stroke-width="3"/>
-      <line x1="${x1}" y1="${baseY}" x2="${t1ShadowX}" y2="${baseY}" stroke="#3b82f6" stroke-width="3"/>
-      <line x1="${x1}" y1="${t1TopY}" x2="${t1ShadowX}" y2="${baseY}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>
-      <text x="${x1 - 10}" y="${(baseY + t1TopY) / 2}" text-anchor="end" font-size="13" fill="currentColor">${height1}</text>
-      <text x="${(x1 + t1ShadowX) / 2}" y="${baseY + 18}" text-anchor="middle" font-size="13" fill="currentColor">${shadow1}</text>
-      <!-- Tree 2 -->
-      <line x1="${x2}" y1="${baseY}" x2="${x2}" y2="${t2TopY}" stroke="#16a34a" stroke-width="3"/>
-      <line x1="${x2}" y1="${baseY}" x2="${t2ShadowX}" y2="${baseY}" stroke="#3b82f6" stroke-width="3"/>
-      <line x1="${x2}" y1="${t2TopY}" x2="${t2ShadowX}" y2="${baseY}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/>
-      <text x="${x2 - 10}" y="${(baseY + t2TopY) / 2}" text-anchor="end" font-size="13" font-style="italic" fill="currentColor">h</text>
-      <text x="${(x2 + t2ShadowX) / 2}" y="${baseY + 18}" text-anchor="middle" font-size="13" fill="currentColor">${shadow2}</text>
+    // STEP 2: Figure with ONE scale for both directions, so the two sun rays are parallel.
+    const W = 460, left = 44, gap = 56, right = 24, top = 16, bottom = 30;
+    const scale = Math.min((W - left - gap - right) / (s1 + s2), 200 / Math.max(h1, h2));
+    const H = Math.round(top + Math.max(h1, h2) * scale + bottom);
+    const baseY = H - bottom;
+    const x1 = left;
+    const e1 = x1 + s1 * scale;
+    const x2 = e1 + gap;
+    const e2 = x2 + s2 * scale;
+    const y1 = baseY - h1 * scale;
+    const y2 = baseY - h2 * scale;
+    const f = (n: number) => n.toFixed(1);
+    const tri = (x: number, e: number, y: number, hLabel: string, sLabel: string, italicH: boolean, italicS: boolean) => `
+      <line x1="${f(x)}" y1="${f(baseY)}" x2="${f(x)}" y2="${f(y)}" stroke="currentColor" stroke-width="3"/>
+      <line x1="${f(x)}" y1="${f(baseY)}" x2="${f(e)}" y2="${f(baseY)}" stroke="currentColor" stroke-width="4"/>
+      <line x1="${f(x)}" y1="${f(y)}" x2="${f(e)}" y2="${f(baseY)}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <polyline points="${f(x)},${f(baseY - 9)} ${f(x + 9)},${f(baseY - 9)} ${f(x + 9)},${f(baseY)}" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text x="${f(x - 7)}" y="${f((baseY + y) / 2 + 5)}" text-anchor="end" font-size="15" ${italicH ? 'font-style="italic" ' : ''}fill="currentColor">${hLabel}</text>
+      <text x="${f((x + e) / 2)}" y="${f(baseY + 20)}" text-anchor="middle" font-size="15" ${italicS ? 'font-style="italic" ' : ''}fill="currentColor">${sLabel}</text>`;
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two trees standing on flat ground, each with its shadow and a dashed sun ray from the top of the tree to the end of its shadow">
+      <line x1="10" y1="${f(baseY)}" x2="${W - 10}" y2="${f(baseY)}" stroke="currentColor" stroke-width="1"/>${tri(x1, e1, y1, String(h1), String(s1), false, false)}${tri(x2, e2, y2, askHeight ? 'h' : String(h2), askHeight ? String(s2) : 's', askHeight, !askHeight)}
     </svg></div>`;
 
-    // STEP 3: Create options. All integers; distinct because shadow1 != shadow2.
-    const correctText = height2.toString();
-    const distractorA = (height1 - shadow1 + shadow2).toString();  // additive, not proportional
-    const distractorC = height1.toString();                        // assumed same height
-    const distractorD = (height1 + height2).toString();            // summed both heights
-
+    // STEP 3: Options.
     const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "results from adding the shadow difference to the height instead of scaling by the constant ratio" },
-      { text: correctText, isCorrect: true },
-      { text: distractorC, isCorrect: false, reason: "assumes the second tree is the same height as the first, ignoring the shorter shadow" },
-      { text: distractorD, isCorrect: false, reason: "adds the two tree heights instead of finding the second height alone" }
+      { text: answer.toString(), isCorrect: true, reason: '' },
+      { text: dInv.toString(), isCorrect: false, reason: invReason },
+      { text: dAdd.toString(), isCorrect: false, reason: addReason },
+      { text: dMul.toString(), isCorrect: false, reason: mulReason }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -105,12 +114,21 @@ export const generator_883 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
+    const questionText = askHeight
+      ? `Two nearby trees are perpendicular to the ground, which is flat. One of these trees is $${h1}$ feet tall and has a shadow that is $${s1}$ feet long. At the same time, the shadow of the other tree is $${s2}$ feet long. How tall, in feet, is the other tree?`
+      : `Two nearby trees are perpendicular to the ground, which is flat. One of these trees is $${h1}$ feet tall and has a shadow that is $${s1}$ feet long. At the same time, the other tree is $${h2}$ feet tall. How long, in feet, is the shadow of the other tree?`;
+
+    const setup = askHeight
+      ? `Let $h$ be the height, in feet, of the other tree.`
+      : `Let $s$ be the length, in feet, of the shadow of the other tree.`;
+    const ratioWords = askHeight ? 'height to shadow length' : 'shadow length to height';
+
     return {
-      questionText: `Two nearby trees are perpendicular to the ground, which is flat. One of these trees is $${height1}$ feet tall and has a shadow that is $${shadow1}$ feet long. At the same time, the shadow of the other tree is $${shadow2}$ feet long. How tall, in feet, is the other tree?`,
+      questionText,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The two trees and their shadows form similar triangles because the sun's rays strike the ground at the same angle, so the ratio of height to shadow length is constant: $\\frac{${height1}}{${shadow1}} = \\frac{h}{${shadow2}}$. Solving for $h$ gives $h = ${height1} \\times \\frac{${shadow2}}{${shadow1}} = ${height2}$ feet. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: answer.toString(),
+      explanation: `Choice ${correctOption.letter} is correct. ${setup} At the same moment, the sun's rays make the same angle with the flat ground, and each tree is perpendicular to the ground, so each tree, its shadow, and the sun's ray through the top of the tree form similar triangles. So the ratio of ${ratioWords} is the same for both trees: $\\frac{${a1}}{${b1}}=\\frac{${v}}{${b2}}$. Multiplying each side by $${b2}$ gives $${v}=\\frac{${a1} \\cdot ${b2}}{${b1}}=\\frac{${a1 * b2}}{${b1}}=${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
