@@ -35,11 +35,19 @@ export const generator_951 = {
   generate: (): QuestionData => {
     // STEP 1: Generate random values
     // Original: 450 tiles, 6% black → 27
-    const total = getRandomInt(20, 80) * 10; // 200-800
-    const percent = getRandomInt(3, 12); // 3% to 12%
-    
-    // STEP 2: Calculate answer
-    const result = Math.round((percent / 100) * total);
+    // Before: any multiple of 10 was paired with any percent, so the count of
+    // black tiles was often not a whole number and was Math.round'ed but shown
+    // as exact (4% of 680 tiles is 27.2, shown as "= 27"). Now the pair is
+    // redrawn until total * percent is a multiple of 100, so the count is exact.
+    let total = 0;
+    let percent = 0;
+    do {
+      total = getRandomInt(20, 80) * 10; // 200-800
+      percent = getRandomInt(3, 12); // 3% to 12%
+    } while ((total * percent) % 100 !== 0);
+
+    // STEP 2: Calculate answer (an exact whole number by construction)
+    const result = (total * percent) / 100;
     
     const correctAnswer = result.toString();
     
