@@ -33,11 +33,14 @@ export const generator_983 = {
     const correctExpression = `${athleteRatio}x`;
     
     // STEP 3: Create distractors
+    // Before: two choices were plain text (23x, x + 23) next to two typeset fractions, and every
+    // reason was the generic "may result from conceptual or calculation errors". Now every choice
+    // is typeset and each reason names its expression and the slip behind it.
     const optionsData = [
-      { text: `\\frac{x}{${athleteRatio}}`, isCorrect: false, reason: "may result from conceptual or calculation errors" }, // division
-      { text: correctExpression, isCorrect: true }, // correct: multiplication
-      { text: `x + ${athleteRatio}`, isCorrect: false, reason: "may result from conceptual or calculation errors" }, // addition
-      { text: `\\frac{${athleteRatio}}{x}`, isCorrect: false, reason: "may result from conceptual or calculation errors" } // inverted
+      { text: `$\\frac{x}{${athleteRatio}}$`, isCorrect: false, reason: `$\\frac{x}{${athleteRatio}}$ divides the number of coaches by ${athleteRatio} instead of multiplying, which would give fewer athletes than coaches` }, // division
+      { text: `$${correctExpression}$`, isCorrect: true, reason: '' }, // correct: multiplication
+      { text: `$x + ${athleteRatio}$`, isCorrect: false, reason: `$x + ${athleteRatio}$ adds ${athleteRatio} to the number of coaches instead of multiplying, so it does not keep the ratio $${coachRatio}$ to $${athleteRatio}$ for every value of $x$` }, // addition
+      { text: `$\\frac{${athleteRatio}}{x}$`, isCorrect: false, reason: `$\\frac{${athleteRatio}}{x}$ divides ${athleteRatio} by the number of coaches, so the number of athletes would decrease as the number of coaches increases` } // inverted
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -53,8 +56,8 @@ export const generator_983 = {
       questionText: `At a particular track meet, the ratio of coaches to athletes is $${coachRatio}$ to $${athleteRatio}$. If there are $x$ coaches at the track meet, which of the following expressions represents the number of athletes at the track meet?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctExpression,
-      explanation: `Choice ${correctLetter} is correct. It's given that at a particular track meet, the ratio of coaches to athletes is $${coachRatio}$ to $${athleteRatio}$. If one number in a ratio is multiplied by a value, the other number must be multiplied by the same value in order to maintain the same ratio. If there are $x$ coaches at the track meet, multiplying both numbers in the ratio by $x$ yields $${coachRatio}(x)$ to $${athleteRatio}(x)$, or $x$ to $${athleteRatio}x$. Therefore, the expression $${athleteRatio}x$ represents the number of athletes at the track meet.\n\nChoice ${incorrectOptions[0].letter} is incorrect and ${incorrectOptions[0].reason}.\n\nChoice ${incorrectOptions[1].letter} is incorrect and ${incorrectOptions[1].reason}.\n\nChoice ${incorrectOptions[2].letter} is incorrect and ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption!.text,
+      explanation: `Choice ${correctLetter} is correct. It's given that at a particular track meet, the ratio of coaches to athletes is $${coachRatio}$ to $${athleteRatio}$. If one number in a ratio is multiplied by a value, the other number must be multiplied by the same value in order to maintain the same ratio. If there are $x$ coaches at the track meet, multiplying both numbers in the ratio by $x$ yields $${coachRatio}(x)$ to $${athleteRatio}(x)$, or $x$ to $${athleteRatio}x$. Therefore, the expression $${athleteRatio}x$ represents the number of athletes at the track meet. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
