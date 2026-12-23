@@ -21,34 +21,42 @@ export const generator_931 = {
     skill: "Percentages",
     difficulty: "Medium"
   },
-  
+
+  // Review fix: before, the counts were rounded with Math.round, so some draws
+  // were wrong (1,300 people, 75% then 45%, gave 438.75 people, shown as 439);
+  // the percents and the products such as "1,300(75/100)" were plain text, and
+  // a sentence began with a numeral. Now the first count and both percents
+  // are drawn so that every count is a whole number, all math is typeset,
+  // and the setting varies.
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // Original uses 1,250 initial, 72% then 36%
-    // Generate "nice" percentages that work well together
-    const percent1 = getRandomInt(6, 8) * 10 + getRandomInt(0, 1) * 5; // 60, 65, 70, 75, 80, 85
-    const percent2 = getRandomInt(3, 5) * 10 + getRandomInt(0, 1) * 5; // 30, 35, 40, 45, 50, 55
-    
-    // Generate initial attendance (round number that works well with percent1)
-    const baseAttendees = getRandomInt(800, 1500);
-    // Adjust to ensure clean multiplication
-    const initialAttendees = Math.round(baseAttendees / 100) * 100; // Round to nearest 100
-    
-    // STEP 2: Calculate sequential percentages
-    // First session → Second session
-    const afterFirstFilter = Math.round((percent1 / 100) * initialAttendees);
-    // Second session → Third session  
-    const afterSecondFilter = Math.round((percent2 / 100) * afterFirstFilter);
-    
-    const correctAnswer = afterSecondFilter.toString();
-    
-    // STEP 3: Return question data
+    const fmt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => fmt(n).replace(/,/g, '{,}');
+    const settings = [
+      { org: 'An insurance company', event: 'information session', events: 'information sessions' },
+      { org: 'A public library', event: 'writing workshop', events: 'writing workshops' },
+      { org: 'A community center', event: 'cooking class', events: 'cooking classes' }
+    ];
+    const s = getRandomElement(settings);
+
+    let n0 = 0, p1 = 0, p2 = 0, n1 = 0, n2 = 0;
+    for (let attempt = 0; attempt < 2000; attempt++) {
+      n0 = getRandomInt(16, 32) * 50; // 800 to 1,600
+      p1 = getRandomInt(55, 90);
+      p2 = getRandomInt(25, 60);
+      if ((n0 * p1) % 100 !== 0) continue;
+      n1 = (n0 * p1) / 100;
+      if ((n1 * p2) % 100 !== 0) continue;
+      n2 = (n1 * p2) / 100;
+      break;
+    }
+    const correctAnswer = n2.toString();
+
     return {
-      questionText: `An insurance company offers a series of three information sessions. ${initialAttendees.toLocaleString('en-US')} people attended the first information session. ${percent1}% of the people who attended the first information session attended the second information session, and ${percent2}% of the people who attended the first and second information sessions attended the third information session. How many people attended all three information sessions?`,
+      questionText: `${s.org} offers a series of three ${s.events}. A total of ${fmt(n0)} people attended the first ${s.event}. Of the people who attended the first ${s.event}, $${p1}\\%$ attended the second ${s.event}, and of the people who attended both the first and second ${s.events}, $${p2}\\%$ attended the third ${s.event}. How many people attended all three ${s.events}?`,
       figureCode: null,
       options: [],
-      correctAnswer: correctAnswer,
-      explanation: `The correct answer is ${correctAnswer}. It's given that ${initialAttendees.toLocaleString('en-US')} people attended the first information session, and that ${percent1}% of the people who attended the first information session attended the second information session. Therefore, the number of people who attended the first and second information sessions can be found by calculating ${percent1}% of ${initialAttendees.toLocaleString('en-US')}, which is equal to ${initialAttendees.toLocaleString('en-US')}(${percent1}/100), or ${afterFirstFilter.toLocaleString('en-US')}. It's also given that ${percent2}% of the people who attended the first and second information sessions attended the third information session. Since ${afterFirstFilter.toLocaleString('en-US')} people attended the first and second information sessions, the number of people who attended the first, second, and third information sessions can be found by calculating ${percent2}% of ${afterFirstFilter.toLocaleString('en-US')}, which is equal to ${afterFirstFilter.toLocaleString('en-US')}(${percent2}/100), or ${correctAnswer}. Therefore, ${correctAnswer} people attended all three information sessions.`
+      correctAnswer,
+      explanation: `The correct answer is ${fmt(n2)}. Of the ${fmt(n0)} people who attended the first ${s.event}, $${p1}\\%$ attended the second, so the number who attended both the first and second ${s.events} is $${tex(n0)} \\times ${p1 / 100} = ${tex(n1)}$. Of these ${fmt(n1)} people, $${p2}\\%$ attended the third ${s.event}, so the number who attended all three ${s.events} is $${tex(n1)} \\times ${p2 / 100} = ${tex(n2)}$. Therefore, ${fmt(n2)} people attended all three ${s.events}.`
     };
   }
 };
