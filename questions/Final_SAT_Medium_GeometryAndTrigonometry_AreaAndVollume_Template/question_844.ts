@@ -22,48 +22,47 @@ export const generator_844 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1315): the choices were written as "73\pi" with no $...$, so TeX showed as raw text;
+  // the reasons used "incorrect;" instead of "incorrect because" and did not name their values;
+  // and every draw asked for the total area. Now the choices are typeset, each reason names its
+  // value and slip, and the question asks for either the total area or how much greater the area
+  // of circle L is than the area of circle K.
   generate: (): QuestionData => {
     // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
     const radiusK = getRandomInt(3, 6);
     const radiusL = getRandomInt(8, 12);
+    const askTotal = getRandomInt(0, 1) === 1;
 
-    // STEP 2: Derived values. Each circle's area is pi*r^2, reported as a
-    // coefficient of pi. The question gives K's radius and L's area directly.
-    const areaK = radiusK * radiusK;       // coefficient of pi for circle K
-    const areaL = radiusL * radiusL;       // coefficient of pi for circle L
-    const totalArea = areaK + areaL;       // coefficient of pi for the total
+    // STEP 2: Derived values, as coefficients of pi. The question gives K's radius and L's area.
+    const areaK = radiusK * radiusK;
+    const areaL = radiusL * radiusL;
+    const answer = askTotal ? areaK + areaL : areaL - areaK;
 
-    // STEP 3: Distractors as coefficients of pi, each with its own reason.
-    // A: sum of the radii (added radii instead of areas).
-    // B: sum of the diameters (doubled and added radii).
-    // C: area of circle L only (forgot to add circle K).
-    // Across radiusK in [3,6] and radiusL in [8,12] these four coefficients are
-    // always distinct: total = rK^2 + rL^2 >= 73 dwarfs A (<=18) and B (<=36);
-    // C = rL^2 in [64,144] never equals total (differs by rK^2 >= 9), and never
-    // equals A or B (both <= 36). Verified by exhaustive check over the range.
-    const sumRadii = radiusK + radiusL;
-    const sumDiameters = 2 * radiusK + 2 * radiusL;
+    // STEP 3: Distractors, each a real slip. A student who finds L's radius ($\sqrt{areaL}$) and then
+    // combines radii or diameters instead of areas, or who uses circle L's area alone.
+    // Distinct for rK in [3,6], rL in [8,12]: the answer is at least 64 - 36 = 28 (difference) or
+    // 73 (total); radii give at most 18, diameters at most 36 (total) or 18 (difference), and areaL
+    // differs from the answer by areaK >= 9 and is at least 64. Checked exhaustively over the ranges.
+    const op = askTotal ? '+' : '-';
+    const radii = askTotal ? radiusK + radiusL : radiusL - radiusK;
+    const diameters = askTotal ? 2 * radiusK + 2 * radiusL : 2 * radiusL - 2 * radiusK;
+    const word = askTotal ? 'sum' : 'difference';
+    const radiusLNote = `the radius of circle $L$ is $${radiusL}$ because $${radiusL}^2 = ${areaL}$`;
+    const first = (a: number, b: number) => askTotal ? `${a} + ${b}` : `${b} - ${a}`;
 
     const optionsData = [
+      { text: `$${answer}\\pi$`, isCorrect: true, reason: '' },
       {
-        text: `${totalArea}\\pi`,
-        isCorrect: true,
-        reason: ''
+        text: `$${radii}\\pi$`, isCorrect: false,
+        reason: `$${radii}\\pi$ uses the ${word} of the radii, $${first(radiusK, radiusL)} = ${radii}$, instead of the ${word} of the areas (${radiusLNote})`
       },
       {
-        text: `${sumRadii}\\pi`,
-        isCorrect: false,
-        reason: `this adds the radii, $${radiusK} + ${radiusL} = ${sumRadii}$, instead of the areas`
+        text: `$${diameters}\\pi$`, isCorrect: false,
+        reason: `$${diameters}\\pi$ uses the ${word} of the diameters, $${first(2 * radiusK, 2 * radiusL)} = ${diameters}$, instead of the ${word} of the areas`
       },
       {
-        text: `${sumDiameters}\\pi`,
-        isCorrect: false,
-        reason: `this adds the diameters, $${2 * radiusK} + ${2 * radiusL} = ${sumDiameters}$, instead of the areas`
-      },
-      {
-        text: `${areaL}\\pi`,
-        isCorrect: false,
-        reason: `this is the area of circle $L$ alone, leaving out circle $K$`
+        text: `$${areaL}\\pi$`, isCorrect: false,
+        reason: `$${areaL}\\pi$ is the area of circle $L$ alone, leaving out the area of circle $K$`
       }
     ];
 
@@ -72,22 +71,24 @@ export const generator_844 = {
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctText = correctOption.text;
-    const distractorNotes = shuffledOptions
-      .filter(o => !o.isCorrect)
-      .map(o => `Choice ${o.letter} is incorrect; ${o.reason}.`)
-      .join(' ');
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Build explanation from the same live variables.
-    const explanation = `Choice ${correctOption.letter} is correct. The area of circle $K$ is $\\pi(${radiusK})^2 = ${areaK}\\pi$ mm$^2$. Circle $L$ has area $${areaL}\\pi$ mm$^2$. The total area is $${areaK}\\pi + ${areaL}\\pi = ${totalArea}\\pi$ mm$^2$. ${distractorNotes}`;
+    // STEP 5: Build the stem and explanation from the same live variables.
+    const ask = askTotal
+      ? `What is the total area, in mm², of circles $K$ and $L$?`
+      : `How much greater, in mm², is the area of circle $L$ than the area of circle $K$?`;
+    const combine = askTotal
+      ? `The total area is $${areaK}\\pi + ${areaL}\\pi = ${answer}\\pi$ mm².`
+      : `Subtracting the areas gives $${areaL}\\pi - ${areaK}\\pi = ${answer}\\pi$ mm².`;
+    const explanation = `Choice ${correctOption.letter} is correct. The area of a circle with radius $r$ is $\\pi r^2$, so the area of circle $K$ is $\\pi(${radiusK})^2 = ${areaK}\\pi$ mm². The area of circle $L$ is given as $${areaL}\\pi$ mm². ${combine} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
     return {
-      questionText: `Circle $K$ has a radius of $${radiusK}$ millimeters (mm). Circle $L$ has an area of $${areaL}\\pi$ mm$^2$. What is the total area, in mm$^2$, of circles $K$ and $L$?`,
+      questionText: `Circle $K$ has a radius of ${radiusK} millimeters (mm). Circle $L$ has an area of $${areaL}\\pi$ mm². ${ask}`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
