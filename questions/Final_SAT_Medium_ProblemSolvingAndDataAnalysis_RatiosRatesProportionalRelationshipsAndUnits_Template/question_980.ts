@@ -31,18 +31,14 @@ export const generator_980 = {
     // (densityThousandths * pricePerOz) % 10 === 0. Then
     // pricePerCubicInch = (densityThousandths * pricePerOz) / 1000 has at most
     // two decimal places and carries no float/rounding artifact.
-    let densityThousandths = getRandomInt(400, 750); // 0.400 .. 0.750
-    let pricePerOz = getRandomInt(5, 15);            // $5 .. $15
-    let tries = 0;
-    while ((densityThousandths * pricePerOz) % 10 !== 0 && tries++ < 50) {
-      densityThousandths = getRandomInt(400, 750);
-      pricePerOz = getRandomInt(5, 15);
-    }
-    // Guaranteed-exact fallback: a density that is a multiple of 10 thousandths
-    // (i.e. at most 2 decimals) makes the product a multiple of 10 for any price.
-    if ((densityThousandths * pricePerOz) % 10 !== 0) {
-      densityThousandths = getRandomInt(40, 75) * 10;
-    }
+    // Fixed: the density used to be random from 0.400 to 0.750, so the stem gave false
+    // densities for pure beeswax (e.g. 0.588). Beeswax is about 0.96 g/cm^3, which is
+    // 0.555 ounce per cubic inch, as in the original question, so the density is now
+    // fixed at 0.555 and the price varies. 555 x price is a multiple of 10 exactly when
+    // the price is an even number of dollars, so the price is an even whole number of
+    // dollars from 6 to 20 and the answer is exact in cents.
+    const densityThousandths = 555;
+    const pricePerOz = getRandomInt(3, 10) * 2;      // $6 .. $20, even
     const density = densityThousandths / 1000;
 
     // STEP 2: Calculate answer — exact 2-decimal value built from INTEGER cents
@@ -58,7 +54,7 @@ export const generator_980 = {
       figureCode: null,
       options: [],
       correctAnswer: answerStr,
-      explanation: `The correct answer is \\$${answerStr}. The selling price, in dollars per cubic inch, is found by multiplying the density, in ounces per cubic inch, by the unit price, in dollars per ounce: $\\left(\\frac{${density} \\text{ ounce}}{1 \\text{ cubic inch}}\\right)\\left(\\frac{\\$${pricePerOz}.00}{1 \\text{ ounce}}\\right)$ yields $\\frac{\\$${answerStr}}{1 \\text{ cubic inch}}$.`
+      explanation: `The correct answer is \\$${answerStr}. The selling price, in dollars per cubic inch, is found by multiplying the density, in ounces per cubic inch, by the unit price, in dollars per ounce: $\\left(\\frac{${density} \\text{ ounce}}{1 \\text{ cubic inch}}\\right)\\left(\\frac{\\$${pricePerOz}.00}{1 \\text{ ounce}}\\right) = \\frac{\\$${answerStr}}{1 \\text{ cubic inch}}$. So the selling price is \\$${answerStr} per cubic inch.`
     };
   }
 };
