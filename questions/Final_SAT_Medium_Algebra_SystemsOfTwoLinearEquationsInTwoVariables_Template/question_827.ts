@@ -24,22 +24,39 @@ export const generator_827 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    const yCoeff = getRandomInt(2, 5);
-    const right1 = getRandomInt(15, 40);
-    const right2 = getRandomInt(5, 15);
-    const xValue = right1 - right2;
-    
-    // STEP 2: Build question text
-    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $x$?\n\n$$x+${yCoeff} y=${right1}$$\n$$${yCoeff} y=${right2}$$`;
-    
-    // STEP 3: Return fill-in-the-blank
+    // Fixed (Q1298): it always asked for x in x + ky = a with ky = b listed second, the
+    // answer was always positive, the explanation used \( \) math with its numbers outside
+    // math, and it opened with the clunky "It's given by ... that". Now the asked variable
+    // (x or y), the term order, the equation order and the sign of the answer vary, all math
+    // is in $...$, and the steps read plainly.
+    const k = getRandomInt(2, 9);
+    const askX = Math.random() < 0.5;
+    const ask = askX ? 'x' : 'y';          // variable asked for (coefficient 1)
+    const other = askX ? 'y' : 'x';        // variable in the shared term
+    const shared = `${k}${other}`;
+    const right2 = getRandomInt(5, 20);
+    let answer = 0;
+    while (answer === 0 || answer === right2) answer = getRandomInt(-12, 35);
+    const right1 = answer + right2;
+
+    const sharedFirst = Math.random() < 0.5;
+    const eqLong = sharedFirst ? `${shared} + ${ask} = ${right1}` : `${ask} + ${shared} = ${right1}`;
+    const afterSub = sharedFirst ? `${right2} + ${ask} = ${right1}` : `${ask} + ${right2} = ${right1}`;
+    const eqShort = `${shared} = ${right2}`;
+    const shortFirst = Math.random() < 0.5;
+    const [eq1, eq2] = shortFirst ? [eqShort, eqLong] : [eqLong, eqShort];
+    const shortPos = shortFirst ? 'first' : 'second';
+    const longPos = shortFirst ? 'second' : 'first';
+
+    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $${ask}$?\n\n$$${eq1}$$\n$$${eq2}$$`;
+    const subtractStep = `Subtracting $${right2}$ from both sides of this equation yields $${ask} = ${answer}$.`;
+
     return {
       questionText: questionText,
       figureCode: null,
       options: [],
-      correctAnswer: xValue.toString(),
-      explanation: `The correct answer is ${xValue}. It's given by the second equation in the system that \\( ${yCoeff} y=${right2} \\). Substituting ${right2} for \\( ${yCoeff} y \\) in the first equation in the system, \\( x+${yCoeff} y=${right1} \\), yields \\( x+${right2}=${right1} \\). Subtracting ${right2} from both sides of this equation yields \\( x=${xValue} \\).`
+      correctAnswer: answer.toString(),
+      explanation: `The correct answer is ${answer}. The ${shortPos} equation in the system gives $${eqShort}$. Substituting $${right2}$ for $${shared}$ in the ${longPos} equation, $${eqLong}$, yields $${afterSub}$. ${subtractStep}`
     };
   }
 };
