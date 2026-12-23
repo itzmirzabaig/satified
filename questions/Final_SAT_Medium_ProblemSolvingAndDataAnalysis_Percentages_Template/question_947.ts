@@ -30,8 +30,12 @@ export const generator_947 = {
     const strip = (n: number) => n.toFixed(2).replace(/\.?0+$/, '');
     const rateDecimal = strip(percent / 100);        // e.g. 0.3  — decimal of the increase only
     const multiplier = strip(1 + percent / 100);     // e.g. 1.3  — the correct multiplier k
-    const misplaced = (percent / 10).toFixed(1);     // e.g. 3.0  — decimal point misplaced
-    const overScaled = (1 + percent / 10).toFixed(1);// e.g. 4.0  — treats percent as percent*10
+    // Before: two choices kept a trailing zero ("3.0", "4.0") unlike the
+    // others, one reason was the vague "misplaces the decimal point", and no
+    // reason named its value. Now all choices drop trailing zeros and each
+    // reason names its value and the exact slip.
+    const misplaced = strip(percent / 10);           // e.g. 3    — divides by 10 instead of 100
+    const overScaled = strip(1 + percent / 10);      // e.g. 4    — treats percent as percent*10
 
     const correctText = multiplier;
 
@@ -39,10 +43,10 @@ export const generator_947 = {
     // percent (rateDecimal < 1 < multiplier < 2 <= misplaced/overScaled cluster,
     // and misplaced and overScaled always differ by exactly 1).
     const optionsData = [
-      { text: rateDecimal, isCorrect: false, reason: `gives only the decimal form of the ${percent}% increase, not the multiplier for the whole population` },
-      { text: misplaced, isCorrect: false, reason: "misplaces the decimal point when converting the percent" },
-      { text: correctText, isCorrect: true },
-      { text: overScaled, isCorrect: false, reason: `treats the ${percent}% increase as ${percent}0%` }
+      { text: rateDecimal, isCorrect: false, reason: `${rateDecimal} is only the ${percent}% increase written as a decimal; the 2016 population is the 2015 population plus that increase, so 1 must be added` },
+      { text: misplaced, isCorrect: false, reason: `${misplaced} comes from dividing ${percent} by 10 instead of by 100 when writing ${percent}% as a decimal` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: overScaled, isCorrect: false, reason: `${overScaled} is $1 + \\frac{${percent}}{10}$, which treats the ${percent}% increase as an increase of ${percent * 10}%` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -60,7 +64,7 @@ export const generator_947 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. An increase of ${percent}% means the 2016 population is ${100 + percent}% of the 2015 population. Writing ${100 + percent}% as a decimal gives $\\frac{${100 + percent}}{100} = ${multiplier}$, so $k = ${multiplier}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. An increase of ${percent}% means the 2016 population is ${100 + percent}% of the 2015 population. Writing ${100 + percent}% as a decimal gives $\\frac{${100 + percent}}{100} = ${multiplier}$, so $k = ${multiplier}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
