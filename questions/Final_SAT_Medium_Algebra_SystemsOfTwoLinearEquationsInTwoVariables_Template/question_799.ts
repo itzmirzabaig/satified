@@ -24,37 +24,50 @@ export const generator_799 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values.
-    // coeff is the negative coefficient of x in the first equation (y = coeff*x).
-    // It must NOT be -3: with coeff = -3 the combined x-coefficient (3 + coeff)
-    // would be 0 and result = 3x + coeff*x = 0, collapsing the two equations to
-    // the SAME line (0x = 0) so x is not uniquely determined. Choose from
-    // {-1, -2, -4}, keeping (3 + coeff) in {2, 1, -1} — always nonzero, unique x.
-    const coeff = -1 * getRandomElement([1, 2, 4]);
-    const xValue = getRandomInt(10, 60); // Double digit x
+    // Fixed (Q1270): the explanation did not start "The correct answer is N.", read as a
+    // run-together numbered list ("1. $y = -2x$ 2. ..."), said "Dividing both sides by $1$"
+    // when nothing needed dividing, and ended by restating the answer as plain text. The
+    // second equation was always 3x + y and it always asked for x. Now the coefficient a in
+    // ax + y varies, it asks for x or y, the steps are full sentences with every value typeset,
+    // and the divide step appears only when the x coefficient is not 1.
 
-    // y = coeff*x, 3x + y = result. combinedCoeff = 3 + coeff is guaranteed != 0.
-    const combinedCoeff = 3 + coeff;
-    const result = combinedCoeff * xValue;
+    // y = k x with k negative, and a x + y = result. Substituting gives (a + k) x = result,
+    // so a + k must not be 0 (otherwise the system has no unique solution).
+    let k = 0;
+    let a = 0;
+    do {
+      k = -getRandomElement([1, 2, 3, 4, 5]);
+      a = getRandomInt(2, 7);
+    } while (a + k === 0);
+    const xValue = getRandomInt(10, 40);
+    const yValue = k * xValue;
+    const combined = a + k;
+    const result = combined * xValue;
+    const askX = Math.random() < 0.5;
+    const answer = askX ? xValue : yValue;
 
-    // Rendering helpers so terms read cleanly (e.g. -x not -1x, +2x not +-2x).
-    const yCoeffStr = coeff === -1 ? '-x' : `${coeff}x`;        // first equation RHS
-    const subTermStr = coeff === -1 ? '- x' : `- ${Math.abs(coeff)}x`; // 3x - |coeff|x
-    const combinedStr = combinedCoeff === 1 ? 'x'
-      : combinedCoeff === -1 ? '-x'
-      : `${combinedCoeff}x`;                                     // combined x-term
-    const yValue = coeff * xValue;
+    // Coefficient times a variable, never showing 1x or -1x.
+    const kx = (c: number): string => (c === 1 ? 'x' : c === -1 ? '-x' : `${c}x`);
+    const p = (v: number): string => (v < 0 ? `(${v})` : `${v}`);
+    const yRhs = kx(k);
+    const minusTerm = k === -1 ? '- x' : `- ${Math.abs(k)}x`;
 
-    // STEP 2: Build question text.
-    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $x$?\n\n$$\\begin{cases} y = ${yCoeffStr} \\\\ 3x + y = ${result} \\end{cases}$$`;
+    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $${askX ? 'x' : 'y'}$?\n\n$$\\begin{cases} y = ${yRhs} \\\\ ${a}x + y = ${result} \\end{cases}$$`;
 
-    // STEP 3: Return fill-in-the-blank.
+    const solveX = combined === 1
+      ? `Combining like terms gives $x = ${result}$.`
+      : `Combining like terms gives $${kx(combined)} = ${result}$. Dividing both sides by $${combined}$ gives $x = ${xValue}$.`;
+    const check = `Substituting both values into the second equation confirms the solution: $${a}(${xValue}) + ${p(yValue)} = ${a * xValue} - ${Math.abs(yValue)} = ${result}$.`;
+    const findY = `Substituting $${xValue}$ for $x$ in the first equation gives $y = ${k === -1 ? '-' : k}(${xValue}) = ${yValue}$.`;
+    const finish = `${findY} ${check} Therefore, the value of $${askX ? 'x' : 'y'}$ is $${answer}$.`;
+    const explanation = `The correct answer is ${answer}. The first equation gives $y$ in terms of $x$, so substitute $${yRhs}$ for $y$ in the second equation: $${a}x + (${yRhs}) = ${result}$, or $${a}x ${minusTerm} = ${result}$. ${solveX} ${finish}`;
+
     return {
       questionText: questionText,
       figureCode: null,
       options: [],
-      correctAnswer: xValue.toString(),
-      explanation: `We are given a system of two linear equations: 1. $y = ${yCoeffStr}$ 2. $3x + y = ${result}$ We need to find the value of $x$. Since the first equation already expresses $y$ in terms of $x$ ($y = ${yCoeffStr}$), we can substitute this expression into the second equation. Substitute $y = ${yCoeffStr}$ into $3x + y = ${result}$: $$3x + (${yCoeffStr}) = ${result}$$ Combine the like terms $3x$ and $${yCoeffStr}$: $$3x ${subTermStr} = ${result}$$ $$${combinedStr} = ${result}$$ Dividing both sides by $${combinedCoeff}$ gives: $$x = ${xValue}$$ So, the value of $x$ is ${xValue}. To double-check, we can find $y$: $y = ${coeff}(${xValue}) = ${yValue}$. Substituting back into the second equation: $3(${xValue}) + (${yValue}) = ${3 * xValue} ${yValue < 0 ? '- ' + Math.abs(yValue) : '+ ' + yValue} = ${result}$. This is correct. The value of $x$ is ${xValue}.`
+      correctAnswer: answer.toString(),
+      explanation
     };
   }
 };
