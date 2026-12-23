@@ -24,77 +24,76 @@ export const generator_903 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Estimated mean: 10-30 range, can be whole or half number
-    const baseMean = getRandomInt(10, 30);
-    const meanDecimal = getRandomElement([0, 0.5]);
-    const estimatedMean = baseMean + meanDecimal;
-    // Margin of error: 1-3 range (whole number)
-    const marginOfError = getRandomInt(1, 3);
-    // Variable name
-    const variables = ["x", "y", "z", "t", "h"];
-    const variable = getRandomElement(variables);
-    // Context
+    // Before: contexts had no units and no population (e.g. "the actual value
+    // of the mean value of a certain variable for the population"), one choice
+    // spoke of "the variable" that was never introduced, the explanation used
+    // "Choice X is incorrect." paragraphs split by \n\n with untypeset numbers
+    // and "20.5 - 3" outside math, and the same three wrong choices showed
+    // every time. Now each context names its population and unit, every value
+    // is typeset, reasons follow the standard "because" form, and three wrong
+    // choices are drawn from a pool of four real misreadings.
     const contexts = [
-      "the mean value of a certain variable for the population",
-      "the average score on a standardized test",
-      "the mean height of plants in a greenhouse",
-      "the average time to complete a task"
+      { sample: 'tomato plants in a large greenhouse', all: 'tomato plants in the greenhouse', measure: 'height', measures: 'heights', unit: 'inches', unit1: 'inch', min: 20, max: 40, moe: [1, 2, 3] },
+      { sample: 'employees at a large company', all: 'employees at the company', measure: 'commute time', measures: 'commute times', unit: 'minutes', unit1: 'minute', min: 18, max: 35, moe: [1, 2, 3] },
+      { sample: 'students at a large university', all: 'students at the university', measure: 'weekly study time', measures: 'weekly study times', unit: 'hours', unit1: 'hour', min: 10, max: 20, moe: [1, 2] },
+      { sample: 'rainbow trout in a large lake', all: 'rainbow trout in the lake', measure: 'length', measures: 'lengths', unit: 'inches', unit1: 'inch', min: 12, max: 20, moe: [1, 2] },
+      { sample: 'sunflowers in a large field', all: 'sunflowers in the field', measure: 'height', measures: 'heights', unit: 'inches', unit1: 'inch', min: 60, max: 96, moe: [1, 2, 3] }
     ];
-    const context = getRandomElement(contexts);
-    
-    // Calculate confidence interval
+    const c = getRandomElement(contexts);
+    const sampleSize = getRandomInt(4, 20) * 10;
+    const estimatedMean = getRandomInt(c.min, c.max) + getRandomElement([0, 0.5]);
+    const marginOfError = getRandomElement(c.moe);
     const lowerBound = estimatedMean - marginOfError;
     const upperBound = estimatedMean + marginOfError;
-    
-    // STEP 2: Create options with tracking.
-    // Contexts already begin with an article (e.g. "the average time to
-    // complete a task"), so templates must NOT prepend another "the"/"The".
-    // Each incorrect option carries its OWN rebuttal so the explanation stays
-    // correct no matter where the shuffle places it (reason is emitted per
-    // shuffled option, never by positional index).
-    const correctText = `It is plausible that the actual value of ${context} is between ${lowerBound} and ${upperBound}.`;
+    const m = `$${estimatedMean}$`;
+    const L = `$${lowerBound}$`;
+    const U = `$${upperBound}$`;
+    const u = c.unit;
 
-    const optionsData = [
+    const correctText = `It is plausible that the mean ${c.measure} of all ${c.all} is between ${L} and ${U} ${u}.`;
+
+    const wrongPool = [
       {
-        text: correctText,
-        isCorrect: true,
-        reason: "correctly identifies the confidence interval as the range of plausible values"
+        text: `It is not possible that the mean ${c.measure} of all ${c.all} is less than ${L} ${u} or greater than ${U} ${u}.`,
+        isCorrect: false,
+        reason: `the margin of error gives a range of plausible values for the mean ${c.measure} of all ${c.all}, not every possible value, so a mean less than ${L} ${u} or greater than ${U} ${u} is unlikely but not impossible`
       },
       {
-        text: `It is not possible that ${context} is less than ${lowerBound} or greater than ${upperBound}.`,
+        text: `Every one of the ${c.all} has a ${c.measure} between ${L} and ${U} ${u}.`,
         isCorrect: false,
-        reason: `The estimated mean value and associated margin of error describe only plausible values, not all the possible values, for the actual value of ${context}. A value outside this interval is less likely but not impossible, so this is not an appropriate conclusion.`
+        reason: `the interval from ${L} to ${U} ${u} is an estimate for the mean ${c.measure}, not for individual ${c.measures}, which vary much more widely than the mean does`
       },
       {
-        text: `Every value of the variable in the population is between ${lowerBound} and ${upperBound}.`,
+        text: `The mean ${c.measure} of all ${c.all} is exactly ${m} ${u}.`,
         isCorrect: false,
-        reason: `The estimated mean value and associated margin of error describe only plausible values for the actual value of ${context}, not all the possible values of the variable, so this is not an appropriate conclusion.`
+        reason: `${m} ${u} is only an estimate based on a random sample, so the mean ${c.measure} of all ${c.all} may not be exactly ${m} ${u}`
       },
       {
-        text: `The exact value of ${context} is ${estimatedMean}.`,
+        text: `If another random sample of ${sampleSize} ${c.all} were selected, its mean ${c.measure} would be between ${L} and ${U} ${u}.`,
         isCorrect: false,
-        reason: `Since ${estimatedMean} is the estimated mean value based on a random sample, the actual value of ${context} may not be exactly ${estimatedMean}. Therefore, this is not an appropriate conclusion.`
+        reason: `the interval from ${L} to ${U} ${u} describes plausible values for the mean ${c.measure} of all ${c.all}, not a guarantee about another sample, whose mean could fall outside this interval because of sampling variability`
       }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+    const optionsData = [
+      { text: correctText, isCorrect: true, reason: '' },
+      ...shuffle(wrongPool).slice(0, 3)
+    ];
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
+
     return {
-      questionText: `Based on a random sample from a population, a researcher estimated that ${context} is ${estimatedMean}, with an associated margin of error of ${marginOfError}. Which of the following is the most appropriate conclusion?`,
+      questionText: `A researcher selected a random sample of ${sampleSize} ${c.sample} and used it to estimate that the mean ${c.measure} of all ${c.all} is ${m} ${u}, with an associated margin of error of $${marginOfError}$ ${marginOfError === 1 ? c.unit1 : u}. Which of the following is the most appropriate conclusion?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. It's given that based on a random sample from a population, the estimated value of ${context} is ${estimatedMean}, with an associated margin of error of ${marginOfError}. This means that it is plausible that the actual value of ${context} is between ${estimatedMean} - ${marginOfError} = ${lowerBound} and ${estimatedMean} + ${marginOfError} = ${upperBound}. Therefore, the most appropriate conclusion is that it is plausible that the actual value of ${context} is between ${lowerBound} and ${upperBound}.\n\nChoice ${incorrectOptions[0].letter} is incorrect. ${incorrectOptions[0].reason}\n\nChoice ${incorrectOptions[1].letter} is incorrect. ${incorrectOptions[1].reason}\n\nChoice ${incorrectOptions[2].letter} is incorrect. ${incorrectOptions[2].reason}`
+      explanation: `Choice ${correctLetter} is correct. The margin of error gives a range of plausible values for the mean ${c.measure} of all ${c.all}, centered on the estimate from the sample: from $${estimatedMean} - ${marginOfError} = ${lowerBound}$ ${u} to $${estimatedMean} + ${marginOfError} = ${upperBound}$ ${u}. So the most appropriate conclusion is that it is plausible that the mean ${c.measure} of all ${c.all} is between ${L} and ${U} ${u}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
