@@ -34,91 +34,71 @@ export const generator_814 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Choose integer prices (multiples of 20) and discounts (multiples
-    // of 5). This guarantees each remaining amount r*price is an integer, so the
-    // combined sale price is exact — no rounding artifact in the correct model.
-    const m = 20 * getRandomInt(1, 4); // mirror original price, e.g. 20..80
-    const v = 20 * getRandomInt(1, 4); // vase original price
-    const totalOriginal = m + v;
+    // Fixed (Q1285): before, the explanation used a numbered list and dashed bullets instead of
+    // the standard "Choice X is correct ... Choice Y is incorrect because ..." paragraph, the
+    // reasons named no coefficients, one wrong choice combined two slips (discounts used AND
+    // swapped), the second equation of each choice had no & so it did not line up with the
+    // first, and the items were always a mirror and a vase. Now the pair of items varies, both
+    // equations align on the equals sign, the sale total is computed in whole numbers, and each
+    // wrong choice is one slip whose reason names its coefficients: rates swapped, discount
+    // fractions used instead of remaining fractions, or percents left as whole numbers.
+    const pairs = [
+      { a: 'mirror', av: 'm', b: 'vase', bv: 'v' },
+      { a: 'lamp', av: 'l', b: 'rug', bv: 'r' },
+      { a: 'jacket', av: 'j', b: 'backpack', bv: 'b' },
+      { a: 'tent', av: 't', b: 'sleeping bag', bv: 's' },
+      { a: 'desk', av: 'd', b: 'chair', bv: 'c' },
+    ];
+    const pair = getRandomElement(pairs);
+    const A = pair.av, B = pair.bv;
 
-    // Distinct discounts; guard against the single overlap value (35) so the
-    // swapped-rate distractors can never coincide with another option.
-    const discount1 = getRandomElement([15, 20, 25, 30, 35]); // mirror discount %
-    let discount2 = 35;
-    let tries = 0;
-    do {
-      discount2 = getRandomElement([35, 40, 45, 50, 55]);       // vase discount %
-      tries++;
-    } while (discount2 === discount1 && tries < 50);
-    // Fallback (should never trigger): force a difference.
-    if (discount2 === discount1) discount2 = discount1 === 35 ? 40 : 35;
+    // Prices are multiples of 20 and discounts multiples of 5, so each sale price is a whole
+    // number of dollars: (100 - d) * price / 100.
+    const pa = 20 * getRandomInt(1, 6);
+    const pb = 20 * getRandomInt(1, 6);
+    const totalOriginal = pa + pb;
 
-    // Remaining fractions (fraction of price actually paid).
-    const remPct1 = (100 - discount1) / 100; // mirror
-    const remPct2 = (100 - discount2) / 100; // vase
-
-    // Exact integer combined sale price.
-    const totalSale = remPct1 * m + remPct2 * v;
-    const sale = Math.round(totalSale); // exact by construction
+    // First discount from 15..35 and second from 40..60, so they always differ and no two
+    // choices can match.
+    const discount1 = getRandomElement([15, 20, 25, 30, 35]);
+    const discount2 = getRandomElement([40, 45, 50, 55, 60]);
+    const remain1 = 100 - discount1;
+    const remain2 = 100 - discount2;
+    const sale = (remain1 * pa + remain2 * pb) / 100; // exact whole number
 
     // Trim helper: 0.65 -> "0.65", 0.50 -> "0.5", 0.20 -> "0.2".
-    const dec = (x: number): string => x.toFixed(2).replace(/\.?0+$/, '');
+    const dec = (pct: number): string => (pct / 100).toFixed(2).replace(/\.?0+$/, '');
+    const r1 = dec(remain1), r2 = dec(remain2);
+    const d1 = dec(discount1), d2 = dec(discount2);
 
-    const r1 = dec(remPct1);
-    const r2 = dec(remPct2);
-    const d1 = dec(discount1 / 100);
-    const d2 = dec(discount2 / 100);
-
-    // STEP 2: Build question text. Currency escaped; variables in math mode.
-    const questionText = `The combined original price of a mirror and a vase is \\$${totalOriginal}. A ${discount1}% discount is applied to the mirror and a ${discount2}% discount is applied to the vase, making the combined sale price of the two items \\$${sale}. Which system of equations gives the original price $m$, in dollars, of the mirror and the original price $v$, in dollars, of the vase?`;
-
-    // STEP 3: Build the four systems. Each shares m + v = totalOriginal and
-    // differs only in the second equation's coefficients. Each option is ONE
-    // $...$ aligned block so the two equations stack (the old \n collapsed
-    // to a space in HTML and ran them together on one line).
-    const sys = (second: string) => `$\\begin{aligned} m+v &= ${totalOriginal} \\\\ ${second} \\end{aligned}$`;
-    const correctText  = sys(`${r1}m + ${r2}v = ${sale}`);   // correct: remaining amounts
-    const swapRemText  = sys(`${r2}m + ${r1}v = ${sale}`);   // remaining amounts swapped
-    const discText     = sys(`${d1}m + ${d2}v = ${sale}`);   // used discount %, not remaining
-    const swapDiscText = sys(`${d2}m + ${d1}v = ${sale}`);   // discount % swapped
+    // One aligned block per choice: both equations stack with the equals signs lined up.
+    const firstEq = `${A} + ${B} &= ${totalOriginal}`;
+    const sys = (c1: string, c2: string) =>
+      `$\\begin{aligned} ${firstEq} \\\\ ${c1}${A} + ${c2}${B} &= ${sale} \\end{aligned}$`;
 
     const optionsData = [
-      { text: correctText, isCorrect: true, kind: 'correct' },
-      { text: swapRemText, isCorrect: false, kind: 'swapRem' },
-      { text: discText, isCorrect: false, kind: 'disc' },
-      { text: swapDiscText, isCorrect: false, kind: 'swapDisc' }
+      { text: sys(r1, r2), isCorrect: true, reason: '' },
+      { text: sys(r2, r1), isCorrect: false,
+        reason: `it swaps the remaining fractions, multiplying the ${pair.a}'s price by $${r2}$ and the ${pair.b}'s price by $${r1}$` },
+      { text: sys(d1, d2), isCorrect: false,
+        reason: `it multiplies by the discount fractions $${d1}$ and $${d2}$, which gives the amounts saved, not the amounts paid` },
+      { text: sys(String(remain1), String(remain2)), isCorrect: false,
+        reason: `it uses the percents $${remain1}$ and $${remain2}$ as whole numbers instead of the decimals $${r1}$ and $${r2}$` },
     ];
 
-    // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOfKind = (kind: string) => shuffledOptions.find(o => o.kind === kind)!.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Build explanation — computed from the same live values, letters
-    // taken from the shuffled array. Percent clauses in plain text (no \%
-    // inside math — the renderer chokes on it).
-    const explanation = `The combined original price of the mirror and the vase is \\$${totalOriginal}. Letting $m$ be the mirror's original price and $v$ be the vase's original price gives the first equation:
- $$m + v = ${totalOriginal}$$ 
-For the sale price, each item is reduced by its discount, so you pay the remaining fraction of each price.
+    const questionText = `The combined original price of a ${pair.a} and a ${pair.b} is \\$${totalOriginal}. A ${discount1}% discount is applied to the ${pair.a} and a ${discount2}% discount is applied to the ${pair.b}, making the combined sale price of the two items \\$${sale}. Which system of equations gives the original price $${A}$, in dollars, of the ${pair.a} and the original price $${B}$, in dollars, of the ${pair.b}?`;
 
-1. The mirror has a ${discount1}% discount, so its sale price is 100% - ${discount1}% = ${100 - discount1}% of $m$, that is $${r1}m$.
-2. The vase has a ${discount2}% discount, so its sale price is 100% - ${discount2}% = ${100 - discount2}% of $v$, that is $${r2}v$.
+    // Percents stay in plain text (house rule: never \% inside math).
+    const explanation = `Choice ${correctOption.letter} is correct. The original prices add to \\$${totalOriginal}, so $${A} + ${B} = ${totalOriginal}$. The ${pair.a} has a ${discount1}% discount, so its sale price is 100% minus ${discount1}%, or ${remain1}%, of its original price, which is $${r1}${A}$. The ${pair.b} has a ${discount2}% discount, so its sale price is ${remain2}% of its original price, which is $${r2}${B}$. The combined sale price is \\$${sale}, so $${r1}${A} + ${r2}${B} = ${sale}$. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-The combined sale price is \\$${sale}, giving the second equation:
- $$${r1}m + ${r2}v = ${sale}$$ 
-This system is choice ${correctLetter}.
-
-Why the other options are incorrect:
-- Choice ${letterOfKind('swapRem')} swaps the two remaining fractions, applying the vase's rate to the mirror and the mirror's rate to the vase.
-- Choice ${letterOfKind('disc')} multiplies by the discount fractions ($${d1}$ and $${d2}$) instead of the remaining fractions, which would model the amount saved rather than the amount paid.
-- Choice ${letterOfKind('swapDisc')} uses the discount fractions and swaps them as well.`;
-
-    // STEP 6: Return question data.
     return {
       questionText: questionText,
       figureCode: null,
