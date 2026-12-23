@@ -36,22 +36,41 @@ export const generator_1009 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Answer-first. Pick an integer rate, then readable EVEN endpoints.
-    const rate = getRandomInt(4, 6);            // average rate of change (integer)
-    const y5 = getRandomInt(4, 7) * 2;          // even: 8, 10, 12, or 14
-    const y7 = y5 + 2 * rate;                    // even; max 14 + 12 = 26 (< yMax)
-
-    // Remaining scatter points (integers), forming a rising trend but not on the
-    // x=5..x=7 answer segment. Kept strictly within [0, yMax] for every draw.
-    const points = [
-      { x: 1, y: getRandomInt(2, 5) },
-      { x: 2, y: getRandomInt(5, 8) },
-      { x: 3, y: getRandomInt(8, 11) },
-      { x: 4, y: Math.max(0, y5 - getRandomInt(2, 4)) },
-      { x: 5, y: y5 },
-      { x: 6, y: Math.round((y5 + y7) / 2) },
-      { x: 7, y: y7 }
-    ];
+    // REVIEW FIX (site question 1472): before, the interval was always x = 5 to
+    // x = 7, and the explanation did not start with "The correct answer is".
+    // Now the interval (start 1 to 5, length 2 or 3) and the rate change each
+    // draw. Endpoint temperatures stay even so they sit on the gridlines (every 2),
+    // and the other points follow a rising trend that stays inside the chart.
+    let a = 5, b = 7, rate = 4, yA = 14, yB = 22;
+    let points: { x: number; y: number }[] = [];
+    for (let attempt = 0; attempt < 500; attempt++) {
+      a = getRandomInt(1, 5);
+      const len = getRandomInt(2, 3);
+      b = a + len;
+      if (b > 7) continue;
+      // Rate times length must be even so both endpoints are even.
+      rate = len === 2 ? getRandomInt(3, 6) : [2, 4][getRandomInt(0, 1)];
+      yA = getRandomInt(Math.max(2, a), 6) * 2;
+      yB = yA + rate * len;
+      if (yB > 28 - 3 * (7 - b)) continue;
+      const pts: { x: number; y: number }[] = [];
+      // Before the interval: lower by 1 or 2 degrees per minute going back.
+      let y = yA;
+      for (let x = a - 1; x >= 1; x--) { y -= getRandomInt(1, 2); pts.unshift({ x, y }); }
+      pts.push({ x: a, y: yA });
+      // Inside the interval: near the straight path, never past the endpoints.
+      for (let x = a + 1; x < b; x++) {
+        const mid = yA + rate * (x - a) + getRandomInt(-1, 1);
+        pts.push({ x, y: Math.min(yB - 1, Math.max(yA + 1, mid)) });
+      }
+      pts.push({ x: b, y: yB });
+      // After the interval: higher by 1 to 3 degrees per minute.
+      y = yB;
+      for (let x = b + 1; x <= 7; x++) { y += getRandomInt(1, 3); pts.push({ x, y }); }
+      if (pts.some(p => p.y < 1 || p.y > 29)) continue;
+      points = pts;
+      break;
+    }
 
     // STEP 2: Figure — plain SVG scatterplot (house style).
     const width = 400;
@@ -100,11 +119,11 @@ export const generator_1009 = {
     </div>`;
 
     return {
-      questionText: "The scatterplot shows the recorded temperature $y$, in °C, of the air in a chamber $x$ minutes after the start of a study. What was the average rate of change, in °C per minute, of the recorded temperature from $x=5$ to $x=7$?",
+      questionText: `The scatterplot shows the recorded temperature $y$, in °C, of the air in a chamber $x$ minutes after the start of a study. What was the average rate of change, in °C per minute, of the recorded temperature from $x=${a}$ to $x=${b}$?`,
       figureCode: figureCode,
       options: [],
       correctAnswer: rate.toString(),
-      explanation: `At $x=5$, the temperature is $y=${y5}$, and at $x=7$, the temperature is $y=${y7}$. The average rate of change is the change in temperature divided by the change in time: $\\frac{${y7} - ${y5}}{7 - 5} = \\frac{${y7 - y5}}{2} = ${rate}$ °C per minute.`
+      explanation: `The correct answer is ${rate}. In the scatterplot, the data point at $x=${a}$ has a temperature of $y=${yA}$, and the data point at $x=${b}$ has a temperature of $y=${yB}$. The average rate of change is the change in temperature divided by the change in time: $\\frac{${yB} - ${yA}}{${b} - ${a}} = \\frac{${yB - yA}}{${b - a}} = ${rate}$. So the temperature increased at an average rate of ${rate} °C per minute.`
     };
   }
 };
