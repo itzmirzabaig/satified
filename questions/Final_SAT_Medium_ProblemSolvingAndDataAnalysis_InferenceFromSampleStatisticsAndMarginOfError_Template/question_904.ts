@@ -24,63 +24,74 @@ export const generator_904 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Sample size: double-digit to low triple-digit (100-200 range)
-    const sampleSize = getRandomInt(100, 200);
-    // Percentage: simple, clean percentage (20-40% range, multiples of 5 for clean numbers)
-    const percentage = getRandomInt(2, 8) * 5;
-    // Fish type: specific type sampled
-    const fishTypes = ["largemouth bass", "trout", "catfish", "bluegill", "walleye"];
-    const fishType = getRandomElement(fishTypes);
-    // Weight threshold: 1-5 pounds (simple numbers)
-    const weightThreshold = getRandomInt(1, 5);
-    
-    // Calculate number of fish above threshold for verification
-    const fishAboveThreshold = Math.round((sampleSize * percentage) / 100);
-    
-    // STEP 2: Create options with tracking
-    const correctText = `Approximately ${percentage}% of all ${fishType} in the pond weigh more than ${weightThreshold} pounds.`;
-    
+    // Before: "A random sample of fish were caught", weights that are not
+    // realistic (30% of bluegill heavier than 5 pounds; bluegill rarely reach
+    // even 2 pounds), the explanation lumped the three wrong choices into one
+    // "Choice A, B, and D are incorrect" paragraph split by \n\n with no reason
+    // per choice and untypeset values, and it always said "more than". Now
+    // each fish has realistic weight cutoffs, the direction is "more than" or
+    // "less than", values are typeset, and each wrong choice has its own reason.
+    const fishTypes = [
+      { name: 'largemouth bass', heavy: [3, 4], light: [1, 2] },
+      { name: 'rainbow trout', heavy: [2], light: [1] },
+      { name: 'channel catfish', heavy: [4, 5, 6], light: [2, 3] },
+      { name: 'walleye', heavy: [3, 4], light: [1, 2] },
+      { name: 'bluegill', heavy: [0.5], light: [0.25] }
+    ];
+    const fish = getRandomElement(fishTypes);
+    const fishName = fish.name;
+    // A multiple of 20, so the percent (a multiple of 5) is a whole number of
+    // fish; before, 35% of 114 fish was 39.9 fish.
+    const sampleSize = getRandomInt(5, 10) * 20;
+    const percentage = getRandomInt(2, 8) * 5; // 10% to 40%
+    const isMore = getRandomElement([true, false]);
+    const dir = isMore ? 'more' : 'less';
+    const opp = isMore ? 'less' : 'more';
+    const threshold = getRandomElement(isMore ? fish.heavy : fish.light);
+    const T = `$${threshold}$ ${threshold === 1 ? 'pound' : 'pounds'}`;
+    const P = `$${percentage}\\%$`;
+    const others = 100 - percentage;
+
+    const correctText = `Approximately ${P} of all ${fishName} in the lake weigh ${dir} than ${T}.`;
+
     const optionsData = [
-      { 
-        text: `The majority of all fish in the pond weigh less than ${weightThreshold} pounds.`, 
-        isCorrect: false,
-        reason: "generalizes beyond the sampled fish type to all fish"
-      },
-      { 
-        text: `The average weight of all fish in the pond is approximately ${weightThreshold} pounds.`, 
-        isCorrect: false,
-        reason: "incorrectly interprets threshold percentage as average"
-      },
-      { 
-        text: `Approximately ${percentage}% of all fish in the pond weigh more than ${weightThreshold} pounds.`, 
-        isCorrect: false,
-        reason: "generalizes the percentage to all fish instead of just the sampled type"
-      },
-      { 
-        text: correctText, 
+      {
+        text: correctText,
         isCorrect: true,
-        reason: "correctly limits inference to the sampled population"
+        reason: ''
+      },
+      {
+        text: `The majority of all fish in the lake weigh ${opp} than ${T}.`,
+        isCorrect: false,
+        reason: `although $100\\% - ${percentage}\\% = ${others}\\%$ of the sampled ${fishName} did not weigh ${dir} than ${T}, the sample described only ${fishName}, so it gives no information about the weights of the other types of fish in the lake`
+      },
+      {
+        text: `The average weight of all fish in the lake is approximately ${T}.`,
+        isCorrect: false,
+        reason: `${T} is the cutoff used to sort the sampled ${fishName} by weight, not an average weight, and the sample described only ${fishName}, not every type of fish in the lake`
+      },
+      {
+        text: `Approximately ${P} of all fish in the lake weigh ${dir} than ${T}.`,
+        isCorrect: false,
+        reason: `the ${P} was found among ${fishName} only, so it can be generalized to all ${fishName} in the lake but not to all the fish in the lake`
       }
     ];
-    
-    // STEP 3: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 4: Return question data
+
     return {
-      questionText: `A study was done on the weights of different types of fish in a pond. A random sample of fish were caught and marked in order to ensure that none were weighed more than once. The sample contained ${sampleSize} ${fishType}, of which ${percentage}% weighed more than ${weightThreshold} pounds. Which of the following conclusions is best supported by the sample data?`,
+      questionText: `A study was done on the weights of different types of fish in a lake. A random sample of fish was caught and marked to ensure that none were weighed more than once. The sample contained ${sampleSize} ${fishName}, of which ${P} weighed ${dir} than ${T}. Which of the following conclusions is best supported by the sample data?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. The sample of ${sampleSize} ${fishType} was selected at random from all the ${fishType} in the pond, and since ${percentage}% of the fish in the sample weighed more than ${weightThreshold} pounds, it can be concluded that approximately ${percentage}% of all ${fishType} in the pond weigh more than ${weightThreshold} pounds.\n\nChoice ${incorrectOptions[0].letter}, ${incorrectOptions[1].letter}, and ${incorrectOptions[2].letter} are incorrect. Since the sample contained ${sampleSize} ${fishType}, of which ${percentage}% weighed more than ${weightThreshold} pounds, this result can be generalized only to ${fishType} in the pond, not to all fish in the pond.`
+      explanation: `Choice ${correctLetter} is correct. The ${sampleSize} ${fishName} in the sample were selected at random from the ${fishName} in the lake, and ${P} of them weighed ${dir} than ${T}. So it can be concluded that approximately ${P} of all ${fishName} in the lake weigh ${dir} than ${T}. Because the sample data describe only ${fishName}, this conclusion cannot be extended to all the fish in the lake. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
