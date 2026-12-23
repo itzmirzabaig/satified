@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -33,140 +33,100 @@ export const generator_876 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1347): every choice was an unsimplified fraction such as 4872/84 even though the
+  // answer was always a whole number, products over 1,000 had no comma, "cross-multiplying" was
+  // hyphenated, reasons named no values, the figure always drew the same shape whatever the side
+  // lengths (and its blue strokes ignored dark mode), and every draw gave ST and asked for SR. Now
+  // all choices are whole numbers, the figure is drawn to scale in currentColor, any side of
+  // triangle STR can be given and any other side asked for, and the three wrong choices are real
+  // slips (inverted proportion, wrong corresponding side, subtracting instead of scaling) whose
+  // reasons name their values.
   generate: (): QuestionData => {
-    // STEP 1: Generate similar-triangle side lengths from a genuine right
-    // triangle so the figure is geometrically honest (right angle at P means
-    // QR is the hypotenuse and the longest side; the three sides satisfy the
-    // triangle inequality). QP and PR are the legs, QR the hypotenuse:
-    // QP^2 + PR^2 = QR^2. The scaleFactor divides all three so the smaller
-    // similar triangle STR has integer sides ST, TR, SR.
-    //
-    // Correspondence triangle QPR ~ triangle STR: Q<->S, P<->T, R<->R, so
-    // QP<->ST, PR<->TR, QR<->SR. Then SR = ST*QR/QP = QR/scaleFactor.
-    const baseTriples: [number, number][] = [
-      [3, 4], [4, 3], [5, 12], [12, 5], [8, 15], [15, 8],
-      [7, 24], [24, 7], [20, 21], [21, 20], [6, 8], [8, 6],
+    // Right triangle QPR with the right angle at P: QP and PR are legs, QR is the hypotenuse.
+    // Triangle STR shares vertex R, with S on QR and T on PR, so Q<->S, P<->T, R<->R.
+    const baseTriples: [number, number, number][] = [
+      [3, 4, 5], [4, 3, 5], [5, 12, 13], [12, 5, 13], [8, 15, 17], [15, 8, 17], [20, 21, 29], [21, 20, 29]
     ];
-    let ST = 0, QP = 0, PR = 0, QR = 0, scaleFactor = 2;
-    let correctNum = 0, correctDen = 0;
-    let optionSpecs: { num: number; den: number; isCorrect: boolean; reason?: string }[] = [];
+    type Side = 'ST' | 'TR' | 'SR';
+    const bigOf: Record<Side, string> = { ST: 'QP', TR: 'PR', SR: 'QR' };
+    const sides: Side[] = ['ST', 'TR', 'SR'];
+    const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    let tries = 0;
-    while (tries++ < 50) {
-      const [legA, legB] = baseTriples[getRandomInt(0, baseTriples.length - 1)];
-      const hyp = Math.round(Math.sqrt(legA * legA + legB * legB)); // exact int for triples
-      const m = getRandomInt(2, 6);           // scale the primitive triple up
-      QP = legA * m;                            // vertical leg (Q to P)
-      PR = legB * m;                            // horizontal leg (P to R)
-      QR = hyp * m;                             // hypotenuse (Q to R)
+    for (;;) {
+      const [la, lb, lc] = getRandomElement(baseTriples);
+      const k = getRandomInt(2, 4);                 // QP = k * ST, and so on
+      const j = getRandomInt(1, 4);
+      const m = k * j;                              // multiple of k so STR has whole sides
+      const big: Record<Side, number> = { ST: la * m, TR: lb * m, SR: lc * m };
+      if (big.SR > 120) continue;
+      const small: Record<Side, number> = { ST: big.ST / k, TR: big.TR / k, SR: big.SR / k };
+      if (Math.min(small.ST, small.TR) < 3) continue;
 
-      scaleFactor = getRandomInt(2, 4);
-      // Need integer sides for the smaller similar triangle STR.
-      if (QP % scaleFactor !== 0 || PR % scaleFactor !== 0 || QR % scaleFactor !== 0) continue;
-      ST = QP / scaleFactor;                    // corresponds to QP
-      if (ST < 3) continue;                     // keep the small triangle readable
+      const known = getRandomElement(sides);
+      const asked = getRandomElement(sides.filter(s => s !== known));
+      const third = sides.find(s => s !== known && s !== asked)!;
+      const K = small[known], BK = big[known], BA = big[asked];
+      const correct = small[asked];
 
-      // Correct: SR = ST*QR / QP  (exact, shown unsimplified)
-      correctNum = ST * QR;
-      correctDen = QP;
+      const inverted = BA * BK / K;                 // from BK/K = asked/BA
+      const additive = BA - (BK - K);               // same difference instead of same ratio
+      if (additive <= 0) continue;
 
-      // Distractor B: inverted ratio QP/ST = SR/QR -> SR = QP*QR/ST
-      const bNum = QP * QR, bDen = ST;
-      // Distractor C: uses PR in place of QR -> SR = ST*PR/QP
-      const cNum = ST * PR, cDen = QP;
-      // Distractor D: mixes denominators -> SR = ST*QR/PR
-      const dNum = ST * QR, dDen = PR;
-
-      const specs = [
-        { num: correctNum, den: correctDen, isCorrect: true },
-        { num: bNum, den: bDen, isCorrect: false, reason: "inverts the proportion, solving for the wrong side" },
-        { num: cNum, den: cDen, isCorrect: false, reason: "uses $PR$ instead of $QR$ in the numerator" },
-        { num: dNum, den: dDen, isCorrect: false, reason: "divides by $PR$ instead of the corresponding side $QP$" },
+      const wrong = [
+        { value: inverted, reason: `$${fmt(inverted)}$ comes from inverting one of the ratios, $\\frac{${BK}}{${K}} = \\frac{${asked}}{${BA}}$, which makes $${asked}$ longer than $${bigOf[asked]}$` },
+        { value: small[third], reason: `$${small[third]}$ is the length of $\\overline{${third}}$, which corresponds to $\\overline{${bigOf[third]}}$, not the length of $\\overline{${asked}}$` },
+        { value: additive, reason: `$${additive}$ is $${BA} - (${BK} - ${K})$, which subtracts the same amount from each side instead of dividing each side by the same scale factor` }
       ];
+      const values = [correct, ...wrong.map(w => w.value)];
+      if (new Set(values).size !== 4) continue;
 
-      // Require all four VALUES pairwise distinct (grader compares numerically).
-      const vals = specs.map(s => s.num / s.den);
-      let ok = true;
-      for (let a = 0; a < vals.length && ok; a++) {
-        for (let b = a + 1; b < vals.length; b++) {
-          if (Math.abs(vals[a] - vals[b]) < 1e-9) { ok = false; break; }
-        }
-      }
-      if (ok) { optionSpecs = specs; break; }
+      // Figure drawn to scale: legs QP (vertical, la) and PR (horizontal, lb).
+      const s = Math.min(280 / lb, 210 / la);
+      const wPx = lb * s, hPx = la * s;
+      const W = 360, H = Math.round(hPx + 60);
+      const Px = 40 + (280 - wPx) / 2, Py = 25 + hPx;
+      const Qx = Px, Qy = Py - hPx;
+      const Rx = Px + wPx, Ry = Py;
+      const r = 1 / k;
+      const Sx = Rx + (Qx - Rx) * r, Sy = Ry + (Qy - Ry) * r;
+      const Tx = Sx, Ty = Py;
+      if (Math.min(Rx - Tx, Ty - Sy) < 26) continue; // keep triangle STR readable
+      const f1 = (n: number) => n.toFixed(1);
+      // Unit normal to QR pointing away from the triangle (up and to the right).
+      const len = Math.hypot(Rx - Qx, Ry - Qy);
+      const nx = (Ry - Qy) / len, ny = -(Rx - Qx) / len;
+      const mk = Math.min(12, (Ty - Sy) / 3, (Rx - Tx) / 3);
+      const svg =
+        `<div style="width:100%;max-width:460px;margin:0 auto;">` +
+        `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
+        `<polygon points="${f1(Qx)},${f1(Qy)} ${f1(Px)},${f1(Py)} ${f1(Rx)},${f1(Ry)}" fill="none" stroke="currentColor" stroke-width="2"/>` +
+        `<line x1="${f1(Sx)}" y1="${f1(Sy)}" x2="${f1(Tx)}" y2="${f1(Ty)}" stroke="currentColor" stroke-width="2"/>` +
+        `<path d="M ${f1(Px + 12)} ${f1(Py)} L ${f1(Px + 12)} ${f1(Py - 12)} L ${f1(Px)} ${f1(Py - 12)}" fill="none" stroke="currentColor" stroke-width="1.2"/>` +
+        `<path d="M ${f1(Tx + mk)} ${f1(Ty)} L ${f1(Tx + mk)} ${f1(Ty - mk)} L ${f1(Tx)} ${f1(Ty - mk)}" fill="none" stroke="currentColor" stroke-width="1.2"/>` +
+        `<text x="${f1(Qx - 8)}" y="${f1(Qy + 5)}" text-anchor="end" font-size="16" font-style="italic" fill="currentColor">Q</text>` +
+        `<text x="${f1(Px - 8)}" y="${f1(Py + 14)}" text-anchor="end" font-size="16" font-style="italic" fill="currentColor">P</text>` +
+        `<text x="${f1(Rx + 8)}" y="${f1(Ry + 14)}" font-size="16" font-style="italic" fill="currentColor">R</text>` +
+        `<text x="${f1(Sx + nx * 14)}" y="${f1(Sy + ny * 14 + 5)}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">S</text>` +
+        `<text x="${f1(Tx)}" y="${f1(Ty + 20)}" text-anchor="middle" font-size="16" font-style="italic" fill="currentColor">T</text>` +
+        `</svg></div>`;
+
+      const optionsData = shuffle([
+        { text: `$${fmt(correct)}$`, isCorrect: true, reason: '' },
+        ...wrong.map(w => ({ text: `$${fmt(w.value)}$`, isCorrect: false, reason: w.reason }))
+      ]).map((opt, index) => ({ ...opt, letter: String.fromCharCode(65 + index) }));
+
+      const correctOption = optionsData.find(o => o.isCorrect)!;
+      const incorrectOptions = optionsData.filter(o => !o.isCorrect);
+
+      const steps = `Since $\\triangle QPR \\sim \\triangle STR$ with $Q$, $P$, and $R$ corresponding to $S$, $T$, and $R$, respectively, side $\\overline{${known}}$ corresponds to side $\\overline{${bigOf[known]}}$ and side $\\overline{${asked}}$ corresponds to side $\\overline{${bigOf[asked]}}$. Corresponding sides are proportional, so $\\frac{${asked}}{${bigOf[asked]}} = \\frac{${known}}{${bigOf[known]}}$. Substituting the given lengths gives $\\frac{${asked}}{${BA}} = \\frac{${K}}{${BK}}$. Multiplying both sides by $${BA}$ gives $${asked} = \\frac{${K} \\cdot ${BA}}{${BK}} = \\frac{${fmt(K * BA)}}{${BK}} = ${correct}$.`;
+
+      return {
+        questionText: `In the figure, $\\triangle QPR$ is similar to $\\triangle STR$, with $Q$, $P$, and $R$ corresponding to $S$, $T$, and $R$, respectively. The lengths of $\\overline{QP}$, $\\overline{PR}$, $\\overline{QR}$, and $\\overline{${known}}$ are $${big.ST}$, $${big.TR}$, $${big.SR}$, and $${K}$, respectively. What is the length of $\\overline{${asked}}$?`,
+        figureCode: svg,
+        options: optionsData.map(o => ({ text: o.text })),
+        correctAnswer: correctOption.text,
+        explanation: `Choice ${correctOption.letter} is correct. ${steps} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
     }
-
-    // Fallback (should never trigger): a canonical 3-4-5 based configuration.
-    if (optionSpecs.length === 0) {
-      scaleFactor = 2; QP = 24; PR = 18; QR = 30; ST = 12;
-      correctNum = ST * QR; correctDen = QP;
-      optionSpecs = [
-        { num: correctNum, den: correctDen, isCorrect: true },
-        { num: QP * QR, den: ST, isCorrect: false, reason: "inverts the proportion, solving for the wrong side" },
-        { num: ST * PR, den: QP, isCorrect: false, reason: "uses $PR$ instead of $QR$ in the numerator" },
-        { num: ST * QR, den: PR, isCorrect: false, reason: "divides by $PR$ instead of the corresponding side $QP$" },
-      ];
-    }
-
-    // STEP 2: Figure — two nested similar right triangles sharing vertex R.
-    // Right angle at P (large triangle QPR) and at T (small triangle STR).
-    // The small triangle STR is drawn at the true similarity ratio r = 1/scale
-    // anchored at R, so S lies exactly on hypotenuse QR and T on leg PR — the
-    // figure honestly depicts the nesting. Side labels use the live values.
-    const W = 420, H = 300;
-    const Px = 70, Py = 250;              // P (right angle, large)
-    const Rx = 370, Ry = 250;            // R (shared)
-    const Qx = 70, Qy = 60;              // Q (top of large)
-    // Similar triangle STR shares vertex R with ratio r; T = foot of S on PR.
-    const r = 1 / scaleFactor;
-    const Sx = Rx + (Qx - Rx) * r, Sy = Ry + (Qy - Ry) * r;   // S on hypotenuse QR
-    const Tx = Sx, Ty = Py;                                    // T on PR, below S
-    const svg =
-      `<div style="width:100%;max-width:420px;margin:0 auto;">` +
-      `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // large triangle QPR
-      `<polygon points="${Qx},${Qy} ${Px},${Py} ${Rx},${Ry}" fill="none" stroke="currentColor" stroke-width="2"/>` +
-      // small triangle STR (highlighted)
-      `<polygon points="${Sx},${Sy} ${Tx},${Ty} ${Rx},${Ry}" fill="#3b82f6" fill-opacity="0.10" stroke="#3b82f6" stroke-width="2"/>` +
-      // right-angle marks
-      `<path d="M ${Px + 14} ${Py} L ${Px + 14} ${Py - 14} L ${Px} ${Py - 14}" fill="none" stroke="currentColor" stroke-width="1"/>` +
-      `<path d="M ${Tx + 12} ${Ty} L ${Tx + 12} ${Ty - 12} L ${Tx} ${Ty - 12}" fill="none" stroke="#3b82f6" stroke-width="1"/>` +
-      // vertex labels
-      `<text x="${Qx - 12}" y="${Qy}" font-size="14" font-style="italic" fill="currentColor">Q</text>` +
-      `<text x="${Px - 14}" y="${Py + 6}" font-size="14" font-style="italic" fill="currentColor">P</text>` +
-      `<text x="${Rx + 6}" y="${Ry + 6}" font-size="14" font-style="italic" fill="currentColor">R</text>` +
-      `<text x="${Sx + 8}" y="${Sy - 2}" font-size="14" font-style="italic" fill="#3b82f6">S</text>` +
-      `<text x="${Tx - 4}" y="${Ty + 18}" font-size="14" font-style="italic" fill="#3b82f6">T</text>` +
-      // side-length labels (live values)
-      `<text x="${Qx - 30}" y="${(Qy + Py) / 2}" font-size="13" fill="currentColor">${QP}</text>` +
-      `<text x="${(Px + Rx) / 2}" y="${Py + 20}" text-anchor="middle" font-size="13" fill="currentColor">${PR}</text>` +
-      `<text x="${(Qx + Rx) / 2 + 6}" y="${(Qy + Ry) / 2 - 6}" font-size="13" fill="currentColor">${QR}</text>` +
-      `<text x="${(Sx + Tx) / 2 + 8}" y="${(Sy + Ty) / 2}" font-size="13" fill="#3b82f6">${ST}</text>` +
-      `</svg></div>`;
-
-    // STEP 3: Build option strings and shuffle.
-    const toFrac = (n: number, d: number) => `\\frac{${n}}{${d}}`;
-    const correctText = toFrac(correctNum, correctDen);
-
-    const optionsData = optionSpecs.map(s => ({
-      text: toFrac(s.num, s.den),
-      isCorrect: s.isCorrect,
-      reason: s.reason,
-    }));
-
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-
-    return {
-      questionText: `$\\triangle QPR$ is similar to $\\triangle STR$. The lengths represented by $\\overline{ST}$, $\\overline{QP}$, $\\overline{PR}$, and $\\overline{QR}$ in the figure are ${ST}, ${QP}, ${PR}, and ${QR}, respectively. What is the length of $\\overline{SR}$?`,
-      figureCode: svg,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. Since $\\triangle QPR \\sim \\triangle STR$, corresponding sides are proportional: $\\frac{QP}{ST} = \\frac{QR}{SR}$. Substituting the given values gives $\\frac{${QP}}{${ST}} = \\frac{${QR}}{SR}$. Cross-multiplying yields $SR \\cdot ${QP} = ${ST} \\cdot ${QR} = ${correctNum}$, so $SR = \\frac{${correctNum}}{${QP}}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
-    };
   }
 };
