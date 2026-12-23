@@ -14,13 +14,15 @@ import type { QuestionData } from '../../study/types';
  *
  * REBUILD NOTES:
  * - Right triangle ABC has the right angle at C, so AB is the hypotenuse.
- *   angle A = a (25..45), angle B = 90 - a.
+ *   angle A = a (25..40), angle B = 90 - a.
  *   BC is opposite angle A, so BC/AB = sin(A).
  * - Right triangle DEF has the right angle at F. It is given that angle D = 90 - a,
  *   hence angle E = a. So angle E corresponds to angle A (A <-> E, B <-> D, C <-> F).
  *   sin of the angle equal to A is sin(E) = DF/DE (DF is opposite E, DE the hyp).
  *   Therefore BC/AB = DF/DE  (correct answer).
- * - All four options are fixed distinct strings, so no duplicate-option risk.
+ * - (Review) The asked ratio is now any ratio of two sides of ABC; the answer
+ *   uses the correspondence BC <-> DF, AC <-> EF, AB <-> DE, and duplicate
+ *   wrong choices are skipped (see STEP 3).
  * - Legacy nested-IIFE figure (with broken ${angleA^°} leftovers) rebuilt as a
  *   plain SVG template literal; the drawn angle values match angleA / angleD.
  *
@@ -46,8 +48,11 @@ export const generator_882 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Angles. A = a in [25,45]; complementary partner B = 90 - a.
-    const angleA = getRandomInt(25, 45);
+    // STEP 1: Angles. A = a in [25,40]; complementary partner B = 90 - a.
+    // FIXED (review): the range used to reach 45. At 45 both triangles are
+    // isosceles right triangles, so DF = EF and the wrong choice EF/DE was
+    // also correct. Stopping at 40 keeps angle A clearly different from D.
+    const angleA = getRandomInt(25, 40);
     const angleB = 90 - angleA;   // angle B in triangle ABC
     const angleD = angleB;        // given: angle D corresponds to angle B
     const angleE = 90 - angleD;   // = angleA; corresponds to angle A
@@ -102,28 +107,61 @@ export const generator_882 = {
       `<text x="${Fx}" y="${Dy - 12}" text-anchor="middle" font-size="12" fill="currentColor">${angleD}&#176;</text>` +
       `</svg></div>`;
 
-    // STEP 3: Options (fixed, distinct). Correct: DF/DE = sin(E) = sin(A).
-    const optionsData = [
+    // STEP 3: Options.
+    // FIXED (review): the stem always asked for BC/AB, so the answer was always
+    // DF/DE and the four choices never changed; the stem said "shown above";
+    // and the reasons named trig functions without showing which ratio of
+    // triangle ABC each wrong choice actually equals. Now the asked ratio is
+    // any of the six ratios of two sides of ABC, and the wrong choices are the
+    // real slips (flipping the ratio, matching the vertices by letter order
+    // instead of by equal angles, using the wrong third side), each reason
+    // naming the ratio of ABC that the choice equals.
+    type Side = "BC" | "AC" | "AB";
+    const sides: Side[] = ["BC", "AC", "AB"];
+    // Correct correspondence (A <-> E, B <-> D, C <-> F).
+    const f: Record<Side, string> = { BC: "DF", AC: "EF", AB: "DE" };
+    // Letter order slip (A <-> D, B <-> E, C <-> F).
+    const g: Record<Side, string> = { BC: "EF", AC: "DF", AB: "DE" };
+    const fInv: Record<string, Side> = { DF: "BC", EF: "AC", DE: "AB" };
+    const role: Record<string, string> = { DF: "leg $DF$", EF: "leg $EF$", DE: "hypotenuse $DE$" };
+    const fr = (n: string, d: string) => `\\frac{${n}}{${d}}`;
+
+    const picked = shuffle([...sides]);
+    const pS = picked[0], qS = picked[1], rS = picked[2];
+    const asked = fr(pS, qS);
+    const correctText = fr(f[pS], f[qS]);
+    const equalsABC = (n: string, d: string) => `$${fr(fInv[n], fInv[d])}$`;
+
+    const candidates: { n: string; d: string; reason: string }[] = [
       {
-        text: `$\\frac{DE}{DF}$`,
-        isCorrect: false,
-        reason: "is the reciprocal of the correct ratio (the cosecant), not the sine"
+        n: f[qS], d: f[pS],
+        reason: `$${fr(f[qS], f[pS])}$ is the reciprocal of the correct ratio, so it is equal to ${equalsABC(f[qS], f[pS])}, not $${asked}$`
       },
       {
-        text: `$\\frac{DF}{DE}$`,
-        isCorrect: true
+        n: g[pS], d: g[qS],
+        reason: `$${fr(g[pS], g[qS])}$ comes from matching the vertices in letter order ($A$ with $D$ and $B$ with $E$), but angle $A$ corresponds to angle $E$ because both measure $${angleA}^{\\circ}$, so this ratio is equal to ${equalsABC(g[pS], g[qS])}, not $${asked}$`
       },
       {
-        text: `$\\frac{DF}{EF}$`,
-        isCorrect: false,
-        reason: "is the tangent of the matching angle (opposite leg over adjacent leg), not the sine"
+        n: f[pS], d: f[rS],
+        reason: `$${fr(f[pS], f[rS])}$ uses ${role[f[rS]]} in place of ${role[f[qS]]}, so it is equal to ${equalsABC(f[pS], f[rS])}, not $${asked}$`
       },
       {
-        text: `$\\frac{EF}{DE}$`,
-        isCorrect: false,
-        reason: "is the cosine of the matching angle (adjacent leg over hypotenuse), not the sine"
+        n: f[rS], d: f[qS],
+        reason: `$${fr(f[rS], f[qS])}$ uses ${role[f[rS]]} in place of ${role[f[pS]]}, so it is equal to ${equalsABC(f[rS], f[qS])}, not $${asked}$`
       }
     ];
+    // Keep the first three slips that differ from the answer and each other
+    // (for a ratio of two legs the letter order slip equals the reciprocal).
+    const seen = new Set<string>([correctText]);
+    const wrong: { text: string; isCorrect: boolean; reason: string }[] = [];
+    for (const c of candidates) {
+      const t = fr(c.n, c.d);
+      if (seen.has(t) || wrong.length === 3) continue;
+      seen.add(t);
+      wrong.push({ text: `$${t}$`, isCorrect: false, reason: c.reason });
+    }
+
+    const optionsData = [{ text: `$${correctText}$`, isCorrect: true, reason: '' }, ...wrong];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -134,11 +172,11 @@ export const generator_882 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `Right triangles $ABC$ and $DEF$ are shown above, with right angles at $C$ and $F$. Which of the following is equal to the ratio $\\frac{BC}{AB}$ ?`,
+      questionText: `The figure shows right triangles $ABC$ and $DEF$, with right angles at $C$ and $F$. Which of the following is equal to the ratio $${asked}$?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `$\\frac{DF}{DE}$`,
-      explanation: `Choice ${correctOption.letter} is correct. In right triangle $ABC$ the right angle is at $C$, so $AB$ is the hypotenuse and $BC$ is the leg opposite angle $A$. Therefore $\\frac{BC}{AB}=\\sin(A)=\\sin(${angleA}^{\\circ})$. In right triangle $DEF$ the right angle is at $F$, and it is given that $m\\angle D=${angleD}^{\\circ}$, so $m\\angle E=90^{\\circ}-${angleD}^{\\circ}=${angleE}^{\\circ}$. Angle $E$ has the same measure as angle $A$, and in $\\triangle DEF$ the side opposite angle $E$ is $DF$ while the hypotenuse is $DE$, so $\\sin(${angleA}^{\\circ})=\\frac{DF}{DE}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: `$${correctText}$`,
+      explanation: `Choice ${correctOption.letter} is correct. The two acute angles of a right triangle add up to $90^{\\circ}$. In triangle $DEF$, angle $D$ measures $${angleD}^{\\circ}$, so angle $E$ measures $90^{\\circ}-${angleD}^{\\circ}=${angleE}^{\\circ}$, the same as angle $A$. Angles $C$ and $F$ are both right angles, so triangles $ABC$ and $DEF$ are similar, with angle $A$ corresponding to angle $E$, angle $B$ to angle $D$, and angle $C$ to angle $F$. So side $BC$, opposite angle $A$, corresponds to side $DF$, opposite angle $E$; side $AC$, opposite angle $B$, corresponds to side $EF$, opposite angle $D$; and hypotenuse $AB$ corresponds to hypotenuse $DE$. Ratios of corresponding sides of similar triangles are equal, so $${asked}=${correctText}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
