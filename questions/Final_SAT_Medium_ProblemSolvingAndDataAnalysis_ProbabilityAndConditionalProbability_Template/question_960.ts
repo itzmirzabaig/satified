@@ -5,20 +5,21 @@ import type { QuestionData } from '../../study/types';
  * Question 960
  *
  * Conditional probability from a one-variable frequency table.
- * Of the presidents at least 50 at inauguration, what fraction were at least 60?
- * P(>=60 | >=50) = atLeast60 / atLeast50.
+ * Of the people at least a years old, what fraction were at least b years old?
+ * P(>= b | >= a) = count(>= b) / count(>= a).
  *
- * FIXES:
- * - correctAnswer now exactly equals the correct option string (with $...$),
- *   eliminating CORRECT_FUZZY and the numeric-equivalence mis-resolution that
- *   produced LETTER_MISMATCH.
- * - Bounded retry (<=50) guarantees all four option VALUES are distinct,
- *   eliminating DUP_OPTIONS (the common case was range3 == atLeast60, which made
- *   the range3/atLeast50 distractor equal the correct answer).
- * - Explanation keeps arithmetic sums as plain text and only fractions in math,
- *   so no field mixes "$<digit>" with "$\\frac", clearing the DOLLAR_RISK.
- * - Distractors carry reasons; explanation references each distractor by its
- *   post-shuffle letter.
+ * FIXES (earlier):
+ * - correctAnswer exactly equals the correct option string (with $...$).
+ * - Bounded retry guarantees all four option VALUES are distinct.
+ *
+ * FIXES (this pass):
+ * - The stem claimed the table was real data on United States presidents from 1789
+ *   to 2015, but the counts were random (e.g. 45 presidents in all), which states a
+ *   false fact. The context is now a fictional race, so random counts are honest.
+ * - The age intervals used en dashes ("40–44"); now "40 to 44".
+ * - "The table above" -> "The table gives"; sums in the explanation are typeset;
+ *   "11/35 = 11/35" no longer appears when the fraction does not reduce.
+ * - Reasons now name their values; the thresholds (at least a, at least b) vary.
  */
 
 const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
@@ -38,81 +39,75 @@ export const generator_960 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate the six age-band counts, retrying (bounded) until the
-    // correct answer and all three distractors are distinct values.
-    let range1 = 0, range2 = 0, range3 = 0, range4 = 0, range5 = 0, range6 = 0;
-    let totalPresidents = 0, atLeast50 = 0, atLeast60 = 0;
-    let correct = frac(0, 1), d1 = frac(0, 1), d2 = frac(0, 1), d3 = frac(0, 1);
+    const starts = [40, 45, 50, 55, 60, 65];
+    let bands: number[] = [];
+    let ia = 0, ib = 0, a = 0, b = 0;
+    let total = 0, atA = 0, atB = 0;
+    let correct = frac(0, 1);
+    let pool: { f: { tex: string; value: number }; reason: string }[] = [];
 
     let tries = 0;
     do {
-      range1 = getRandomInt(1, 4);  // 40-44
-      range2 = getRandomInt(5, 9);  // 45-49
-      range3 = getRandomInt(10, 16); // 50-54
-      range4 = getRandomInt(8, 14); // 55-59
-      range5 = getRandomInt(5, 10); // 60-64
-      range6 = getRandomInt(2, 5);  // 65-69
+      tries++;
+      bands = [
+        getRandomInt(8, 14), getRandomInt(10, 16), getRandomInt(7, 13),
+        getRandomInt(5, 10), getRandomInt(3, 8), getRandomInt(2, 5)
+      ];
+      ia = getRandomInt(1, 3);            // condition: at least 45, 50 or 55
+      ib = getRandomInt(ia + 1, 5);       // target: a later band start
+      a = starts[ia];
+      b = starts[ib];
+      total = bands.reduce((s, x) => s + x, 0);
+      atA = bands.slice(ia).reduce((s, x) => s + x, 0);
+      atB = bands.slice(ib).reduce((s, x) => s + x, 0);
 
-      totalPresidents = range1 + range2 + range3 + range4 + range5 + range6;
-      atLeast50 = range3 + range4 + range5 + range6;
-      atLeast60 = range5 + range6;
-
-      // STEP 2: Correct conditional probability + three common wrong approaches.
-      correct = frac(atLeast60, atLeast50);        // >=60 among the >=50 group
-      d1 = frac(atLeast60, totalPresidents);       // >=60 out of ALL presidents
-      d2 = frac(range3, atLeast50);                // 50-54 band among the >=50 group
-      d3 = frac(atLeast50, atLeast60);             // ratio inverted
+      correct = frac(atB, atA);
+      const fTotal = frac(atB, total);
+      const fComp = frac(atA - atB, atA);
+      const fInv = frac(atA, atB);
+      const fBand = frac(bands[ib], atA);
+      const candidates = [
+        { f: fTotal, reason: `${fTotal.tex} divides the ${atB} runners who were at least ${b} by all ${total} runners instead of by only the ${atA} who were at least ${a}` },
+        { f: fComp, reason: `${fComp.tex} is the fraction of the ${atA} runners at least ${a} years old who were younger than ${b}, not at least ${b}` }
+      ];
+      // The inverted fraction is offered only when it does not reduce to a whole number
+      // (a choice like 3/1 would look broken).
+      if (atA % atB !== 0) {
+        candidates.push({ f: fInv, reason: `${fInv.tex} inverts the fraction, dividing the ${atA} runners at least ${a} years old by the ${atB} who were at least ${b}` });
+      }
+      if (ib < 5) {
+        candidates.push({ f: fBand, reason: `${fBand.tex} uses only the ${bands[ib]} runners aged ${b} to ${b + 4} instead of all ${atB} who were at least ${b}` });
+      }
+      pool = shuffle(candidates).slice(0, 3);
     } while (
-      new Set([correct.value, d1.value, d2.value, d3.value]).size !== 4 &&
-      tries++ < 50
+      tries < 200 &&
+      new Set([correct.value, ...pool.map(p => p.f.value)]).size !== 4
     );
 
-    const g = gcd(atLeast60, atLeast50) || 1;
-    const simplifiedNum = atLeast60 / g;
-    const simplifiedDen = atLeast50 / g;
+    const g = gcd(atB, atA) || 1;
+    const reducedStep = g > 1 ? ` = \\frac{${atB / g}}{${atA / g}}` : '';
+    const sumTex = (arr: number[]) => arr.length === 1 ? `${arr[0]}` : `${arr.join(' + ')} = ${arr.reduce((s, x) => s + x, 0)}`;
 
-    // STEP 3: Build table
+    const td = 'border: 1px solid currentColor; padding: 8px;';
+    const rows = starts.map((s, i) => `    <tr>
+      <td style="${td}">${s} to ${s + 4}</td>
+      <td style="${td}">${bands[i]}</td>
+    </tr>`).join('\n');
     const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 300px;">
   <thead>
     <tr>
-      <th style="border: 1px solid currentColor; padding: 8px;">Ages</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Number</th>
+      <th style="${td}">Age (years)</th>
+      <th style="${td}">Number of runners</th>
     </tr>
   </thead>
   <tbody>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">40–44</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range1}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">45–49</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range2}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">50–54</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range3}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">55–59</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range4}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">60–64</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range5}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">65–69</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${range6}</td>
-    </tr>
+${rows}
   </tbody>
 </table>`;
 
-    // STEP 4: Create options with distractor reasons.
     const optionsData = [
-      { text: d1.tex, isCorrect: false, reason: `divides by all ${totalPresidents} presidents instead of only the ${atLeast50} who were at least 50` },
       { text: correct.tex, isCorrect: true, reason: '' },
-      { text: d2.tex, isCorrect: false, reason: `uses the ${range3} presidents aged 50 to 54 instead of the ${atLeast60} who were at least 60` },
-      { text: d3.tex, isCorrect: false, reason: `inverts the ratio, dividing the ${atLeast50} by the ${atLeast60}` }
+      ...pool.map(p => ({ text: p.f.tex, isCorrect: false, reason: p.reason }))
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -124,11 +119,11 @@ export const generator_960 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `The table above gives the number of United States presidents from 1789 to 2015 whose age at the time they first took office is within the interval listed. Of those presidents who were at least 50 years old when they first took office, what fraction were at least 60 years old?`,
+      questionText: `The table gives the number of runners in the masters division of a local race whose age on race day is within the interval listed. Of those runners who were at least ${a} years old on race day, what fraction were at least ${b} years old?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correct.tex,
-      explanation: `Choice ${correctLetter} is correct. The number of presidents who were at least 50 years old is ${range3} + ${range4} + ${range5} + ${range6} = ${atLeast50}. Of those, the number who were at least 60 is ${range5} + ${range6} = ${atLeast60}. Therefore, the fraction is $\\frac{${atLeast60}}{${atLeast50}} = \\frac{${simplifiedNum}}{${simplifiedDen}}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The number of runners who were at least ${a} years old is $${sumTex(bands.slice(ia))}$. Of those, the number who were at least ${b} years old is $${sumTex(bands.slice(ib))}$. Therefore, the fraction is $\\frac{${atB}}{${atA}}${reducedStep}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
