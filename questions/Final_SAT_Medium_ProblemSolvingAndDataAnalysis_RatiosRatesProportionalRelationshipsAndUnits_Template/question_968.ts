@@ -1,17 +1,26 @@
-import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 968
- * 
- * ORIGINAL ANALYSIS:
- * - Number ranges: [quarts: 76, conversion: 8 oz/cup, 4 cups/quart]
- * - Difficulty factors: [Multi-step unit conversion, quarts→cups→ounces]
- * - Distractor patterns: [None - fill in blank]
- * - Constraints: [Must result in integer answer]
- * - Question type: [Text→Fill in blank]
- * - Figure generation: [None]
+ *
+ * Unit conversion (student produced response): a number of quarts or pints to
+ * fluid ounces using the given facts 1 cup = 8 fluid ounces, 1 quart = 4 cups,
+ * 1 pint = 2 cups.
+ *
+ * Fixed: the conversion facts were random ("7 fluid ounces = 1 cup and 7 cups =
+ * 1 quart"), which are false. They are now the real US customary values, the
+ * amount and the starting unit (quarts or pints) vary instead, numbers of
+ * 1,000+ inside math use {,}, and the explanation uses typeset fractions.
  */
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+const fmtMath = (n: number) => fmt(n).replace(/,/g, '{,}');
+
+const UNITS = [
+  { single: 'quart', plural: 'quarts', cups: 4, min: 10, max: 150 },
+  { single: 'pint', plural: 'pints', cups: 2, min: 20, max: 300 }
+];
 
 export const generator_968 = {
   metadata: {
@@ -21,26 +30,20 @@ export const generator_968 = {
     skill: "Ratios Rates Proportional Relationships And Units",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Original: 76 quarts, 8 oz = 1 cup, 4 cups = 1 quart
-    // Strategy: Generate quarts such that result is clean
-    const quarts = getRandomInt(10, 150); // like 76
-    const ozPerCup = getRandomInt(4, 12); // like 8
-    const cupsPerQuart = getRandomInt(2, 8); // like 4
-    
-    // STEP 2: Calculate conversion
-    // quarts → cups → ounces
-    const totalCups = quarts * cupsPerQuart;
+    const ozPerCup = 8;
+    const unit = getRandomElement(UNITS);
+    const amount = getRandomInt(unit.min, unit.max);
+    const totalCups = amount * unit.cups;
     const totalOunces = totalCups * ozPerCup;
-    
+
     return {
-      questionText: `How many fluid ounces are equivalent to $${quarts}$ quarts? ($${ozPerCup}$ fluid ounces = 1 cup and $${cupsPerQuart}$ cups = 1 quart)`,
+      questionText: `How many fluid ounces are equivalent to $${amount}$ ${unit.plural}? ($${ozPerCup}$ fluid ounces $=$ $1$ cup and $${unit.cups}$ cups $=$ $1$ ${unit.single})`,
       figureCode: null,
       options: [],
       correctAnswer: totalOunces.toString(),
-      explanation: `The correct answer is ${totalOunces.toLocaleString('en-US')}. It's given that $${cupsPerQuart}$ cups = 1 quart. It follows that $${quarts}$ quarts is equivalent to $(${quarts} \\text{ quarts}) (${cupsPerQuart} \\text{ cups} / 1 \\text{ quart})$, or $${totalCups}$ cups. It's also given that $${ozPerCup}$ fluid ounces = 1 cup. It follows that $${totalCups}$ cups is equivalent to $(${totalCups} \\text{ cups}) (${ozPerCup} \\text{ fluid ounces} / 1 \\text{ cup})$, or $${totalOunces.toLocaleString('en-US')}$ fluid ounces.`
+      explanation: `The correct answer is ${fmt(totalOunces)}. It's given that $${unit.cups}$ cups $=$ $1$ ${unit.single}. It follows that $${amount}$ ${unit.plural} is equivalent to $${amount} \\text{ ${unit.plural}} \\cdot \\frac{${unit.cups} \\text{ cups}}{1 \\text{ ${unit.single}}} = ${fmtMath(totalCups)}$ cups. It's also given that $${ozPerCup}$ fluid ounces $=$ $1$ cup. It follows that $${fmtMath(totalCups)}$ cups is equivalent to $${fmtMath(totalCups)} \\text{ cups} \\cdot \\frac{${ozPerCup} \\text{ fluid ounces}}{1 \\text{ cup}} = ${fmtMath(totalOunces)}$ fluid ounces.`
     };
   }
 };
