@@ -29,100 +29,101 @@ export const generator_815 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Answer-first integer construction (no division => no float artifacts)
-    const yValue = getRandomInt(10, 25);        // shorter part, double-digit
-    const multiplier = getRandomInt(3, 6);      // "m times the value of y"
-    const offset = getRandomInt(2, 10);         // "offset more than"
-    const xValue = multiplier * yValue + offset; // longer part
-    const totalLength = xValue + yValue;         // total wire length
-
-    // STEP 2: Build question text (numbers as plain text; only variables in math)
-    const questionText = `A wire with a length of ${totalLength} inches is cut into two parts. One part has a length of $x$ inches, and the other part has a length of $y$ inches. The value of $x$ is ${offset} more than ${multiplier} times the value of $y$. What is the value of $x$?`;
-
-    // STEP 3: Create distractors (integer, guaranteed distinct from answer/each other)
-    // c0: reports y instead of x (solved for the wrong variable)
-    // c1: computes m*y but forgets to add the offset
-    // c2: subtracts the offset instead of adding it (x = m*y - offset)
-    const distractorSet = new Set<number>([xValue]);
-    const candidates: number[] = [
-      yValue,                       // reports y instead of x
-      multiplier * yValue,          // forgets the "+ offset"
-      multiplier * yValue - offset  // subtracts the offset instead of adding
-    ];
-    const distractors: number[] = [];
-    for (const c of candidates) {
-      if (!distractorSet.has(c) && c > 0) {
-        distractorSet.add(c);
-        distractors.push(c);
-      }
-    }
-    // Bounded top-up in case any candidate collided for this draw
-    let tries = 0;
-    while (distractors.length < 3 && tries++ < 50) {
-      const c = xValue + getRandomInt(-9, 9);
-      if (!distractorSet.has(c) && c > 0) {
-        distractorSet.add(c);
-        distractors.push(c);
-      }
-    }
-
-    const optionsData = [
-      { text: distractors[0].toString(), isCorrect: false },
-      { text: distractors[1].toString(), isCorrect: false },
-      { text: distractors[2].toString(), isCorrect: false },
-      { text: xValue.toString(), isCorrect: true }
+    // Fixed (Q1286): the explanation did not use the "Choice X is correct." format, the wrong
+    // choices had no "is incorrect because" reasons, numbers in the steps and reasons were
+    // outside $...$, choices were not typeset, the "subtracts the offset" reason claimed the
+    // student used x = my - offset throughout (which would change y too), a random offset
+    // top-up could add choices with no real slip, and every draw was a wire with "more than"
+    // that asked for x. Now the object varies (wire, rope, ribbon, board), the relation is
+    // "more than" or "less than", the question asks for x or y, and each wrong choice is one
+    // real slip whose reason names its values. Redraws until all four choices are distinct.
+    const settings = [
+      { object: 'wire', unit: 'inches' },
+      { object: 'rope', unit: 'feet' },
+      { object: 'ribbon', unit: 'inches' },
+      { object: 'board', unit: 'inches' }
     ];
 
-    // STEP 4: Shuffle and assign letters
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+    // Drawn once, before the redraw loop, so x and y are asked equally often.
+    const askX = getRandomInt(0, 1) === 0;
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const s = settings[getRandomInt(0, settings.length - 1)];
 
-    // Letters for each distractor (from the SHUFFLED array, never hardcoded)
-    const letterOf = (val: number) =>
-      shuffledOptions.find(o => o.text === val.toString() && !o.isCorrect)!.letter;
-    const d0 = distractors[0], d1 = distractors[1], d2 = distractors[2];
+      // STEP 1: Answer-first integer construction. x = m*y + sgn*offset, L = x + y.
+      const yValue = getRandomInt(10, 25);
+      const m = getRandomInt(3, 6);
+      const offset = getRandomInt(2, 10);
+      const more = getRandomInt(0, 1) === 0;      // "more than" or "less than"
+      const sgn = more ? 1 : -1;
+      const xValue = m * yValue + sgn * offset;   // always greater than y here
+      const L = xValue + yValue;
+      const opWord = more ? 'more' : 'less';
+      const opSym = more ? '+' : '-';
+      const step = L - sgn * offset;              // value of (m + 1)y
 
-    // STEP 5: Return question data
-    return {
-      questionText,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: xValue.toString(),
-      explanation: `Translate the two pieces of information into a system of two linear equations.
+      // STEP 2: Choices, each one real slip.
+      type Opt = { value: number; isCorrect: boolean; reason: string };
+      let optionsData: Opt[];
+      if (askX) {
+        const wrongSign = m * yValue - sgn * offset;
+        optionsData = [
+          { value: xValue, isCorrect: true, reason: '' },
+          { value: yValue, isCorrect: false,
+            reason: `$${yValue}$ is the value of $y$, the length of the other part, not the value of $x$` },
+          { value: m * yValue, isCorrect: false,
+            reason: `$${m * yValue}$ is $${m}(${yValue})$, which is $${m}$ times the value of $y$ without ${more ? 'adding' : 'subtracting'} $${offset}$` },
+          { value: wrongSign, isCorrect: false,
+            reason: `$${wrongSign}$ comes from finding $y = ${yValue}$ correctly but then ${more ? 'subtracting' : 'adding'} $${offset}$ instead of ${more ? 'adding' : 'subtracting'} it, computing $${m}(${yValue}) ${more ? '-' : '+'} ${offset}$` }
+        ];
+      } else {
+        // Moving the constant the wrong way gives (m + 1)y = L + sgn*offset.
+        const wrongNum = L + sgn * offset;
+        if (wrongNum % (m + 1) !== 0) continue;
+        const wrongY = wrongNum / (m + 1);
+        optionsData = [
+          { value: yValue, isCorrect: true, reason: '' },
+          { value: xValue, isCorrect: false,
+            reason: `$${xValue}$ is the value of $x$, the length of the other part, not the value of $y$` },
+          { value: step, isCorrect: false,
+            reason: `$${step}$ is the value of $${m + 1}y$; both sides of $${m + 1}y = ${step}$ still need to be divided by $${m + 1}$` },
+          { value: wrongY, isCorrect: false,
+            reason: `$${wrongY}$ comes from ${more ? 'adding' : 'subtracting'} $${offset}$ ${more ? 'to' : 'from'} both sides instead of ${more ? 'subtracting' : 'adding'} it, which gives $${m + 1}y = ${wrongNum}$ and $y = ${wrongY}$` }
+        ];
+      }
+      if (new Set(optionsData.map(o => o.value)).size < 4) continue;
+      if (optionsData.some(o => o.value <= 0)) continue;
 
-The two parts add up to the whole wire, so their lengths sum to ${totalLength}.
-Equation 1: $x + y = ${totalLength}$
+      // STEP 3: Shuffle and assign letters.
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-The value of $x$ is ${offset} more than ${multiplier} times $y$.
-Equation 2: $x = ${multiplier}y + ${offset}$
+      const questionText = `A ${s.object} with a length of ${L} ${s.unit} is cut into two parts. One part has a length of $x$ ${s.unit}, and the other part has a length of $y$ ${s.unit}. The value of $x$ is ${offset} ${opWord} than ${m} times the value of $y$. What is the value of $${askX ? 'x' : 'y'}$?`;
 
-Substitute Equation 2 into Equation 1:
-$(${multiplier}y + ${offset}) + y = ${totalLength}$
+      // STEP 4: Explanation with every step shown.
+      const solveY =
+        `The two parts make up the whole ${s.object}, so $x + y = ${L}$. The value of $x$ is $${offset}$ ${opWord} than $${m}$ times the value of $y$, so $x = ${m}y ${opSym} ${offset}$. ` +
+        `Substituting $${m}y ${opSym} ${offset}$ for $x$ in the first equation gives $${m}y ${opSym} ${offset} + y = ${L}$, or $${m + 1}y ${opSym} ${offset} = ${L}$. ` +
+        `${more ? 'Subtracting' : 'Adding'} $${offset}$ ${more ? 'from' : 'to'} both sides gives $${m + 1}y = ${step}$, and dividing both sides by $${m + 1}$ gives $y = ${yValue}$. `;
+      const finish = askX
+        ? `Then $x = ${m}(${yValue}) ${opSym} ${offset} = ${xValue}$. As a check, $${xValue} + ${yValue} = ${L}$. `
+        : `As a check, $x = ${m}(${yValue}) ${opSym} ${offset} = ${xValue}$ and $${xValue} + ${yValue} = ${L}$. `;
+      const explanation =
+        `Choice ${correctOption.letter} is correct. ` + solveY + finish +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-Combine like terms:
-$${multiplier + 1}y + ${offset} = ${totalLength}$
-
-Subtract ${offset} from both sides:
-$${multiplier + 1}y = ${totalLength - offset}$
-
-Divide both sides by ${multiplier + 1}:
-$y = ${yValue}$
-
-Now use Equation 2 to find $x$:
-$x = ${multiplier}(${yValue}) + ${offset} = ${multiplier * yValue} + ${offset} = ${xValue}$
-
-Check with Equation 1: $x + y = ${xValue} + ${yValue} = ${totalLength}$, which is correct.
-
-The value of $x$ is ${xValue}, which is choice ${correctLetter}.
-
-Choice ${letterOf(d0)} (${d0}) is the value of $y$, the shorter part, not $x$.
-Choice ${letterOf(d1)} (${d1}) comes from computing ${multiplier} times $y$ but forgetting to add ${offset}.
-Choice ${letterOf(d2)} (${d2}) subtracts ${offset} instead of adding it, using $x = ${multiplier}y - ${offset}$.`
-    };
+      return {
+        questionText,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: `$${o.value}$` })),
+        correctAnswer: `$${correctOption.value}$`,
+        explanation
+      };
+    }
+    throw new Error('generator_815: no valid draw');
   }
 };
