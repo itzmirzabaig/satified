@@ -22,26 +22,44 @@ export const generator_867 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1338): the fraction kπ/n was not reduced (draws like 6π/12 or 12π/6), the
+  // explanation did not start with "The correct answer is N." and left the answer outside math,
+  // and every draw asked the same thing (radians to degrees). Now the fraction is always in
+  // lowest terms (π/n when the numerator is 1), and a draw asks either radians to degrees or
+  // degrees to radians (find a in aπ radians, entered as a reduced fraction).
   generate: (): QuestionData => {
-    // STEP 1: Generate random angle in radians (similar magnitude to 16π/15)
-    // Use fractions that simplify nicely: kπ/n where 180/n is clean
-    const denominators = [5, 6, 9, 10, 12, 15, 18]; // divisors of 180 or easy to compute
-    const n = getRandomElement(denominators);
-    const maxNumerator = Math.floor(3 * n); // Keep it reasonable (less than 3π, i.e., 540°)
-    const minNumerator = Math.floor(n * 0.5); // At least 0.5π (90°)
-    const k = getRandomInt(minNumerator, maxNumerator);
-    
-    // STEP 2: Calculate degree measure
-    // (kπ/n) × (180/π) = (k × 180) / n
-    const degrees = (k * 180) / n;
-    
-    // STEP 3: Return question data (fill-in-the-blank)
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    // STEP 1: Random angle kπ/n radians with n a divisor of 180, so the degree measure is a
+    // whole number, and k/n in lowest terms and not a whole number (between 0.5π and 3π).
+    const denominators = [3, 4, 5, 6, 9, 10, 12, 15, 18];
+    let n = 0;
+    let k = 0;
+    do {
+      n = getRandomElement(denominators);
+      k = getRandomInt(Math.ceil(n * 0.5), 3 * n);
+    } while (gcd(k, n) !== 1);
+    const degrees = (k * 180) / n; // exact: n divides 180
+    const per = 180 / n;
+    const radTex = k === 1 ? `\\frac{\\pi}{${n}}` : `\\frac{${k}\\pi}{${n}}`;
+    const degTex = `${degrees}`; // at most 540, so no thousands comma is needed
+
+    // STEP 2: Pick the direction of the conversion
+    if (getRandomInt(0, 1) === 0) {
+      return {
+        questionText: `An angle has a measure of $${radTex}$ radians. What is the measure of the angle, in degrees?`,
+        figureCode: null,
+        options: [],
+        correctAnswer: degrees.toString(),
+        explanation: `The correct answer is ${degrees}. Since $\\pi$ radians is equal to $180^{\\circ}$, convert from radians to degrees by multiplying by $\\frac{180^{\\circ}}{\\pi}$: $$${radTex} \\times \\frac{180^{\\circ}}{\\pi} = \\frac{${k} \\times 180^{\\circ}}{${n}} = ${k} \\times ${per}^{\\circ} = ${degTex}^{\\circ}$$ So the measure of the angle is $${degTex}$ degrees.`
+      };
+    }
+
     return {
-      questionText: `An angle has a measure of $\\frac{${k}\\pi}{${n}}$ radians. What is the measure of the angle, in degrees?`,
+      questionText: `An angle has a measure of $${degTex}^{\\circ}$. The measure of the angle is $a\\pi$ radians, where $a$ is a constant. What is the value of $a$?`,
       figureCode: null,
       options: [],
-      correctAnswer: degrees.toString(),
-      explanation: `To convert an angle from radians to degrees, multiply by $\\frac{180^{\\circ}}{\\pi}$. $$\\frac{${k}\\pi}{${n}} \\times \\frac{180^{\\circ}}{\\pi} = \\frac{${k}}{${n}} \\times 180^{\\circ} = ${k} \\times ${180/n}^{\\circ} = ${degrees}^{\\circ}$$ The measure of the angle in degrees is ${degrees}.`
+      correctAnswer: `${k}/${n}`,
+      explanation: `The correct answer is $\\frac{${k}}{${n}}$. Since $180^{\\circ}$ is equal to $\\pi$ radians, convert from degrees to radians by multiplying by $\\frac{\\pi}{180^{\\circ}}$: $$${degTex}^{\\circ} \\times \\frac{\\pi}{180^{\\circ}} = \\frac{${degTex}}{180}\\pi = ${radTex}$$ So $a\\pi = ${radTex}$, which gives $a = \\frac{${k}}{${n}}$.`
     };
   }
 };
