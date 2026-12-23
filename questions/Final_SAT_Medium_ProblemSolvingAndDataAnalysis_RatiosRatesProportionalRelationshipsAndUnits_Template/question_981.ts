@@ -40,48 +40,37 @@ export const generator_981 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Answer-first construction so the division is always exact.
-    const glassOz = getRandomInt(6, 16);      // capacity of the glass, in fl oz
-    const fillCount = getRandomInt(6, 12);    // THE ANSWER: glasses per gallon
-    const gallonOz = glassOz * fillCount;     // fluid ounces in the "gallon" pitcher
+    // FIXED AGAIN (review of site question 1452):
+    // - The gallon was glassOz * fillCount fluid ounces, so the stem stated false facts
+    //   such as "1 gallon is 72 fluid ounces" (a gallon is 128 fluid ounces). The
+    //   gallon is now always 128 fluid ounces.
+    // - So that the answer still varies, the glass holds a size that does not divide
+    //   128, and the question ("completely fill") asks for the whole number part of
+    //   128 / glassOz. 11 fluid ounces is left out because 128 / 11 rounds down to 11,
+    //   the glass size itself.
+    // - The distractors were "fillCount + 1 / - 1 / + 2" with the reason "an error in
+    //   the division" and two fixed wrong glass sizes; now they are real slips: rounding
+    //   128 / glassOz up, the glass size itself, and the cubic centimeters per fluid
+    //   ounce from the glass's two measurements. Each reason names its value.
+    // - "The glass shown above" is now "The glass shown".
+    const gallonOz = 128;
+    const glassOz = [6, 7, 9, 10, 12, 13, 14, 15][getRandomInt(0, 7)];
+    const fillCount = Math.floor(gallonOz / glassOz); // THE ANSWER
+    const roundedUp = fillCount + 1;                   // 128 / glassOz is never whole here
+    const quotient = (gallonOz / glassOz).toFixed(2);  // shown with \approx
 
     // Honest cm³ label: convert the glass capacity with the real factor.
     const glassCm3 = Math.round(glassOz * 29.5735);
+    const cm3PerOz = Math.round(glassCm3 / glassOz);   // 30 for every glass size
 
-    // STEP 2: Distractors — plausible wrong integers, all distinct from the
-    // answer and from each other. Candidates model common student errors:
-    //   - glassOz         : reports the glass size instead of the count
-    //   - fillCount ± 1   : off-by-one in the division
-    //   - round(gallonOz/16): divides by a wrong "standard" glass size (16 oz)
-    //   - round(gallonOz/8) : divides by a different wrong glass size (8 oz)
-    const candidates = [
-      { value: glassOz, reason: "is the capacity of the glass in fluid ounces, not the number of times it can be filled" },
-      { value: fillCount + 1, reason: "results from an error in the division" },
-      { value: fillCount - 1, reason: "results from an error in the division" },
-      { value: Math.round(gallonOz / 16), reason: "results from dividing by an incorrect glass size of 16 fluid ounces" },
-      { value: Math.round(gallonOz / 8), reason: "results from dividing by an incorrect glass size of 8 fluid ounces" },
-      { value: fillCount + 2, reason: "results from an error in the division" }
+    // STEP 2: Distractors, all real slips. Values are distinct by construction:
+    // fillCount and roundedUp are consecutive, glassOz is neither (11 is excluded),
+    // and cm3PerOz = 30 is larger than every other value (at most 22).
+    const distractors = [
+      { value: roundedUp, reason: `${roundedUp} is $${gallonOz} \\div ${glassOz} \\approx ${quotient}$ rounded up, but after ${fillCount} full glasses only $${gallonOz - fillCount * glassOz}$ fluid ounces remain, which is not enough to fill the glass completely again` },
+      { value: glassOz, reason: `${glassOz} is the capacity of the glass in fluid ounces, not the number of times it can be filled` },
+      { value: cm3PerOz, reason: `${cm3PerOz} is about $${glassCm3} \\div ${glassOz}$, the number of cubic centimeters in 1 fluid ounce, which uses only the two measurements of the glass and ignores the water in the pitcher` }
     ];
-
-    // Pick the first three candidates that are positive, distinct from the
-    // answer, and distinct from each other. The pool is large enough that this
-    // always yields three (verified across all draws); the counter is a safety
-    // bound per the house style.
-    const distractors: { value: number; reason: string }[] = [];
-    const used = new Set<number>([fillCount]);
-    for (let i = 0; i < candidates.length && distractors.length < 3; i++) {
-      const c = candidates[i];
-      if (c.value > 0 && !used.has(c.value)) {
-        used.add(c.value);
-        distractors.push(c);
-      }
-    }
-    // Safety net (should never run): pad with answer+offset values.
-    let pad = 3;
-    while (distractors.length < 3 && pad++ < 60) {
-      const v = fillCount + pad;
-      if (v > 0 && !used.has(v)) { used.add(v); distractors.push({ value: v, reason: "results from an error in the division" }); }
-    }
 
     // STEP 3: Build the glass figure (plain SVG). The printed capacity matches
     // glassOz; the drawing is a simple tapered glass, house style.
@@ -115,11 +104,11 @@ export const generator_981 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
     return {
-      questionText: `The glass shown above can hold a maximum volume of about $${glassCm3}$ cubic centimeters, which is approximately $${glassOz}$ fluid ounces. A chef has a pitcher that contains $1$ gallon of water, where $1$ gallon is $${gallonOz}$ fluid ounces. How many times could they completely fill the glass using the water in the pitcher?`,
+      questionText: `The glass shown can hold a maximum volume of about $${glassCm3}$ cubic centimeters, which is approximately $${glassOz}$ fluid ounces. A chef has a pitcher that contains $1$ gallon of water, where $1$ gallon is $${gallonOz}$ fluid ounces. How many times could they completely fill the glass using the water in the pitcher?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: fillCount.toString(),
-      explanation: `Choice ${correctLetter} is correct. To find how many times the glass can be filled, divide the total volume of water in the pitcher by the capacity of the glass: $${gallonOz} \\div ${glassOz} = ${fillCount}$. The glass can be completely filled ${fillCount} times. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. To find how many times the glass can be filled, divide the total volume of water in the pitcher by the capacity of the glass: $${gallonOz} \\div ${glassOz} \\approx ${quotient}$. Only whole fills count, so the glass can be completely filled ${fillCount} times: ${fillCount} glasses use $${fillCount} \\times ${glassOz} = ${fillCount * glassOz}$ fluid ounces, and the remaining $${gallonOz - fillCount * glassOz}$ fluid ounces are less than one full glass. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
