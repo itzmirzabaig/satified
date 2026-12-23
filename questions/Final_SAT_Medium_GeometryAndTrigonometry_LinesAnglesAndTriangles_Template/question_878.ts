@@ -45,24 +45,32 @@ export const generator_878 = {
   },
 
   generate: (): QuestionData => {
+    // Fixed (Q1349): it always gave angle BDC and asked for angle CAE, and the
+    // "took angle ACE directly" wrong choice was no real slip. Now it either
+    // gives angle BDC and asks for angle CAE, or gives angle CBD and asks for
+    // angle AEC (both through corresponding angles and the triangle sum), and
+    // the wrong choices are: the given segment angle itself (wrong pair of
+    // corresponding angles), 180 minus angle ACE (forgot the transferred
+    // angle), and the sum of the two given angles (never subtracted from 180).
     // STEP 1: Generate angles so the four option values are all distinct.
-    // AE || BD => angle AEC = angle BDC (corresponding). Triangle ACE sum = 180
-    // => angle CAE = 180 - angle ACE - angle BDC.
-    let angleBDC = 0, angleACE = 0, angleCAE = 0;
-    let tries = 0;
+    // AE || BD => angle AEC = angle BDC and angle CAE = angle CBD
+    // (corresponding). Triangle ACE sum = 180.
+    const askAtA = Math.random() < 0.5;   // true: given BDC, ask CAE; false: given CBD, ask AEC
+    let givenSeg = 0, angleACE = 0, answer = 0;
     do {
-      angleBDC = getRandomInt(55, 65);
-      angleACE = getRandomInt(60, 70);
-      angleCAE = 180 - angleACE - angleBDC;
-      tries++;
+      givenSeg = getRandomInt(45, 70);
+      angleACE = getRandomInt(50, 75);
+      answer = 180 - angleACE - givenSeg;
     } while (
-      tries < 50 &&
-      // reject when any two of {correct, distractorA, distractorC} coincide
-      (angleCAE === angleBDC ||
-        angleCAE === angleACE ||
-        angleBDC === angleACE)
+      answer < 40 ||
+      answer === givenSeg ||
+      180 - angleACE === givenSeg + angleACE
     );
-    // distractorD = angleBDC + angleACE is always >= 115, so it never collides.
+    const angleCAE = askAtA ? answer : givenSeg;   // angle at A (= angle CBD)
+    const angleBDC = askAtA ? givenSeg : answer;   // angle at E (= angle BDC)
+    const givenName = askAtA ? "BDC" : "CBD";
+    const askedName = askAtA ? "CAE" : "AEC";
+    const pairName = askAtA ? "AEC" : "CAE";       // corresponds to the given segment angle
 
     // STEP 2: Figure — triangle built FROM the generated angles (math coords,
     // y up). A=(0,0), E=(6,0); C = intersection of the ray from A at angleCAE
@@ -118,34 +126,41 @@ export const generator_878 = {
     // Wedge directions (data space): at D, rays D->B (180°) and D->C
     // (180°-beta) — the BDC wedge opens up-left, ABOVE BD. At C, rays C->A
     // (180°+alpha) and C->E (360°-beta) — the ACE wedge opens downward.
-    const bdcLbl = at(D, 180 - beta / 2, 40);            // bisector of the BDC wedge
+    // At B, rays B->D (0°) and B->C (alpha) — the CBD wedge opens up-right,
+    // ABOVE BD.
+    const segLbl = askAtA
+      ? at(D, 180 - beta / 2, 40)                        // bisector of the BDC wedge
+      : at(B, alpha / 2, 40);                            // bisector of the CBD wedge
     const aceLbl = at(C, 270 + (alpha - beta) / 2, 44); // bisector of the ACE wedge
 
     const figureCode = `<div style="width:100%;max-width:440px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
       `<polygon points="${mx(A.x)},${my(A.y)} ${mx(C.x)},${my(C.y)} ${mx(E.x)},${my(E.y)}" fill="none" stroke="currentColor" stroke-width="2"/>` +
       `<line x1="${mx(B.x)}" y1="${my(B.y)}" x2="${mx(D.x)}" y2="${my(D.y)}" stroke="#3b82f6" stroke-width="2"/>` +
-      arc(D, 180 - beta, 180, 26) +               // GIVEN: angle BDC — above BD, up-left of D
+      (askAtA
+        ? arc(D, 180 - beta, 180, 26) +            // GIVEN: angle BDC — above BD, up-left of D
+          arc(A, 0, alpha, 30, "#3b82f6")          // ASKED: angle CAE (blue arc at A)
+        : arc(B, 0, alpha, 26) +                   // GIVEN: angle CBD — above BD, up-right of B
+          arc(E, 180 - beta, 180, 30, "#3b82f6")) + // ASKED: angle AEC (blue arc at E)
       arc(C, 180 + alpha, 360 - beta, 26) +       // GIVEN: angle ACE — below C
-      arc(A, 0, alpha, 30, "#3b82f6") +            // ASKED: angle CAE (blue arc at A)
       vlabel(A, "A", -14, 16) +
       vlabel(C, "C", 0, -10) +
       vlabel(E, "E", 14, 16) +
       vlabel(B, "B", -13, 4, "#3b82f6") +
       vlabel(D, "D", 13, 4, "#3b82f6") +
-      alabel(bdcLbl, `${angleBDC}\u00B0`) +
+      alabel(segLbl, `${givenSeg}\u00B0`) +
       alabel(aceLbl, `${angleACE}\u00B0`) +
       `</svg></div>`;
 
     // STEP 3: Create options (values guaranteed distinct by the retry above).
-    const distractorA = angleBDC;              // took angle BDC directly
-    const distractorC = angleACE;              // took angle ACE directly
-    const distractorD = angleBDC + angleACE;   // added the two given angles
-
+    // Fixed (Q1349): reasons named no values and read "because it incorrectly
+    // ..."; the correct option had no reason field. Each reason now starts with
+    // its value and names the slip.
+    const deg = (v: number) => `$${v}^{\\circ}$`;
     const optionsData = [
-      { text: `$${distractorA}^\\circ$`, isCorrect: false, reason: "incorrectly assumes angle CAE equals angle BDC" },
-      { text: `$${angleCAE}^\\circ$`, isCorrect: true },
-      { text: `$${distractorC}^\\circ$`, isCorrect: false, reason: "incorrectly uses angle ACE as the answer" },
-      { text: `$${distractorD}^\\circ$`, isCorrect: false, reason: "incorrectly adds the two given angles" }
+      { text: deg(answer), isCorrect: true, reason: '' },
+      { text: deg(givenSeg), isCorrect: false, reason: `${deg(givenSeg)} is the measure of angle $${givenName}$, which corresponds to angle $${pairName}$, not angle $${askedName}$` },
+      { text: deg(180 - angleACE), isCorrect: false, reason: `${deg(180 - angleACE)} is $180^{\\circ} - ${angleACE}^{\\circ}$, which subtracts only the measure of angle $ACE$ and leaves out the measure of angle $${pairName}$` },
+      { text: deg(givenSeg + angleACE), isCorrect: false, reason: `${deg(givenSeg + angleACE)} is the sum of the two given angle measures, not the result of subtracting that sum from $180^{\\circ}$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -157,11 +172,13 @@ export const generator_878 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `In the figure above, segments $AE$ and $BD$ are parallel. If angle $BDC$ measures $${angleBDC}^{\\circ}$ and angle $ACE$ measures $${angleACE}^{\\circ}$, what is the measure of angle $CAE$?`,
+      // Fixed (Q1349): the stem said "the figure above" and did not say where
+      // B and D lie.
+      questionText: `In the figure, points $B$ and $D$ lie on sides $AC$ and $CE$ of triangle $ACE$, and segment $BD$ is parallel to segment $AE$. If angle $${givenName}$ measures $${givenSeg}^{\\circ}$ and angle $ACE$ measures $${angleACE}^{\\circ}$, what is the measure of angle $${askedName}$?`,
       figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. Since $AE \\parallel BD$, corresponding angles are equal, so $m\\angle AEC = m\\angle BDC = ${angleBDC}^{\\circ}$. In $\\triangle ACE$, the sum of the angles is $180^{\\circ}$: $m\\angle CAE + m\\angle ACE + m\\angle AEC = 180^{\\circ}$. Substituting the known values gives $m\\angle CAE + ${angleACE} + ${angleBDC} = 180$, so $m\\angle CAE + ${angleACE + angleBDC} = 180$ and $m\\angle CAE = ${angleCAE}^{\\circ}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. Since segment $BD$ is parallel to segment $AE$, angles $${givenName}$ and $${pairName}$ are corresponding angles, so $m\\angle ${pairName} = m\\angle ${givenName} = ${givenSeg}^{\\circ}$. The angles of triangle $ACE$ sum to $180^{\\circ}$, so $m\\angle ${askedName} + ${angleACE}^{\\circ} + ${givenSeg}^{\\circ} = 180^{\\circ}$. This gives $m\\angle ${askedName} = 180^{\\circ} - ${angleACE + givenSeg}^{\\circ} = ${answer}^{\\circ}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
