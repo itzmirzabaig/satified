@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle, round } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -22,43 +22,64 @@ export const generator_928 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Medium"
   },
-  
+
+  // Review fix: before, the answer was always powers of 2, 3 or 4 (with base 4
+  // the values reached 262144 with no commas), the mean was rounded and shown
+  // with "113.56 > 32" outside math, one choice was nine copies of one number,
+  // the stem always asked "greater than", and the reasons named no values. Now
+  // every choice is a list of 7 values with an exact whole number mean: a set
+  // skewed right (mean above median), a set skewed left (mean below median),
+  // an evenly spaced set, and a symmetric set. The stem asks for "greater than"
+  // or "less than", and each reason names the set's median and mean.
   generate: (): QuestionData => {
-    // STEP 1: Generate distribution types. EXACTLY ONE (the exponential /
-    // right-skewed set C) may have mean > median; every distractor must have
-    // mean = median (constant or symmetric) so the answer is unique.
+    const tex = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    // A: Constant (mean = median, both equal the constant value)
-    const constVal = getRandomInt(3, 8);
-    const setA = Array(9).fill(constVal);
+    // Seven increasing values: five close together, then two large ones, with
+    // the sum a multiple of 7 so the mean is a whole number.
+    const rightSkewed = (): number[] => {
+      for (;;) {
+        const v: number[] = [getRandomInt(2, 15)];
+        for (let i = 1; i < 5; i++) v.push(v[i - 1] + getRandomInt(1, 4));
+        v.push(v[4] + getRandomInt(15, 30));
+        v.push(v[5] + getRandomInt(10, 30));
+        const s = v.reduce((a, b) => a + b, 0);
+        v[6] += (7 - (s % 7)) % 7;
+        if (v.reduce((a, b) => a + b, 0) / 7 > v[3]) return v;
+      }
+    };
 
-    // B: Arithmetic / symmetric (mean = median = middle term)
-    const startB = getRandomInt(0, 3) * 10;
-    const setB = Array.from({ length: 9 }, (_, i) => startB + i * 10);
+    const askGreater = getRandomElement([true, false]);
 
-    // C: Exponential / right-skewed (mean > median) — THE CORRECT ONE.
-    const baseC = getRandomInt(2, 4);
-    const setC = Array.from({ length: 9 }, (_, i) => Math.pow(baseC, i + 1));
+    const r = rightSkewed();
+    const r2 = rightSkewed();
+    const k = r2[6] + getRandomInt(2, 10);
+    const l = r2.map(x => k - x).reverse(); // mirror image: skewed left
 
-    // D: Symmetric about a center with mirrored offsets, so the offsets sum to
-    // zero and mean = median exactly (a genuine distractor, NOT right-skewed).
-    // Shape is distinct from the uniform-gap arithmetic set B.
-    const centerD = getRandomInt(20, 40) * 10; // 200..400
-    const offsetsD = [-55, -35, -20, -5, 0, 5, 20, 35, 55]; // symmetric, sum 0
-    const setD = offsetsD.map((o) => centerD + o);
+    const aStep = getRandomInt(2, 9);
+    const aStart = getRandomInt(5, 30);
+    const arith = Array.from({ length: 7 }, (_, i) => aStart + i * aStep);
 
-    // Median of the sorted exponential set (already increasing) and its mean.
-    const sumC = setC.reduce((a, b) => a + b, 0);
-    const medianC = setC[4]; // 5th of 9 sorted values
-    const meanC = round(sumC / 9, 2);
+    let sym: number[] = [];
+    for (;;) {
+      const c = getRandomInt(30, 80);
+      const o1 = getRandomInt(1, 6);
+      const o2 = o1 + getRandomInt(2, 8);
+      const o3 = o2 + getRandomInt(2, 12);
+      if (o2 === 2 * o1 && o3 === 3 * o1) continue; // that would be evenly spaced
+      sym = [c - o3, c - o2, c - o1, c, c + o1, c + o2, c + o3];
+      break;
+    }
 
-    // Attach the incorrect-reason to each option so the explanation stays
-    // correct no matter how the options shuffle.
+    const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / 7;
+    const correctSet = askGreater ? r : l;
+    const otherSkew = askGreater ? l : r;
+    const relation = askGreater ? 'greater than' : 'less than';
+
     const optionsData = [
-      { text: setA.join(', '), isCorrect: false, reason: 'the values are all equal, so its mean and median are the same' },
-      { text: setB.join(', '), isCorrect: false, reason: 'it is evenly spaced and symmetric, so its mean equals its median' },
-      { text: setC.join(', '), isCorrect: true, reason: '' },
-      { text: setD.join(', '), isCorrect: false, reason: 'it is symmetric about its center, so its mean equals its median' }
+      { text: correctSet.join(', '), isCorrect: true, reason: '' },
+      { text: otherSkew.join(', '), isCorrect: false, reason: `this data set has median ${otherSkew[3]} and mean ${mean(otherSkew)}, so its mean is ${askGreater ? 'less' : 'greater'} than its median, since ${askGreater ? 'its two small values pull the mean down' : 'its two large values pull the mean up'}` },
+      { text: arith.join(', '), isCorrect: false, reason: `this data set is evenly spaced, with each value ${aStep} more than the one before, so its mean and median are both ${arith[3]}` },
+      { text: sym.join(', '), isCorrect: false, reason: `this data set is symmetric about ${sym[3]}, since its values lie the same distances below and above ${sym[3]}, so its mean and median are both ${sym[3]}` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -72,12 +93,19 @@ export const generator_928 = {
       .map((o) => `Choice ${o.letter} is incorrect because ${o.reason}.`)
       .join(' ');
 
+    const sumC = correctSet.reduce((a, b) => a + b, 0);
+    const meanC = sumC / 7;
+    const medianC = correctSet[3];
+    const pull = askGreater
+      ? 'The two large values at the high end pull the mean above the median, so this data set is skewed to the right.'
+      : 'The two small values at the low end pull the mean below the median, so this data set is skewed to the left.';
+
     return {
-      questionText: `For which of the following data sets is the mean greater than the median?`,
+      questionText: `For which of the following data sets is the mean ${relation} the median?`,
       figureCode: null,
       options: shuffledOptions.map((o) => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. It contains the data set ${setC.join(', ')}. Because the values are already in increasing order, the median is the 5th value, ${medianC}. The mean is $\\frac{${setC.join('+')}}{9} \\approx ${meanC}$. Since ${meanC} > ${medianC}, the mean is greater than the median. This distribution is right-skewed: the rapid exponential growth creates large values on the right that pull the mean above the median. ${distractorSentences}`
+      explanation: `Choice ${correctOption.letter} is correct. Each data set has 7 values listed from least to greatest, so its median is the 4th value. For the data set in choice ${correctOption.letter}, the median is ${medianC} and the mean is $\\frac{${correctSet.join(' + ')}}{7} = \\frac{${tex(sumC)}}{7} = ${meanC}$. Since ${meanC} is ${relation} ${medianC}, the mean is ${relation} the median. ${pull} ${distractorSentences}`
     };
   }
 };
