@@ -12,16 +12,11 @@ import type { QuestionData } from '../../study/types';
  * - Question type: [No Figure->Multiple Choice Text]
  * - Figure generation: [null]
  *
- * REBUILD NOTES:
- * - angle A = a in [45,65], angle B = 90, angle C = (k/2). Sum 180:
- *     a + 90 + k/2 = 180  =>  k/2 = 90 - a  =>  k = 180 - 2a  (= 2*halfK).
- * - Distractors are derived from live `a` and are pairwise distinct AND distinct
- *   from the correct answer for EVERY a in [45,65] (verified algebraically):
- *     d1 = 90 - a    (reports k/2 = angle C instead of k)         [25..45]
- *     d2 = 360 - 2a  (drops the 90 right angle: a + k/2 = 180)    [230..270]
- *     d3 = 90 + a    (adds instead of subtracting)                [135..155]
- *   correct = 180 - 2a in [50..90]. No two of {correct,d1,d2,d3} coincide
- *   anywhere in range, so no duplicate-option risk and no retry needed.
+ * CURRENT VERSION (after the Q1355 fix):
+ * - Two given angles a and b (b is sometimes 90) and a third angle (k/n) degrees, n = 2 or 3,
+ *   placed at random vertices. k = n(180 - a - b).
+ * - Wrong choices: k/n itself, n(180 - a) (left angle b out of the sum), and a + b (stopped
+ *   at the sum of the given angles). A redraw loop keeps all four values distinct.
  */
 
 export const generator_884 = {
@@ -33,22 +28,48 @@ export const generator_884 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1355): the wrong choice reasons started with "it" and never named their values, the
+  // reason "adding instead of subtracting" did not describe how 90 plus the given angle arises
+  // (it is the sum of the two given angles), and every draw used the same layout: angle A given,
+  // a right angle at B, and angle C equal to k/2. Now the vertex roles, the second given angle
+  // (sometimes a right angle) and the divisor of k (2 or 3) vary, the wrong choices are real
+  // slips with reasons that name their values, and a redraw loop keeps all four values distinct.
   generate: (): QuestionData => {
-    // STEP 1: Angle A in [45,65]; right angle at B; angle C = (k/2).
-    const angleA = getRandomInt(45, 65);
-    const halfK = 90 - angleA;   // measure of angle C = k/2
-    const k = 2 * halfK;         // 180 - 2*angleA
+    let a = 0, b = 0, n = 2, third = 0, k = 0;
+    let dPart = 0, dOmit = 0, dSum = 0;
+    do {
+      a = getRandomInt(35, 75);
+      b = getRandomInt(0, 2) === 0 ? 90 : getRandomInt(30, 95);
+      n = getRandomInt(2, 3);
+      third = 180 - a - b;            // measure of the third angle, equal to k/n
+      k = n * third;                  // the answer
+      dPart = third;                  // stopped at k/n, the third angle itself
+      dOmit = n * (180 - a);          // left out the second given angle
+      dSum = a + b;                   // stopped at the sum of the two given angles
+    } while (third < 15 || new Set([k, dPart, dOmit, dSum]).size !== 4);
 
-    // STEP 2: Distractors from live variables — pairwise distinct across range.
-    const d1 = 90 - angleA;      // answered k/2 instead of k
-    const d2 = 360 - 2 * angleA; // ignored the 90 degree angle
-    const d3 = 90 + angleA;      // added instead of subtracting
+    // Random vertex roles: first given angle, second given angle, angle written with k.
+    const roles = shuffle(['A', 'B', 'C']);
+    const [vA, vB, vK] = roles;
+    const expr = `\\left(\\frac{k}{${n}}\\right)^{\\circ}`;
+    const kOverN = `\\frac{k}{${n}}`;
+    // The two given angles in alphabetical vertex order, for the sums in the explanation.
+    const g = [{ v: vA, m: a }, { v: vB, m: b }].sort((x, y) => x.v.localeCompare(y.v));
+
+    // List the three angles in alphabetical vertex order in the stem.
+    const measure: Record<string, string> = {
+      [vA]: `$${a}^{\\circ}$`,
+      [vB]: `$${b}^{\\circ}$`,
+      [vK]: `$${expr}$`
+    };
+    const parts = ['A', 'B', 'C'].map(v => `the measure of angle $${v}$ is ${measure[v]}`);
+    const stemList = `${parts[0]}, ${parts[1]}, and ${parts[2]}`;
 
     const optionsData = [
-      { text: d1.toString(), isCorrect: false, reason: "is the value of $\\frac{k}{2}$ (the measure of angle $C$), not $k$" },
-      { text: d2.toString(), isCorrect: false, reason: "comes from omitting the $90^{\\circ}$ right angle when applying the triangle angle sum" },
-      { text: k.toString(), isCorrect: true },
-      { text: d3.toString(), isCorrect: false, reason: "comes from adding instead of subtracting the given angles" }
+      { text: k.toString(), isCorrect: true, reason: '' },
+      { text: dPart.toString(), isCorrect: false, reason: `$${dPart}$ is the value of $${kOverN}$, the measure of angle $${vK}$ in degrees, not the value of $k$` },
+      { text: dOmit.toString(), isCorrect: false, reason: `$${dOmit}$ comes from leaving the $${b}^{\\circ}$ angle at $${vB}$ out of the angle sum, which gives $${a}+${kOverN}=180$` },
+      { text: dSum.toString(), isCorrect: false, reason: `$${dSum}$ is the sum of the measures of angles $${g[0].v}$ and $${g[1].v}$, not the value of $k$` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -60,11 +81,11 @@ export const generator_884 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `In triangle $ABC$, the measure of angle $A$ is $${angleA}^{\\circ}$, the measure of angle $B$ is $90^{\\circ}$, and the measure of angle $C$ is $\\left(\\frac{k}{2}\\right)^{\\circ}$. What is the value of $k$?`,
+      questionText: `In triangle $ABC$, ${stemList}. What is the value of $k$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: k.toString(),
-      explanation: `Choice ${correctOption.letter} is correct. The sum of the interior angles of a triangle is $180^{\\circ}$. The interior angles of triangle $ABC$ are $${angleA}^{\\circ}$, $90^{\\circ}$, and $\\left(\\frac{k}{2}\\right)^{\\circ}$, so $${angleA}+90+\\frac{k}{2}=180$, or $${angleA + 90}+\\frac{k}{2}=180$. Subtracting $${angleA + 90}$ from each side gives $\\frac{k}{2}=${halfK}$, and multiplying each side by $2$ gives $k=${k}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. The measures of the interior angles of a triangle sum to $180^{\\circ}$, so $${g[0].m}+${g[1].m}+${kOverN}=180$, or $${a + b}+${kOverN}=180$. Subtracting $${a + b}$ from each side gives $${kOverN}=${third}$, and multiplying each side by $${n}$ gives $k=${k}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
