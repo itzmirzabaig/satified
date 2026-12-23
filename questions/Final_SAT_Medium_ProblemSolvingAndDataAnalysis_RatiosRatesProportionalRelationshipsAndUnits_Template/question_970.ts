@@ -36,7 +36,11 @@ export const generator_970 = {
 
     // STEP 2: Define expressions.
     // Base earnings for z hours: rate * z.
-    const baseExpression = `${rateStr}z`;
+    // Fixed: a whole dollar rate showed as "13.00z" in the expressions; the
+    // coefficient now drops the zero cents (money in prose keeps them).
+    const coef = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2));
+    const rateCoef = coef(rate);
+    const baseExpression = `${rateCoef}z`;
 
     // Target earnings for (multiplier * z) hours: multiplier * (rate * z).
     // Formatted as k(rz) to emphasize the scaling property.
@@ -45,17 +49,21 @@ export const generator_970 = {
     // STEP 3: Create distractors (each a distinct expression; none equals
     // the correct scaling expression for any rate/multiplier draw).
     // Distractor 1: additive on the input -> rate * (z + k).
-    const distractorInputAdd = `${rateStr}(z + ${multiplier})`;
+    const distractorInputAdd = `${rateCoef}(z + ${multiplier})`;
     // Distractor 2: additive on the output -> (rate * z) + k.
     const distractorOutputAdd = `${baseExpression} + ${multiplier}`;
     // Distractor 3: improperly summed terms -> k*z + rate*z.
     const distractorCombine = `${multiplier}z + ${baseExpression}`;
 
+    // Fixed: reasons did not start with or name their values, the stem used the
+    // hyphenated "part-time", and the explanation had odd nested parentheses
+    // such as "(2(15.75z))". Reasons now name each expression and its slip.
+    const combinedRate = (rate + multiplier).toFixed(2);
     const optionsData = [
-      { text: `$${correctExpression}$`, isCorrect: true },
-      { text: `$${distractorOutputAdd}$`, isCorrect: false, reason: `adds the number ${multiplier} as a flat bonus instead of multiplying the number of hours by ${multiplier}` },
-      { text: `$${distractorCombine}$`, isCorrect: false, reason: `adds two separate terms as if hours and dollars per hour could be summed together` },
-      { text: `$${distractorInputAdd}$`, isCorrect: false, reason: `represents working $(z + ${multiplier})$ hours instead of ${multiplier} times $z$ hours` }
+      { text: `$${correctExpression}$`, isCorrect: true, reason: '' },
+      { text: `$${distractorOutputAdd}$`, isCorrect: false, reason: `$${distractorOutputAdd}$ adds ${multiplier} dollars to the amount earned in $z$ hours instead of multiplying that amount by ${multiplier}` },
+      { text: `$${distractorCombine}$`, isCorrect: false, reason: `$${distractorCombine}$ adds $${multiplier}z$, a number of hours, to an amount of dollars; it simplifies to $${coef(rate + multiplier)}z$, the pay for $z$ hours at \\$${combinedRate} per hour` },
+      { text: `$${distractorInputAdd}$`, isCorrect: false, reason: `$${distractorInputAdd}$ is the pay for $z + ${multiplier}$ hours, which is ${multiplier} more hours rather than ${multiplier} times as many hours` }
     ];
 
     // STEP 4: Shuffle.
@@ -69,11 +77,11 @@ export const generator_970 = {
 
     // STEP 5: Return data.
     return {
-      questionText: `A worker earns \\$${rateStr} per hour at a part-time job. When she works $z$ hours, she earns $(${baseExpression})$ dollars. Which of the following expressions gives the amount, in dollars, she will earn if she works $(${multiplier}z)$ hours?`,
+      questionText: `A worker earns \\$${rateStr} per hour at a job. When she works $z$ hours, she earns $(${baseExpression})$ dollars. Which of the following expressions gives the amount, in dollars, she will earn if she works $(${multiplier}z)$ hours?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. The amount earned equals the hourly rate times the number of hours worked. At a rate of \\$${rateStr} per hour for $(${multiplier}z)$ hours, the earnings are $(${rateStr} \\times ${multiplier}z)$, which can be rewritten by factoring out the ${multiplier} as $(${multiplier}(${baseExpression}))$ dollars. This is ${multiplier} times the amount she earns in $z$ hours. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. The amount earned is the hourly rate multiplied by the number of hours worked. For $${multiplier}z$ hours at \\$${rateStr} per hour, she earns $${rateCoef}(${multiplier}z)$ dollars. Since $${rateCoef}(${multiplier}z) = ${multiplier}(${rateCoef}z)$, this is ${multiplier} times the amount she earns in $z$ hours. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
