@@ -13,16 +13,14 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [null]
  *
  * REBUILD NOTES:
- * - Given angle A = a (even, 40..58) in an isosceles triangle ABC, the three
- *   POSSIBLE measures of angle B are exactly:
- *     P1 = a            (B equals A; then C = 180 - 2a)
- *     P2 = 180 - 2a     (A and C are the base pair, so A = C = a, B is apex)
- *     P3 = (180 - a)/2  (A is apex, so B = C = (180-a)/2)
- *   These three collide with each other ONLY at a = 60, so restricting a to
- *   even values in [40,58] makes all three distinct integers for every draw.
- * - The NOT-possible answer (correct choice) is invalidB in [85,95], chosen by
- *   bounded retry so the triangle (a, invalidB, 180-a-invalidB) has NO two
- *   equal angles (i.e. is not isosceles), and so it differs from P1/P2/P3.
+ * - Given angle G = a (even, 30..80, not 58, 60 or 62) in an isosceles
+ *   triangle, the three POSSIBLE measures of another angle K are exactly:
+ *     P1 = a            (K equals G)
+ *     P2 = 180 - 2a     (G and the third angle T are equal)
+ *     P3 = (180 - a)/2  (K and T are equal)
+ *   These collide only at a = 60.
+ * - The NOT-possible answer is an even value near P1..P3, at least 4 away from
+ *   each, with the third angle still positive (see STEP 2).
  */
 
 export const generator_881 = {
@@ -35,52 +33,74 @@ export const generator_881 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Given angle A, even in [40,58] so (180-a)/2 is an integer and the
-    // three possible B-values never collide (they coincide only at a = 60).
-    const angleA = getRandomInt(20, 29) * 2; // 40, 42, ..., 58
+    // FIXED (review): before, the not-possible value was always 85 to 95 and
+    // was the largest choice in most draws (a giveaway), the stem always gave
+    // angle A and asked for angle B, and the reasons never named the value of
+    // their own choice or showed the arithmetic. Now the triangle's name, the
+    // given angle and the asked angle vary, the given measure covers 30 to 80
+    // degrees, the impossible value is drawn from around the three possible
+    // ones, and every reason names its value and the case that produces it.
 
-    // The three genuinely possible measures of angle B (all distinct integers).
-    const p1 = angleA;                 // B = A
-    const p2 = 180 - 2 * angleA;       // B is apex; A = C = a
-    const p3 = (180 - angleA) / 2;     // A is apex; B = C
+    // STEP 1: Triangle name, given vertex G, asked vertex K, third vertex T.
+    const names = [["A", "B", "C"], ["P", "Q", "R"], ["J", "K", "L"], ["X", "Y", "Z"]];
+    const verts = names[getRandomInt(0, names.length - 1)];
+    const tri = verts.join("");
+    const order = shuffle([0, 1, 2]);
+    const G = verts[order[0]];
+    const K = verts[order[1]];
+    const T = verts[order[2]];
 
-    // STEP 2: Choose the NOT-possible value of angle B. Bounded retry ensures the
-    // resulting triangle has no two equal angles, so it is not isosceles and its
-    // value differs from every possible measure p1/p2/p3.
-    let invalidB = getRandomInt(85, 95);
-    let tries = 0;
-    while (
-      tries++ < 50 &&
-      (() => {
-        const angleC = 180 - angleA - invalidB;          // third angle
-        const isIsosceles =
-          angleA === invalidB || angleA === angleC || invalidB === angleC;
-        const collides = invalidB === p1 || invalidB === p2 || invalidB === p3;
-        return angleC <= 0 || isIsosceles || collides;
-      })()
-    ) {
-      invalidB = getRandomInt(85, 95);
+    // Given angle: even (so the base angles (180 - a)/2 are whole numbers),
+    // 30 to 80, skipping 58, 60 and 62 (at 60 the three cases coincide, and
+    // near 60 they crowd within 3 degrees of each other).
+    const evens: number[] = [];
+    for (let v = 30; v <= 80; v += 2) if (v < 58 || v > 62) evens.push(v);
+    const a = evens[getRandomInt(0, evens.length - 1)];
+
+    // The three possible measures of angle K (distinct whenever a is not 60).
+    const p1 = a;               // K equals G
+    const p2 = 180 - 2 * a;     // G and T are the equal angles, K is the third
+    const p3 = (180 - a) / 2;   // K and T are the equal angles
+    const possible = [p1, p2, p3];
+
+    // STEP 2: The impossible measure. Even, near the possible ones (so it is
+    // not always the largest or smallest choice), at least 4 degrees from each
+    // of them, and small enough that the third angle stays positive. A value
+    // of K differs from p1, p2 and p3 exactly when no two angles are equal.
+    const lo = Math.max(10, Math.min(...possible) - 14);
+    const hi = Math.min(178 - a, Math.max(...possible) + 14);
+    const candidates: number[] = [];
+    for (let v = lo + (lo % 2); v <= hi; v += 2) {
+      if (possible.every(p => Math.abs(v - p) >= 4)) candidates.push(v);
     }
-    const invalidC = 180 - angleA - invalidB;
+    const bad = candidates[getRandomInt(0, candidates.length - 1)];
+    const badT = 180 - a - bad;
 
-    // STEP 3: Build options. Reasons are computed from the live possible values.
+    const deg = (v: number) => `${v}^{\\circ}`;
+    // Name a pair of angles in alphabetical order ("angles $P$ and $R$").
+    const pair = (x: string, y: string) => {
+      const [u, w] = [x, y].sort();
+      return `angles $${u}$ and $${w}$`;
+    };
+
+    // STEP 3: Options. Each reason names its value and the case that gives it.
     const optionsData = [
       {
-        text: `$${p1}^{\\circ}$`,
+        text: `$${deg(p1)}$`,
         isCorrect: false,
-        reason: `is possible when angle $B$ equals angle $A$, making angle $C$ measure $${180 - 2 * angleA}^{\\circ}$`
+        reason: `$${deg(p1)}$ is possible: if angle $${K}$ is equal to angle $${G}$, then angle $${T}$ measures $180^{\\circ}-2(${deg(a)})=${deg(p2)}$`
       },
       {
-        text: `$${p2}^{\\circ}$`,
+        text: `$${deg(p2)}$`,
         isCorrect: false,
-        reason: `is possible when angle $B$ is the vertex angle and angles $A$ and $C$ are the equal base angles`
+        reason: `$${deg(p2)}$ is possible: if ${pair(G, T)} are equal, each measures $${deg(a)}$, so angle $${K}$ measures $180^{\\circ}-2(${deg(a)})=${deg(p2)}$`
       },
       {
-        text: `$${p3}^{\\circ}$`,
+        text: `$${deg(p3)}$`,
         isCorrect: false,
-        reason: `is possible when angle $A$ is the vertex angle and angle $B$ equals angle $C$`
+        reason: `$${deg(p3)}$ is possible: if ${pair(K, T)} are equal, each measures $\\frac{180^{\\circ}-${deg(a)}}{2}=${deg(p3)}$`
       },
-      { text: `$${invalidB}^{\\circ}$`, isCorrect: true }
+      { text: `$${deg(bad)}$`, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -92,11 +112,11 @@ export const generator_881 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `In triangle $ABC$, the measure of angle $A$ is $${angleA}^{\\circ}$. If triangle $ABC$ is isosceles, which of the following is NOT a possible measure of angle $B$?`,
+      questionText: `In triangle $${tri}$, the measure of angle $${G}$ is $${deg(a)}$. If triangle $${tri}$ is isosceles, which of the following is NOT a possible measure of angle $${K}$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `$${invalidB}^{\\circ}$`,
-      explanation: `Choice ${correctOption.letter} is correct. The sum of the three interior angles in a triangle is $180^{\\circ}$. It's given that angle $A$ measures $${angleA}^{\\circ}$. If angle $B$ measured $${invalidB}^{\\circ}$, then angle $C$ would measure $180^{\\circ}-(${angleA}^{\\circ}+${invalidB}^{\\circ})=${invalidC}^{\\circ}$, so the three angles would be $${angleA}^{\\circ}$, $${invalidB}^{\\circ}$, and $${invalidC}^{\\circ}$. An isosceles triangle must have two angles of equal measure, but no two of these are equal, so angle $B$ can't measure $${invalidB}^{\\circ}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: `$${deg(bad)}$`,
+      explanation: `Choice ${correctOption.letter} is correct. The three angles of a triangle add up to $180^{\\circ}$, and an isosceles triangle has at least two angles of equal measure. If angle $${K}$ measured $${deg(bad)}$, then angle $${T}$ would measure $180^{\\circ}-(${deg(a)}+${deg(bad)})=${deg(badT)}$. The three angles would be $${deg(a)}$, $${deg(bad)}$, and $${deg(badT)}$, and no two of these are equal, so the triangle would not be isosceles. Therefore, angle $${K}$ can't measure $${deg(bad)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
