@@ -23,62 +23,73 @@ export const generator_870 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate base angle R (similar to 2π/3, i.e., 120°)
-    // Use denominators that work well: 3, 4, 6, 12
-    const angleRDenominators = [3, 4, 6];
-    const denom1 = getRandomElement(angleRDenominators);
-    const numer1 = getRandomInt(1, 2 * denom1 - 1); // Ensure reasonable angle
-    
-    // STEP 2: Generate difference angle (similar to 5π/12)
-    const denom2 = 12; // Common denominator for SAT problems
-    const lcd = 12; // Least common denominator
-    const convertedNumer1 = numer1 * (lcd / denom1);
+    // Fixed (Q1341): the reasons were not in the "Choice X is incorrect because" form and named no
+    // values, one wrong choice (twice the answer) was "a calculation error" with no real slip, the
+    // radian fractions could be unreduced (2π/6, 6π/12), T sat outside math, and angle T was always
+    // greater than angle R with the difference always in twelfths. Now both fractions are reduced
+    // with varied denominators, T can be greater or less than R, and the wrong choices are real
+    // slips (angle R alone, the difference alone, the opposite operation) whose reasons name values.
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    const lcm = (a: number, b: number): number => (a * b) / gcd(a, b);
+    const frac = (n: number, d: number) => `\\frac{${n === 1 ? '' : n}\\pi}{${d}}`;
 
-    // Guard: the "just the difference" distractor (numer2 * 15 degrees) must
-    // not collide with the "angle R only" distractor (convertedNumer1 * 15
-    // degrees). That happens exactly when numer2 === convertedNumer1, so draw
-    // numer2 until it differs (bounded retry). numer2 range [1,11] always
-    // contains a non-colliding value regardless of convertedNumer1.
-    let numer2 = getRandomInt(1, 11); // Any reasonable numerator
-    let numer2Tries = 0;
-    while (numer2 === convertedNumer1 && numer2Tries++ < 50) {
-      numer2 = getRandomInt(1, 11);
+    let n1 = 1, d1 = 2, n2 = 1, d2 = 12, greater = true;
+    let rDeg = 0, diffDeg = 0, tDeg = 0, oppDeg = 0;
+    for (let tries = 0; tries < 500; tries++) {
+      d1 = getRandomElement([2, 3, 4, 6]);
+      n1 = getRandomInt(1, 2 * d1 - 1);
+      d2 = getRandomElement([4, 6, 12]);
+      n2 = getRandomInt(1, d2 - 1);
+      greater = getRandomInt(0, 1) === 1;
+      // Reduced fractions only, and different denominators so a common denominator is needed.
+      if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1 || d1 === d2) continue;
+      rDeg = (180 * n1) / d1;
+      diffDeg = (180 * n2) / d2;
+      tDeg = greater ? rDeg + diffDeg : rDeg - diffDeg;
+      oppDeg = greater ? rDeg - diffDeg : rDeg + diffDeg;
+      // All four choices positive and distinct by value.
+      if (rDeg - diffDeg <= 0) continue;
+      if (new Set([tDeg, rDeg, diffDeg, oppDeg]).size === 4) break;
     }
 
-    // STEP 3: Calculate angle T in radians (find common denominator)
-    // T = R + difference = numer1/denom1 + numer2/12
-    const totalNumer = convertedNumer1 + numer2;
-    
-    // STEP 4: Convert to degrees
-    const angleRDegrees = (numer1 * 180) / denom1;
-    const differenceDegrees = (numer2 * 180) / 12;
-    const totalDegrees = (totalNumer * 180) / lcd;
-    
-    // STEP 5: Create distractors
+    const L = lcm(d1, d2);
+    const m1 = n1 * (L / d1);
+    const m2 = n2 * (L / d2);
+    const totalNum = greater ? m1 + m2 : m1 - m2;
+    const op = greater ? '+' : '-';
+    const word = greater ? 'greater' : 'less';
+
     const optionsData = [
-      { text: differenceDegrees.toString(), isCorrect: false, reason: "This is the result if you converted only the difference to degrees but forgot to add it to angle R" },
-      { text: angleRDegrees.toString(), isCorrect: false, reason: "This is the measure of angle R in degrees; the question asks for angle T, not R" },
-      { text: totalDegrees.toString(), isCorrect: true },
-      { text: (totalDegrees * 2).toString(), isCorrect: false, reason: "This results from a calculation error, possibly adding incorrectly" }
+      { text: `$${tDeg}$`, isCorrect: true, reason: '' },
+      { text: `$${rDeg}$`, isCorrect: false,
+        reason: `$${rDeg}$ is the measure of angle $R$ in degrees, not the measure of angle $T$` },
+      { text: `$${diffDeg}$`, isCorrect: false,
+        reason: `$${diffDeg}$ is only the difference, $${frac(n2, d2)}$ radians, converted to degrees, without ${greater ? 'adding it to' : 'subtracting it from'} the measure of angle $R$` },
+      { text: `$${oppDeg}$`, isCorrect: false,
+        reason: `$${oppDeg}$ comes from ${greater ? 'subtracting the difference from' : 'adding the difference to'} the measure of angle $R$, but angle $T$ is ${word} than angle $R$` },
     ];
-    
-    // STEP 6: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 7: Return question data
+
+    const solution = `The measure of angle $T$ is $${frac(n1, d1)} ${op} ${frac(n2, d2)}$ radians. ` +
+      `Using the common denominator $${L}$, this is $${frac(m1, L)} ${op} ${frac(m2, L)} = ${frac(totalNum, L)}$ radians. ` +
+      `Since $\\pi$ radians equals $180$ degrees, multiplying by $\\frac{180}{\\pi}$ converts radians to degrees: ` +
+      `$${frac(totalNum, L)} \\cdot \\frac{180}{\\pi} = \\frac{${totalNum} \\cdot 180}{${L}} = ${tDeg}$. So the measure of angle $T$ is $${tDeg}$ degrees.`;
+
+    const explanation = `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
     return {
-      questionText: `The measure of angle $R$ is $\\frac{${numer1}\\pi}{${denom1}}$ radians. The measure of angle $T$ is $\\frac{${numer2}\\pi}{${denom2}}$ radians greater than the measure of angle $R$. What is the measure of angle $T$, in degrees?`,
+      questionText: `The measure of angle $R$ is $${frac(n1, d1)}$ radians. The measure of angle $T$ is $${frac(n2, d2)}$ radians ${word} than the measure of angle $R$. What is the measure of angle $T$, in degrees?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: totalDegrees.toString(),
-      explanation: `Choice ${correctLetter} is correct. First, find the measure of angle T in radians: $T = \\frac{${numer1}\\pi}{${denom1}} + \\frac{${numer2}\\pi}{${denom2}}$. Converting to twelfths: $\\frac{${numer1}\\pi}{${denom1}} = \\frac{${convertedNumer1}\\pi}{12}$. Therefore, $T = \\frac{${convertedNumer1}\\pi}{12} + \\frac{${numer2}\\pi}{12} = \\frac{${totalNumer}\\pi}{12}$ radians. Converting to degrees: $\\frac{${totalNumer}\\pi}{12} \\times \\frac{180}{\\pi} = ${totalNumer} \\times 15 = ${totalDegrees}$ degrees. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
