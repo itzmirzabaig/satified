@@ -8,6 +8,15 @@ import type { QuestionData } from '../../study/types';
  * - Changed \\\\frac to \\frac
  * - Updated table styling
  * - Fixed issue where plain text was being latexed in the explanation
+ *
+ * FIXES (this pass):
+ * - "shown in the table above" -> "The table shows".
+ * - Wrong choices had no reasons; each now says how far its count is from the target,
+ *   and the type a student would pick by reading the Total column is called out.
+ * - The target was rounded ("approximately 61"); now the column total is a multiple
+ *   of the denominator so the target is exact.
+ * - It always asked about females and 1/3 (so the answer was nearly always
+ *   Chinstrap or Gentoo); now it asks about females or males, and 1/3 or 1/4.
  */
 
 export const generator_958 = {
@@ -19,99 +28,81 @@ export const generator_958 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate table values, retrying (bounded) until exactly ONE type
-    // is closest to 1/3 of the total female population. Without this guard the
-    // chinstrap (55-65) and gentoo (50-60) ranges overlap on 55-60, so two
-    // types can be exactly equidistant from the target, making two option
-    // NAMES equally correct while only the sort winner is marked right.
-    let chinstrapM = 0, chinstrapF = 0, emperorM = 0, emperorF = 0;
-    let gentooM = 0, gentooF = 0, macaroniM = 0, macaroniF = 0;
-    let totalFemale = 0, targetValue = 0;
-    let types: { name: string; female: number; diff: number }[] = [];
+    const names = ['Chinstrap', 'Emperor', 'Gentoo', 'Macaroni'];
+    const gender = getRandomInt(0, 1) === 0 ? 'female' : 'male';
+    const k = getRandomInt(3, 4);
 
+    let male: number[] = [], female: number[] = [];
+    let col: number[] = [], colTotal = 0, target = 0;
+    let order: number[] = [];
     let tries = 0;
     do {
-      chinstrapM = getRandomInt(35, 48);
-      chinstrapF = getRandomInt(55, 65);
-      emperorM = getRandomInt(6, 12);
-      emperorF = getRandomInt(24, 30);
-      gentooM = getRandomInt(45, 55);
-      gentooF = getRandomInt(50, 60);
-      macaroniM = getRandomInt(35, 48);
-      macaroniF = getRandomInt(35, 48);
+      tries++;
+      // Emperor penguins are kept in smaller numbers; the others vary widely.
+      male = names.map(n => n === 'Emperor' ? getRandomInt(6, 30) : getRandomInt(25, 65));
+      female = names.map(n => n === 'Emperor' ? getRandomInt(6, 30) : getRandomInt(25, 65));
+      col = gender === 'female' ? female : male;
+      colTotal = col.reduce((a, b) => a + b, 0);
+      target = colTotal / k;
+      order = [0, 1, 2, 3].sort((a, b) => Math.abs(col[a] - target) - Math.abs(col[b] - target));
+    } while (
+      tries < 500 &&
+      (colTotal % k !== 0 ||
+        Math.abs(col[order[1]] - target) - Math.abs(col[order[0]] - target) < 2)
+    );
 
-      totalFemale = chinstrapF + emperorF + gentooF + macaroniF;
-      targetValue = totalFemale / 3;
+    const totals = names.map((_, i) => male[i] + female[i]);
+    const maleTotal = male.reduce((a, b) => a + b, 0);
+    const femaleTotal = female.reduce((a, b) => a + b, 0);
+    const grand = maleTotal + femaleTotal;
 
-      // Find which is closest to 1/3
-      types = [
-        { name: "Chinstrap", female: chinstrapF, diff: Math.abs(chinstrapF - targetValue) },
-        { name: "Emperor", female: emperorF, diff: Math.abs(emperorF - targetValue) },
-        { name: "Gentoo", female: gentooF, diff: Math.abs(gentooF - targetValue) },
-        { name: "Macaroni", female: macaroniF, diff: Math.abs(macaroniF - targetValue) }
-      ];
-      types.sort((a, b) => a.diff - b.diff);
-    } while (types[0].diff === types[1].diff && tries++ < 50);
+    const ci = order[0];
+    const dc = Math.abs(col[ci] - target);
+    // The slip of reading the Total column: the type whose total is closest to 1/k of all penguins.
+    const slip = [0, 1, 2, 3].sort((a, b) => Math.abs(totals[a] - grand / k) - Math.abs(totals[b] - grand / k))[0];
 
-    const chinstrapTotal = chinstrapM + chinstrapF;
-    const emperorTotal = emperorM + emperorF;
-    const gentooTotal = gentooM + gentooF;
-    const macaroniTotal = macaroniM + macaroniF;
+    const fracTex = `$\\frac{1}{${k}}$`;
+    const reasonFor = (i: number): string => {
+      const d = Math.abs(col[i] - target);
+      const base = `${names[i]} has ${col[i]} ${gender} penguins, which is ${d} away from ${target}, while ${names[ci]} has ${col[ci]}, which is ${dc === 0 ? `exactly ${target}` : `only ${dc} away`}`;
+      if (i === slip) {
+        return `${base}, and ${names[i]} is what a student gets by using the Total column instead of the ${gender === 'female' ? 'Female' : 'Male'} column, since its total of ${totals[i]} penguins is the closest to ${fracTex} of all ${grand} penguins`;
+      }
+      return base;
+    };
 
-    const correctType = types[0].name;
-    const correctTypeFemale = types[0].female;
-
-    // STEP 2: Build table
+    const td = 'border: 1px solid currentColor; padding: 8px;';
+    const rows = names.map((n, i) => `    <tr>
+      <td style="${td}">${n}</td>
+      <td style="${td}">${male[i]}</td>
+      <td style="${td}">${female[i]}</td>
+      <td style="${td}">${totals[i]}</td>
+    </tr>`).join('\n');
     const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 450px;">
   <thead>
     <tr>
-      <th style="border: 1px solid currentColor; padding: 8px;">Type of penguin</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Male</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Female</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Total</th>
+      <th style="${td}">Type of penguin</th>
+      <th style="${td}">Male</th>
+      <th style="${td}">Female</th>
+      <th style="${td}">Total</th>
     </tr>
   </thead>
   <tbody>
+${rows}
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Chinstrap</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${chinstrapM}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${chinstrapF}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${chinstrapTotal}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Emperor</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${emperorM}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${emperorF}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${emperorTotal}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Gentoo</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${gentooM}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${gentooF}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${gentooTotal}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Macaroni</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${macaroniM}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${macaroniF}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${macaroniTotal}</td>
-    </tr>
-    <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Total</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${chinstrapM + emperorM + gentooM + macaroniM}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${totalFemale}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${chinstrapTotal + emperorTotal + gentooTotal + macaroniTotal}</td>
+      <td style="${td}">Total</td>
+      <td style="${td}">${maleTotal}</td>
+      <td style="${td}">${femaleTotal}</td>
+      <td style="${td}">${grand}</td>
     </tr>
   </tbody>
 </table>`;
 
-    // STEP 3: Create options
-    const optionsData = [
-      { text: "Chinstrap", isCorrect: correctType === "Chinstrap" },
-      { text: "Emperor", isCorrect: correctType === "Emperor" },
-      { text: "Gentoo", isCorrect: correctType === "Gentoo" },
-      { text: "Macaroni", isCorrect: correctType === "Macaroni" }
-    ];
+    const optionsData = names.map((n, i) => ({
+      text: n,
+      isCorrect: i === ci,
+      reason: i === ci ? '' : reasonFor(i)
+    }));
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -119,14 +110,15 @@ export const generator_958 = {
     }));
 
     const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-    const targetInt = Math.round(targetValue);
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+    const closeness = dc === 0 ? 'exactly that number' : `${dc} away from ${target}`;
 
     return {
-      questionText: "The number of penguins in a zoo exhibit, sorted by gender and type of penguin, is shown in the table above. Which type of penguin has a female population that is the closest to being $\\frac{1}{3}$ of the total female penguin population in the exhibit?",
+      questionText: `The table shows the number of penguins in a zoo exhibit, sorted by gender and type of penguin. Which type of penguin has a ${gender} population that is the closest to being ${fracTex} of the total ${gender} penguin population in the exhibit?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctType,
-      explanation: `Choice ${correctLetter} is correct. There are ${totalFemale} female penguins total; $\\frac{1}{3}$ of ${totalFemale} is approximately ${targetInt}. ${correctType} has ${correctTypeFemale} females, which is closest to ${targetInt}.`
+      correctAnswer: names[ci],
+      explanation: `Choice ${correctLetter} is correct. The table shows ${colTotal} ${gender} penguins in all, and ${fracTex} of ${colTotal} is $\\frac{${colTotal}}{${k}} = ${target}$. ${names[ci]} has ${col[ci]} ${gender} penguins, which is ${closeness}, closer than any other type. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
