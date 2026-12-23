@@ -30,27 +30,43 @@ export const generator_944 = {
     // pick a percent and draw the original as a multiple of 100/gcd(percent,100).
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
+    // Before: the "take the percent off the result" and "increase the result
+    // again" distractors were Math.round'ed (e.g. 189 less 8% = 173.88 shown as
+    // 174), so their reasons named a value the slip does not produce, and the
+    // reasons never named a value. Now every (percent, original) pair is chosen
+    // so result * percent is a multiple of 100, which makes all four choices
+    // exact integers, and each reason names its value and slip.
+    void gcd;
+    const pairs: Array<[number, number]> = [];
+    for (const p of [5, 10, 15, 20, 25, 30, 40, 50]) {
+      for (let o = 100; o <= 800; o++) {
+        if ((o * p) % 100 !== 0) continue; // result must be an integer
+        const r = o + (o * p) / 100;
+        if ((r * p) % 100 !== 0) continue; // both distractors must be integers
+        if (r + (r * p) / 100 >= 1000) continue; // keep every value below 1,000 (no comma formatting needed)
+        pairs.push([p, o]);
+      }
+    }
+    const percents = Array.from(new Set(pairs.map(pr => pr[0])));
+
     let percent = 0, original = 0, result = 0;
     let distractorDown = 0, distractorUp = 0, distractorNaive = 0;
     let tries = 0;
     do {
-      percent = getRandomElement([4, 5, 8, 10, 12, 15, 20, 25]);
-      const step = 100 / gcd(percent, 100); // original must be a multiple of this
-      const lo = Math.ceil(150 / step);
-      const hi = Math.floor(400 / step);
-      original = getRandomInt(lo, hi) * step; // clean integer in [150, 400]
+      percent = getRandomElement(percents);
+      original = getRandomElement(pairs.filter(pr => pr[0] === percent))[1];
 
       result = original + (original * percent) / 100; // exact integer
 
-      // Distractors (each a genuine student error):
+      // Distractors (each a genuine student error), exact integers:
       // - reverse a % increase by taking a % decrease of the result
-      distractorDown = Math.round(result * (1 - percent / 100));
+      distractorDown = result - (result * percent) / 100;
       // - increase the result again instead of undoing the increase
-      distractorUp = Math.round(result * (1 + percent / 100));
+      distractorUp = result + (result * percent) / 100;
       // - subtract the percentage as a raw amount from the result
       distractorNaive = result - percent;
     } while (
-      tries++ < 50 &&
+      tries++ < 200 &&
       new Set([original, distractorDown, distractorUp, distractorNaive]).size !== 4
     );
 
@@ -60,10 +76,10 @@ export const generator_944 = {
     const correctText = original.toString();
 
     const optionsData = [
-      { text: distractorDown.toString(), isCorrect: false, reason: `reverses the increase by taking ${percent}% off the result instead of dividing by $\\left(1 + \\frac{${percent}}{100}\\right)$` },
-      { text: distractorNaive.toString(), isCorrect: false, reason: `subtracts ${percent} from the result instead of removing the ${percent}% increase` },
-      { text: correctText, isCorrect: true },
-      { text: distractorUp.toString(), isCorrect: false, reason: `increases the result by ${percent}% instead of finding the original value` }
+      { text: distractorDown.toString(), isCorrect: false, reason: `${distractorDown} is ${result} decreased by ${percent}%, which takes ${percent}% of the result rather than of $n$; the result must instead be divided by $${multiplierStr}$` },
+      { text: distractorNaive.toString(), isCorrect: false, reason: `${distractorNaive} is ${result} minus ${percent}, which treats the ${percent}% increase as an increase of ${percent}` },
+      { text: correctText, isCorrect: true, reason: '' },
+      { text: distractorUp.toString(), isCorrect: false, reason: `${distractorUp} is ${result} increased by ${percent}%, which applies the increase a second time instead of undoing it` }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -80,7 +96,7 @@ export const generator_944 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. Increasing $n$ by ${percent}% gives $n\\left(1 + \\frac{${percent}}{100}\\right) = ${result}$. Solving for $n$: $n = \\frac{${result}}{${multiplierStr}} = ${correctText}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. Increasing $n$ by ${percent}% gives $n\\left(1 + \\frac{${percent}}{100}\\right) = ${result}$. Solving for $n$: $n = \\frac{${result}}{${multiplierStr}} = ${correctText}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
