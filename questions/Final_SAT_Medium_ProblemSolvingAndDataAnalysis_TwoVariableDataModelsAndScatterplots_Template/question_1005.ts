@@ -27,7 +27,7 @@ export const generator_1005 = {
     // STEP 1: Generate parameters
     // The displayed best-fit equation uses an integer slope and a decimal intercept.
     const dispSlope = getRandomInt(2, 4);        // integer slope 2, 3, or 4
-    const intercept = getRandomInt(5, 12) / 10;  // 0.5 to 1.2
+    const intercept = [5, 6, 7, 8, 9, 11, 12][getRandomInt(0, 6)] / 10;  // 0.5 to 1.2, never 1.0 ("1.0x")
 
     // STEP 2: Generate nearly linear points scattered around y = dispSlope*x + intercept
     const points = [];
@@ -94,38 +94,40 @@ export const generator_1005 = {
       return points.map(p => '<circle cx="'+mx(p.x)+'" cy="'+my(p.y)+'" r="4" fill="#3b82f6" stroke="white" stroke-width="1.5"/>').join('');
     })()}</svg></div>`;
 
-    // STEP 4: Create options
-    const correctEquation = `y = ${dispSlope}x + ${intercept.toFixed(1)}`;
-    const swappedEquation = `y = ${intercept.toFixed(1)}x + ${dispSlope}`;
-    const negativeSlope1 = `y = -${intercept.toFixed(1)}x + ${dispSlope}`;
-    const negativeSlope2 = `y = -${dispSlope}x + ${intercept.toFixed(1)}`;
-    
+    // STEP 4: Create options.
+    // REVIEW FIX (Q1468): the wrong choice reasons were attached by position, so a
+    // negative slope choice could be told "it swaps the slope and intercept"; the stem
+    // said "scatterplot above"; choices were not typeset; an intercept of 1.0 printed
+    // as "y = 1.0x + 3". Now each option carries its own reason with its values, the
+    // stem says "shown in the scatterplot", choices are in math, and 1.0 is skipped.
+    const b = intercept.toFixed(1);
+    const m = dispSlope;
+    const fitRise = Math.round((points[7].y - points[0].y) * 10) / 10;
+    // Exact when the hundredths value is exact (e.g. 14/7 = 2), otherwise rounded with \approx.
+    const fitExact = Math.abs((fitRise * 100) / 7 - Math.round((fitRise * 100) / 7)) < 1e-9;
+    const fitSlope = fitExact ? String(Math.round((fitRise * 100) / 7) / 100) : (fitRise / 7).toFixed(2);
+    const fitRel = fitExact ? '=' : '\\approx';
     const optionsData = [
-      { text: correctEquation, isCorrect: true },
-      { text: swappedEquation, isCorrect: false },
-      { text: negativeSlope1, isCorrect: false },
-      { text: negativeSlope2, isCorrect: false }
+      { text: `$y = ${m}x + ${b}$`, isCorrect: true, reason: '' },
+      { text: `$y = ${b}x + ${m}$`, isCorrect: false, reason: `$y = ${b}x + ${m}$ has a slope of $${b}$, so $y$ would increase by only about $${b}$ for each increase of $1$ in $x$, not by about $${fitSlope}$; it swaps the slope and the $y$-intercept` },
+      { text: `$y = -${b}x + ${m}$`, isCorrect: false, reason: `$y = -${b}x + ${m}$ has a negative slope, but the data increase from left to right, and it also swaps the slope and the $y$-intercept` },
+      { text: `$y = -${m}x + ${b}$`, isCorrect: false, reason: `$y = -${m}x + ${b}$ has a negative slope, $-${m}$, but the data increase from left to right` }
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
-    const dx = points[7].x - points[0].x;
-    const rise = Math.round((points[7].y - points[0].y) * 10) / 10;
-    const approxSlope = (rise / dx).toFixed(2);
 
     return {
-      questionText: "Which of the following could be the equation for a line of best fit for the data shown in the scatterplot above?",
+      questionText: "Which of the following could be the equation for a line of best fit for the data shown in the scatterplot?",
       figureCode: mafsCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEquation,
-      explanation: `Choice ${correctLetter} is correct. The slope is positive and approximately $(${points[7].y} - ${points[0].y}) / (${points[7].x} - ${points[0].x}) = ${rise} / ${dx} \\approx ${approxSlope}$. The $y$-intercept is close to ${intercept.toFixed(1)}. Choice ${correctLetter} is the best fit. Choice ${incorrectOptions[0].letter} is incorrect because it swaps the slope and intercept. Choices ${incorrectOptions[1].letter} and ${incorrectOptions[2].letter} are incorrect; the slope is positive, not negative.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. The data increase from left to right, so the slope of a line of best fit is positive. From the first point, $(${points[0].x}, ${points[0].y})$, to the last point, $(${points[7].x}, ${points[7].y})$, $y$ increases by $${points[7].y} - ${points[0].y} = ${fitRise}$ while $x$ increases by $7$, so the slope is about $\\frac{${fitRise}}{7} ${fitRel} ${fitSlope}$, which is close to $${m}$. The line crosses the $y$-axis close to $${b}$. So $y = ${m}x + ${b}$ could be the equation. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
