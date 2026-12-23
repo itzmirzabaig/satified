@@ -33,45 +33,69 @@ export const generator_850 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1321): reasons did not start with the value they explain, the 2 times side choice was
+  // called "not a valid area formula" (no slip named), the doubled area choice was no real slip,
+  // the area 1,000+ had no comma, and every draw asked for the area. Now it asks for the area or the
+  // perimeter, each wrong choice is a real slip (s^2 read as 2s, perimeter vs area, triangle formula,
+  // only some of the sides added) with a reason naming its value, and the steps are typeset.
   generate: (): QuestionData => {
     // STEP 1: Side length of the square (cm).
     const side = getRandomInt(80, 100);
     const areaValue = side * side;
+    const askArea = getRandomInt(0, 1) === 1;
+    const m = (n: number): string => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    // STEP 2: Options — the correct expression and three common wrong formulas,
-    // each wrapped in $...$ so MathJax renders the \cdot.
-    const correctText = `$${side} \\cdot ${side}$`;      // s^2 (area)
-    const distractorA = `$2 \\cdot ${side}$`;             // 2*side
-    const distractorB = `$2 \\cdot ${side} \\cdot ${side}$`; // 2*side^2
-    const distractorC = `$4 \\cdot ${side}$`;             // perimeter 4s
+    // STEP 2: Options. All four values are distinct for every side in 80 to 100.
+    let optionsData: { text: string; isCorrect: boolean; reason: string }[];
+    let steps: string;
+    let measure: string;
+    let units: string;
 
-    const optionsData = [
-      { text: distractorA, isCorrect: false, reason: "multiplies the side by 2, which is not a valid area formula" },
-      { text: distractorB, isCorrect: false, reason: "doubles the area $s^{2}$, giving twice the area of the square" },
-      { text: distractorC, isCorrect: false, reason: "computes the perimeter $P = 4s$, not the area" },
-      { text: correctText, isCorrect: true }
-    ];
+    if (askArea) {
+      measure = 'area';
+      units = 'square centimeters';
+      steps = `The area of a square with side length $s$ is $s^2 = s \\cdot s$. With $s = ${side}$, the area is $${side} \\cdot ${side} = ${m(areaValue)}$ square centimeters.`;
+      optionsData = [
+        { text: `$${side} \\cdot ${side}$`, isCorrect: true, reason: '' },
+        { text: `$2 \\cdot ${side}$`, isCorrect: false,
+          reason: `$2 \\cdot ${side}$ treats $s^2$ as $2s$, multiplying the side length by the exponent $2$ instead of by itself` },
+        { text: `$4 \\cdot ${side}$`, isCorrect: false,
+          reason: `$4 \\cdot ${side}$ is the perimeter of the square, the sum of its four sides, not its area` },
+        { text: `$\\frac{1}{2} \\cdot ${side} \\cdot ${side}$`, isCorrect: false,
+          reason: `$\\frac{1}{2} \\cdot ${side} \\cdot ${side}$ uses the triangle area formula $\\frac{1}{2}bh$, which gives half the area of the square` }
+      ];
+    } else {
+      measure = 'perimeter';
+      units = 'centimeters';
+      steps = `The perimeter of a square is the sum of its four equal sides, $4s$. With $s = ${side}$, the perimeter is $4 \\cdot ${side} = ${4 * side}$ centimeters.`;
+      optionsData = [
+        { text: `$4 \\cdot ${side}$`, isCorrect: true, reason: '' },
+        { text: `$${side} \\cdot ${side}$`, isCorrect: false,
+          reason: `$${side} \\cdot ${side}$ is the area of the square, not its perimeter` },
+        { text: `$2 \\cdot ${side}$`, isCorrect: false,
+          reason: `$2 \\cdot ${side}$ adds only two of the four sides, giving half the perimeter` },
+        { text: `$3 \\cdot ${side}$`, isCorrect: false,
+          reason: `$3 \\cdot ${side}$ adds only three of the four sides` }
+      ];
+    }
 
     // STEP 3: Shuffle and assign letters (letters meaningful only post-shuffle).
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Explanation — numbers from the same live variables; letters from
-    // the shuffle. Every $...$ segment opens with a letter or backslash.
-    const explanation = `Choice ${correctLetter} is correct. The area of a square with side length $s$ is $s^{2} = s \\cdot s$. With $s = ${side}$, the area is $s^{2} = ${side} \\cdot ${side} = ${areaValue}$ square centimeters. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
+    const explanation = `Choice ${correctOption.letter} is correct. ${steps} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
     return {
-      questionText: `The length of each side of a square is $${side}$ centimeters (cm). Which expression gives the area, in square centimeters, of the square?`,
+      questionText: `The length of each side of a square is $${side}$ centimeters (cm). Which expression gives the ${measure}, in ${units}, of the square?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: explanation
+      correctAnswer: correctOption.text,
+      explanation
     };
   }
 };
