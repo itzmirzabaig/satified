@@ -33,75 +33,80 @@ export const generator_816 = {
   },
 
   generate: (): QuestionData => {
+    // Fixed (Q1287): the explanation did not use the "Choice X is correct." format, used
+    // markdown bullets ("- Choice ...") and a parenthesized check, the wrong choices had no
+    // "is incorrect because" reasons, the check wrote "16 \times -1" without parentheses,
+    // choices were not typeset, the second constant could be 0 (shown as "+ 0"), and every
+    // draw eliminated y and asked for a multiple of x. Now the eliminated variable is x or y
+    // at random (the question asks for a multiple of the other one), a zero constant is
+    // redrawn, choices are typeset, and each wrong choice is one real slip whose reason names
+    // its values.
+
     // Render "+ n" / "- |n|" inside math so we never emit "+ -".
     const withSign = (n: number): string => (n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`);
 
-    // STEP 1: Coefficients. Equal-and-opposite y coefficients so that adding the
-    // two equations eliminates y.
-    const yCoeff = getRandomInt(2, 6);       // Eq1: yCoeff*y = ... ; Eq2: -yCoeff*y = ...
-    const xCoeff1 = getRandomInt(2, 5);
-    const xCoeff2 = getRandomInt(5, 12);
-    const S = xCoeff1 + xCoeff2;             // sum of x-coefficients (>= 7)
+    for (let attempt = 0; attempt < 500; attempt++) {
+      // STEP 1: Which variable is eliminated (e) and which is asked about (a).
+      const elimY = getRandomInt(0, 1) === 0;
+      const e = elimY ? 'y' : 'x';
+      const a = elimY ? 'x' : 'y';
 
-    // STEP 2: Answer-first. Choose the true integer x, then derive the constants
-    // so the printed system is exactly consistent. Adding the equations gives
-    //   0 = S*x + (right1 + right2)  =>  S*x = -(right1 + right2).
-    // So set right1 + right2 = -S*xVal.
-    const xVal = getRandomInt(1, 6) * (getRandomInt(0, 1) === 0 ? 1 : -1); // nonzero
-    const right1 = getRandomInt(5, 15);
-    const right2 = -S * xVal - right1;
+      // Equal and opposite coefficients on e, so adding the equations eliminates e.
+      const eCoeff = getRandomInt(2, 6);
+      const aCoeff1 = getRandomInt(2, 5);
+      const aCoeff2 = getRandomInt(5, 12);
+      const S = aCoeff1 + aCoeff2;             // sum of the a coefficients (at least 7)
 
-    // The quantity the question asks for is S*x, obtained directly by addition.
-    const answer = S * xVal; // == -(right1 + right2)
+      // STEP 2: Answer-first. Adding gives 0 = S*a + (right1 + right2), so set
+      // right1 + right2 = -S*aVal.
+      const aVal = getRandomInt(1, 6) * (getRandomInt(0, 1) === 0 ? 1 : -1); // nonzero
+      const right1 = getRandomInt(5, 15);
+      const right2 = -S * aVal - right1;
+      if (right2 === 0) continue;               // would print "+ 0"
 
-    // STEP 3: Build question text. Ask for the value of (S)x.
-    const questionText = `$$\\begin{cases} ${yCoeff}y = ${xCoeff1}x ${withSign(right1)} \\\\ -${yCoeff}y = ${xCoeff2}x ${withSign(right2)} \\end{cases}$$
+      const answer = S * aVal;                  // the asked quantity, S times a
+      const sumR = right1 + right2;             // equals -answer
 
-The solution to the given system of equations is $(x, y)$. What is the value of $${S}x$?`;
+      // STEP 3: Question text.
+      const questionText = `$$\\begin{cases} ${eCoeff}${e} = ${aCoeff1}${a} ${withSign(right1)} \\\\ -${eCoeff}${e} = ${aCoeff2}${a} ${withSign(right2)} \\end{cases}$$
 
-    // STEP 4: Create options. Symmetric, all-distinct integers, each mapped to a
-    // clear misconception. Distinct because |S| >= 7 and xVal != 0.
-    const optionsData = [
-      { text: answer.toString(), isCorrect: true },     // S*x (asked)
-      { text: (-answer).toString(), isCorrect: false }, // sign error: S*x = +(r1+r2)
-      { text: xVal.toString(), isCorrect: false },      // reports x instead of S*x
-      { text: (-xVal).toString(), isCorrect: false }    // sign error on x
-    ];
+The solution to the given system of equations is $(x, y)$. What is the value of $${S}${a}$?`;
 
-    // STEP 5: Shuffle and assign letters.
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
+      // STEP 4: Options, each a real slip. Distinct because S >= 7 and aVal != 0.
+      const optionsData = [
+        { value: answer, isCorrect: true, reason: '' },
+        { value: -answer, isCorrect: false,
+          reason: `$${-answer}$ comes from a sign error when moving the constant: from $0 = ${S}${a} ${withSign(sumR)}$, writing $${S}${a} = ${sumR}$ instead of $${S}${a} = ${answer}$` },
+        { value: aVal, isCorrect: false,
+          reason: `$${aVal}$ is the value of $${a}$, not the value of $${S}${a}$` },
+        { value: -aVal, isCorrect: false,
+          reason: `$${-aVal}$ comes from making the sign error $${S}${a} = ${sumR}$ and then giving $${a} = ${-aVal}$ instead of the value of $${S}${a}$` }
+      ];
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOf = (val: string) => shuffledOptions.find(o => o.text === val)!.letter;
+      // STEP 5: Shuffle and assign letters.
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 6: Return question data.
-    return {
-      questionText: questionText,
-      figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: answer.toString(),
-      explanation: `The two equations have equal and opposite $y$-coefficients ($${yCoeff}y$ and $-${yCoeff}y$), so adding the equations eliminates $y$ in one step.
+      // STEP 6: Explanation.
+      const explanation =
+        `Choice ${correctOption.letter} is correct. The terms $${eCoeff}${e}$ and $-${eCoeff}${e}$ are opposites, so adding the two equations eliminates $${e}$. ` +
+        `Adding the left sides gives $${eCoeff}${e} + (-${eCoeff}${e}) = 0$, and adding the right sides gives $(${aCoeff1}${a} ${withSign(right1)}) + (${aCoeff2}${a} ${withSign(right2)}) = ${S}${a} ${withSign(sumR)}$. ` +
+        `So $0 = ${S}${a} ${withSign(sumR)}$, and ${sumR < 0 ? 'adding' : 'subtracting'} $${Math.abs(sumR)}$ ${sumR < 0 ? 'to' : 'from'} both sides gives $${S}${a} = ${answer}$, which is the value the question asks for. ` +
+        `As a check, dividing both sides by $${S}$ gives $${a} = ${aVal}$, and $${S}(${aVal}) = ${answer}$. ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-Add the left sides and the right sides:
-
-$$${yCoeff}y + (-${yCoeff}y) = (${xCoeff1}x ${withSign(right1)}) + (${xCoeff2}x ${withSign(right2)})$$
-
-The left side is $0$, and combining the $x$-terms and constants on the right gives:
-
-$$0 = ${S}x ${withSign(right1 + right2)}$$
-
-Isolating the requested expression, $${S}x = ${answer}$. That is exactly what the question asks for, so the answer is choice ${correctLetter}.
-
-(As a check, $x = ${xVal}$ and $${S} \\times ${xVal} = ${answer}$.)
-
-Why the other options are incorrect:
-- Choice ${letterOf((-answer).toString())} ($${-answer}$) comes from a sign error, writing $${S}x = ${right1 + right2}$ instead of $${S}x = ${answer}$.
-- Choice ${letterOf(xVal.toString())} ($${xVal}$) is the value of $x$ itself, not $${S}x$.
-- Choice ${letterOf((-xVal).toString())} ($${-xVal}$) is the value of $x$ with the wrong sign.`
-    };
+      return {
+        questionText,
+        figureCode: null,
+        options: shuffledOptions.map(o => ({ text: `$${o.value}$` })),
+        correctAnswer: `$${correctOption.value}$`,
+        explanation
+      };
+    }
+    throw new Error('generator_816: no valid draw');
   }
 };
