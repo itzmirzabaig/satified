@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 855
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [edge: 41 (double-digit)]
  * - Difficulty factors: [Cube volume, cubing double-digit numbers]
@@ -13,6 +13,16 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None]
  */
 
+// Fixed (Q1326): reasons used "incorrect;" instead of "incorrect because" and did not start with
+// their value; choices were untypeset and the math values had no {,} commas; 4 times the edge
+// (the perimeter of a face) was a weak slip; every draw asked for the volume in inches. Now it
+// asks for the volume or the total surface area, the unit varies, all values are typeset with
+// {,} commas, and each wrong choice is a real slip whose reason names its value.
+
+const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+const UNITS = ['inches', 'centimeters', 'feet', 'meters', 'millimeters'];
+
 export const generator_855 = {
   metadata: {
     id: "855",
@@ -21,55 +31,61 @@ export const generator_855 = {
     skill: "Area And Vollume",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    const edge = getRandomInt(30, 50); // Double-digit
-    
-    // STEP 2: Calculate derived values
-    const volume = edge * edge * edge;
+    const edge = getRandomInt(30, 50); // Double-digit, as in the original (41)
+    const unit = getRandomElement(UNITS);
+    const askVolume = Math.random() < 0.5;
+
     const faceArea = edge * edge;
+    const volume = faceArea * edge;
     const surfaceArea = 6 * faceArea;
-    
-    // STEP 3: Create options with tracking
-    // Each distractor carries its OWN rationale so the explanation stays
-    // correct after shuffling (reason is bound to the value, not to a letter).
-    const correctText = volume.toLocaleString('en-US');
 
-    // Distractors
-    const distractorA = (4 * edge).toString(); // Perimeter of face
-    const distractorB = faceArea.toLocaleString('en-US'); // Face area
-    const distractorC = surfaceArea.toLocaleString('en-US'); // Surface area
+    // For edge >= 30 the values 3s < s^2 < 4s^2 < 6s^2 < s^3 are all distinct.
+    const optionsData = askVolume
+      ? [
+          { text: `$${fmt(volume)}$`, isCorrect: true, reason: '' },
+          { text: `$${fmt(3 * edge)}$`, isCorrect: false,
+            reason: `$${fmt(3 * edge)}$ is $3 \\cdot ${edge}$, which multiplies the edge length by $3$ instead of raising it to the third power` },
+          { text: `$${fmt(faceArea)}$`, isCorrect: false,
+            reason: `$${fmt(faceArea)}$ is $${edge}^2$, the area of one face of the cube, not its volume` },
+          { text: `$${fmt(surfaceArea)}$`, isCorrect: false,
+            reason: `$${fmt(surfaceArea)}$ is $6 \\cdot ${edge}^2$, the total surface area of the cube, not its volume` }
+        ]
+      : [
+          { text: `$${fmt(surfaceArea)}$`, isCorrect: true, reason: '' },
+          { text: `$${fmt(faceArea)}$`, isCorrect: false,
+            reason: `$${fmt(faceArea)}$ is $${edge}^2$, the area of only one of the $6$ faces of the cube` },
+          { text: `$${fmt(4 * faceArea)}$`, isCorrect: false,
+            reason: `$${fmt(4 * faceArea)}$ is $4 \\cdot ${edge}^2$, the area of only the $4$ side faces, leaving out the top and bottom faces` },
+          { text: `$${fmt(volume)}$`, isCorrect: false,
+            reason: `$${fmt(volume)}$ is $${edge}^3$, the volume of the cube, not its surface area` }
+        ];
 
-    const optionsData = [
-      { text: distractorA, isCorrect: false, reason: `this is the perimeter of one face ($4 \\times ${edge} = ${4 * edge}$), not the volume` },
-      { text: distractorB, isCorrect: false, reason: `this is the area of one face ($${edge}^2 = ${faceArea}$), not the volume` },
-      { text: distractorC, isCorrect: false, reason: `this is the total surface area of the cube ($6 \\times ${edge}^2 = ${surfaceArea}$), not the volume` },
-      { text: correctText, isCorrect: true, reason: '' }
-    ];
-
-    // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Build explanation — pull each distractor's reason from the
-    // shuffled option itself so every letter matches its actual value.
-    const distractorExplanations = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect; ${o.reason}.`)
-      .join(' ');
-    const explanation = `Choice ${correctLetter} is correct. The volume of a cube with edge length $s$ is $V = s^3$. With edge length ${edge}, the volume is $${edge}^3 = ${volume}$ cubic inches. ${distractorExplanations}`;
-    
+    const solution = askVolume
+      ? `The volume of a cube with edge length $s$ is $V = s^3$. With an edge length of $${edge}$ ${unit}, the volume is $${edge}^3 = ${fmt(volume)}$ cubic ${unit}.`
+      : `A cube has $6$ congruent square faces, so the total surface area of a cube with edge length $s$ is $6s^2$. With an edge length of $${edge}$ ${unit}, each face has an area of $${edge}^2 = ${fmt(faceArea)}$ square ${unit}, so the total surface area is $6 \\cdot ${fmt(faceArea)} = ${fmt(surfaceArea)}$ square ${unit}.`;
+
+    const explanation =
+      `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
+    const questionText = askVolume
+      ? `A cube has an edge length of $${edge}$ ${unit}. What is the volume, in cubic ${unit}, of the cube?`
+      : `A cube has an edge length of $${edge}$ ${unit}. What is the total surface area, in square ${unit}, of the cube?`;
+
     return {
-      questionText: `A cube has an edge length of ${edge} inches. What is the volume, in cubic inches, of the cube?`,
+      questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
