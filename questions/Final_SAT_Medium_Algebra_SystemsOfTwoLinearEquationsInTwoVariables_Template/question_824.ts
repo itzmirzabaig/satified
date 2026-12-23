@@ -14,8 +14,8 @@ import type { QuestionData } from '../../study/types';
  *
  * A system has infinitely many solutions iff the two equations are equivalent
  * (one is a nonzero scalar multiple of the other). The correct choice is
- * m*(a,b,c). Each distractor flips a sign so it is no longer proportional to
- * (a,b,c) and therefore does NOT give infinitely many solutions.
+ * m*(a,b,c) with m = +/-2..5. The wrong choices are slips made while multiplying:
+ * constant left unmultiplied, or one sign not changed. None is proportional to (a,b,c).
  */
 
 // Render "Ax +/- |B|y = C" with sign-aware joining (never produces "+ -").
@@ -36,51 +36,51 @@ export const generator_824 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate the original equation ax + by = c (a, b may be negative).
+    // Fixed (Q1295 review): there was no reason per wrong choice in the Choice X is incorrect because
+    // format, the multiplier sat outside math, the wrong choices were sign flips with no student slip
+    // behind them, and the correct choice was always a positive multiple of an equation with a
+    // positive constant. Now the multiplier can be negative, the constant's sign varies, and each
+    // wrong choice is a real slip (constant not multiplied, one sign not changed) with a reason
+    // naming its equation and how many solutions it gives.
     const a = getRandomInt(2, 6) * getRandomElement([-1, 1]);
     const b = getRandomInt(3, 8) * getRandomElement([-1, 1]);
-    const c = getRandomInt(30, 80);          // positive constant
-    const multiplier = getRandomInt(2, 5);   // scalar for the equivalent equation
+    const c = getRandomInt(30, 80) * getRandomElement([-1, 1]);
+    const m = getRandomInt(2, 5) * getRandomElement([-1, 1]);   // never 1 or -1
 
-    // STEP 2: Build question text (sign-aware so no "+ -" appears).
-    const questionText = `One of the two equations in a system of linear equations is $${fmtEq(a, b, c)}$. The system has infinitely many solutions. Which of the following could be the second equation in the system?`;
+    const original = fmtEq(a, b, c);
+    const correctEq = fmtEq(m * a, m * b, m * c);
+    // Each wrong triple is distinct from the others and from m*(a, b, c) because m is not 1 or -1,
+    // and none is proportional to (a, b, c) because a, b and c are nonzero.
+    const leftOnly = fmtEq(m * a, m * b, c);        // multiplied the x and y terms only
+    const ySignWrong = fmtEq(m * a, -m * b, m * c);  // sign slip on the y term
+    const cSignWrong = fmtEq(m * a, m * b, -m * c);  // sign slip on the constant
 
-    // STEP 3: Correct option = m*(a, b, c); distractors flip a sign so the
-    // triple is no longer proportional to (a, b, c).
-    const newA = a * multiplier;
-    const newB = b * multiplier;
-    const newC = c * multiplier;
-
-    const correctText   = `$${fmtEq(newA, newB, newC)}$`;      // m*(a,b,c)  — equivalent
-    const distA         = `$${fmtEq(-newA, newB, newC)}$`;     // x-coeff sign flipped
-    const distB         = `$${fmtEq(newA, newB, -newC)}$`;     // constant sign flipped (parallel, no solutions)
-    const distC         = `$${fmtEq(-newA, newB, -newC)}$`;    // x-coeff and constant flipped
-
-    // The four triples are mutually distinct for every draw:
-    //   a != 0 => newA != -newA;  c > 0 => newC != -newC.
     const optionsData = [
-      { text: correctText, isCorrect: true },
-      { text: distA, isCorrect: false },
-      { text: distB, isCorrect: false },
-      { text: distC, isCorrect: false }
+      { text: `$${correctEq}$`, isCorrect: true, reason: '' },
+      { text: `$${leftOnly}$`, isCorrect: false,
+        reason: `$${leftOnly}$ multiplies the $x$ and $y$ terms by $${m}$ but leaves the constant as $${c}$, so its graph is parallel to the graph of the first equation and the system has no solution` },
+      { text: `$${ySignWrong}$`, isCorrect: false,
+        reason: `$${ySignWrong}$ has a $y$ coefficient of $${-m * b}$ instead of $${m * b}$, so it is not a multiple of the first equation and the system has exactly one solution` },
+      { text: `$${cSignWrong}$`, isCorrect: false,
+        reason: `$${cSignWrong}$ has a constant of $${-m * c}$ instead of $${m * c}$, so its graph is parallel to the graph of the first equation and the system has no solution` },
     ];
 
-    // STEP 4: Shuffle and assign letters (letters known only after shuffle).
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const explanation = `Choice ${correctOption.letter} is correct. A system of two linear equations has infinitely many solutions when the two equations are equivalent, which happens when one equation is the other with every term multiplied by the same nonzero number. Multiplying each term of $${original}$ by $${m}$ gives $${correctEq}$, so the two equations have the same graph and every solution of one is a solution of the other. ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Return question data. correctAnswer is the option TEXT.
     return {
-      questionText: questionText,
+      questionText: `One of the two equations in a system of linear equations is $${original}$. The system has infinitely many solutions. Which of the following could be the second equation in the system?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctOption!.text,
-      explanation: `Choice ${correctLetter} is correct. A system has infinitely many solutions when the two equations are equivalent. Multiplying every term of $${fmtEq(a, b, c)}$ by ${multiplier} gives $${fmtEq(newA, newB, newC)}$, which has the same solutions. The other choices change the sign of a coefficient or the constant, so they are no longer proportional to the original equation and do not produce infinitely many solutions.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
