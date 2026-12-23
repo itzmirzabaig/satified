@@ -55,22 +55,25 @@ export const generator_990 = {
       diff = m1 - m2;                    // subtract-instead-of-divide error
       sum = m1 + m2;                     // add-instead-of-divide error
 
+      // Reasons now start with the value shown in the choice. Before, the inverted
+      // choice's reason quoted the unreduced 3/9 while the choice itself showed 1/3.
+      const recipStep = gcd(m1, m2) === 1 ? `` : ` = ${recipText}`;
       options = [
-        { text: ratioText, isCorrect: true },
+        { text: ratioText, isCorrect: true, reason: '' },
         {
           text: `${diff}`,
           isCorrect: false,
-          reason: `finds the difference $${m1}k - ${m2}k = ${diff}k$ instead of the ratio`
+          reason: `$${diff}$ comes from subtracting the times, $${m1}k - ${m2}k = ${diff === 1 ? '' : diff}k$, which gives how many more hours the car drives, not how many times as far it goes`
         },
         {
           text: recipText,
           isCorrect: false,
-          reason: `inverts the comparison and computes $\\frac{${m2}}{${m1}}$, the ratio of the shorter time to the longer time`
+          reason: `$${recipText}$ is the inverted ratio $\\frac{${m2}k}{${m1}k}${recipStep}$, which compares the shorter trip to the longer trip`
         },
         {
           text: `${sum}`,
           isCorrect: false,
-          reason: `adds the two multipliers ($${m1} + ${m2} = ${sum}$) instead of dividing them`
+          reason: `$${sum}$ comes from adding the multipliers, $${m1} + ${m2} = ${sum}$, instead of dividing them`
         }
       ];
 
@@ -88,13 +91,15 @@ export const generator_990 = {
     const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
     const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+    // Before, the explanation printed \frac{7}{3} = \frac{7}{3} when the ratio did not reduce.
+    const ratioTail = gcd(m1, m2) === 1 ? '' : ` = ${ratioText}`;
 
     return {
       questionText: `The equation $d = ${speed}t$ gives the distance $d$, in miles, traveled by a car moving at a constant speed of $${speed}$ miles per hour over a period of $t$ hours. For any positive constant $k$, the distance the car travels in $${m1}k$ hours is how many times the distance it travels in $${m2}k$ hours?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: ratioText,
-      explanation: `Choice ${correctLetter} is correct. In $${m1}k$ hours the car travels $d_1 = ${speed}(${m1}k)$ miles, and in $${m2}k$ hours it travels $d_2 = ${speed}(${m2}k)$ miles. The number of times as far is $\\frac{d_1}{d_2} = \\frac{${speed}(${m1}k)}{${speed}(${m2}k)} = \\frac{${m1}}{${m2}} = ${ratioText}$, since the speed $${speed}$ and the constant $k$ cancel. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. In $${m1}k$ hours the car travels $d_1 = ${speed}(${m1}k)$ miles, and in $${m2}k$ hours it travels $d_2 = ${speed}(${m2}k)$ miles. The number of times as far is $\\frac{d_1}{d_2} = \\frac{${speed}(${m1}k)}{${speed}(${m2}k)} = \\frac{${m1}}{${m2}}${ratioTail}$, since the speed $${speed}$ and the constant $k$ cancel. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
