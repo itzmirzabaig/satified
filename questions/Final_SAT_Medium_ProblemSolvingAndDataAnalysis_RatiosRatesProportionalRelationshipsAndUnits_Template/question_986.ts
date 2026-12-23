@@ -15,12 +15,15 @@ import type { QuestionData } from '../../study/types';
  * REPAIR NOTES:
  * - Fill-in answer must be a plain number (no thousands separators). The grader
  *   accepts a bare integer, so we emit the raw string, not toLocaleString().
- * - To keep a decimal speed while guaranteeing an EXACT integer answer (so the
- *   explanation's "=" is literally true and no float artifact can appear), we use
- *   a half-mile-per-hour speed (x.5) together with an EVEN yards/mile factor:
- *   (w + 0.5) * yardsPerMile = w*yardsPerMile + yardsPerMile/2, an integer when
- *   yardsPerMile is even. Speed is displayed to 3 decimals ("19.500") to match the
- *   original's decimal flavor; the product is always whole.
+ * - Before: the stem stated a random, false conversion (for example
+ *   "1 mile = 1706 yards") and the speed was always a whole number plus 0.5.
+ *   Now the conversion is the true 1 mile = 1,760 yards. Since 1,760 is a
+ *   multiple of 10, any speed in tenths of a mile per hour (10.0 to 24.9)
+ *   gives an EXACT whole number of yards per hour (tenths * 176), at most
+ *   43,824, which fits the 5 character answer box. The speed is still shown to
+ *   3 decimals ("19.700") as in the original.
+ * - Numbers of 1,000+ use {,} inside math; the explanation starts with the
+ *   plain answer.
  */
 
 export const generator_986 = {
@@ -31,26 +34,27 @@ export const generator_986 = {
     skill: "Ratios Rates Proportional Relationships And Units",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
     // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
     // Original: 19.700 mph, 1760 yards/mile, answer = 34672 (exact).
-    // wholeMph in [10, 24]; speed = wholeMph + 0.5 -> a genuine decimal (e.g. 19.500).
-    const wholeMph = getRandomInt(10, 24);
-    const speedMph = wholeMph + 0.5; // 10.5 .. 24.5
-    // yardsPerMile forced EVEN so (wholeMph + 0.5) * yardsPerMile is an exact integer.
-    const yardsPerMile = getRandomInt(700, 1100) * 2; // even, 1400 .. 2200
+    const YARDS_PER_MILE = 1760; // true fact: 1 mile = 1,760 yards
+    let speedTenths = getRandomInt(100, 249); // 10.0 .. 24.9 miles per hour
+    // A whole number speed would make the decimal places pointless; redraw it.
+    while (speedTenths % 10 === 0) speedTenths = getRandomInt(100, 249);
+    const speedStr = (speedTenths / 10).toFixed(3); // "19.700"
 
-    // STEP 2: Calculate — exact integer, no rounding.
-    const speedYardsPerHour = wholeMph * yardsPerMile + yardsPerMile / 2;
-    const speedStr = speedMph.toFixed(3); // "19.500"
+    // STEP 2: Calculate. Exact integer: speedTenths * 176.
+    const speedYardsPerHour = speedTenths * (YARDS_PER_MILE / 10);
+
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
     return {
-      questionText: `A triathlon is a multisport race consisting of three different legs. A triathlon participant completed the cycling leg with an average speed of $${speedStr}$ miles per hour. What was the average speed, in yards per hour, of the participant during the cycling leg? (1 mile = $${yardsPerMile}$ yards)`,
+      questionText: `A triathlon is a multisport race consisting of three different legs. A triathlon participant completed the cycling leg with an average speed of $${speedStr}$ miles per hour. What was the average speed, in yards per hour, of the participant during the cycling leg? ($1$ mile $= ${m(YARDS_PER_MILE)}$ yards)`,
       figureCode: null,
       options: [],
       correctAnswer: String(speedYardsPerHour),
-      explanation: `The correct answer is $${speedYardsPerHour}$. It's given that 1 mile = $${yardsPerMile}$ yards. It follows that an average speed of $${speedStr}$ miles per hour is equivalent to $(${speedStr}\\text{ miles/hour})(${yardsPerMile}\\text{ yards/mile})$, or $${speedYardsPerHour}$ yards per hour.`
+      explanation: `The correct answer is ${speedYardsPerHour.toLocaleString('en-US')}. It's given that $1$ mile $= ${m(YARDS_PER_MILE)}$ yards. It follows that an average speed of $${speedStr}$ miles per hour is equivalent to $(${speedStr}\\text{ miles per hour})(${m(YARDS_PER_MILE)}\\text{ yards per mile})$, or $${m(speedYardsPerHour)}$ yards per hour.`
     };
   }
 };
