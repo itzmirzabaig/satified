@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 893
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [Leg1=43.2, Hypotenuse=196.8, Leg2=192 (decimal values, clean result)]
  * - Difficulty factors: [Pythagorean theorem with decimals, multi-step calculation]
@@ -13,6 +13,16 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None - word problem]
  */
 
+// Lengths are kept as whole numbers of tenths, and squares as whole numbers of hundredths,
+// so every value is exact (no floating point rounding).
+const fmtTenths = (t: number): string => (t % 10 === 0 ? `${t / 10}` : `${Math.floor(t / 10)}.${t % 10}`);
+const fmtHundredths = (u: number): string => {
+  const whole = Math.floor(u / 100).toLocaleString('en-US').replace(/,/g, '{,}');
+  const frac = u % 100;
+  if (frac === 0) return whole;
+  return `${whole}.${String(frac).padStart(2, '0').replace(/0$/, '')}`;
+};
+
 export const generator_893 = {
   metadata: {
     id: "893",
@@ -21,70 +31,90 @@ export const generator_893 = {
     skill: "Right Triangles And Trigonometry",
     difficulty: "Medium"
   },
-  
+
+  // Fixed (Q1364): the "adds the squares" wrong choice was computed from the unscaled sides (for
+  // legs 58.5 and hypotenuse 266.5 it showed 546) and rounded, another wrong choice was the
+  // rounded average of the legs (no real slip), reasons named no values, numbers in the
+  // explanation were outside math with no commas and "67600.00", choices were untypeset, and it
+  // always used a 9-40-41 triangle in millimeters asking for a leg. Now the triple, decimal scale
+  // and unit vary, it asks for the missing leg (shorter or longer) or the hypotenuse, every value
+  // is exact and typeset, and each wrong choice is a real slip (lengths added or subtracted
+  // without squaring, square root not taken, or a given length) with a reason naming its value.
   generate: (): QuestionData => {
-    // STEP 1: Generate Pythagorean triple with decimal scaling
-    // Original: 43.2-192-196.8 (scaled 9-40-41 triple)
-    // Generate 9-40-41 triple scaled by random factor
-    const baseA = 9;
-    const baseB = 40;
-    const baseC = 41;
-    const scale = getRandomInt(2, 15); // Scale to get varied sizes
-    
-    const a = baseA * scale; 
-    const b = baseB * scale;
-    const c = baseC * scale;
-    
-    // Convert to decimal by dividing by a factor that makes one value have 1 decimal place
-    const decimalFactor = 2; // Make values have 1 decimal place
-    const leg1 = a / decimalFactor; 
-    const leg2 = b / decimalFactor;
-    const hypotenuse = c / decimalFactor;
-    
-    // Format to one decimal place
-    const leg1Str = leg1.toFixed(1);
-    const leg2Str = leg2.toFixed(1);
-    const hypotenuseStr = hypotenuse.toFixed(1);
-    
-    // Given values
-    const givenLeg = leg1Str;
-    const givenHypotenuse = hypotenuseStr;
-    const answer = leg2;
-    
-    // STEP 2: Create distractors
-    const distractorA = leg1; // The given leg
-    const distractorB = Math.round((leg1 + leg2) / 2); // Random intermediate
-    const distractorD = Math.round(Math.sqrt(c * c + a * a)); // Wrong formula (sum)
-    
-    // STEP 3: Create options with tracking
-    const correctText = leg2.toString();
+    // STEP 1: Scaled Pythagorean triple with at least one decimal given length.
+    const triples: [number, number, number][] = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [9, 40, 41], [12, 35, 37], [11, 60, 61]];
+    const unit = getRandomElement(['millimeters', 'centimeters', 'meters', 'inches', 'feet', 'yards']);
+    const mode = getRandomElement(['leg', 'leg', 'hyp'] as const);
+    let s = 0, l = 0, h = 0; // shorter leg, longer leg, hypotenuse (in tenths)
+    let givenA = 0, givenB = 0, ans = 0;
+    let slips: { val: number; hund: boolean; reason: string }[] = [];
+    let ok = false;
+    for (let guard = 0; guard < 500 && !ok; guard++) {
+      const [p, q, r] = getRandomElement(triples);
+      const m = getRandomInt(2, 60);
+      if (m % 10 === 0) continue;           // scale in tenths that is not a whole number
+      s = p * m; l = q * m; h = r * m;
+      if (h > 3000 || s < 20) continue;     // hypotenuse at most 300, shortest side at least 2
+      if (mode === 'leg') {
+        const giveShort = Math.random() < 0.5;
+        givenA = giveShort ? s : l;         // the given leg
+        givenB = h;
+        ans = giveShort ? l : s;
+        if (givenA % 10 === 0 && givenB % 10 === 0) continue; // keep a decimal in the stem
+        slips = [
+          { val: givenB - givenA, hund: false, reason: `$${fmtTenths(givenB - givenA)}$ is $${fmtTenths(givenB)}-${fmtTenths(givenA)}$, the difference of the two lengths; the lengths must be squared before subtracting` },
+          { val: givenB * givenB - givenA * givenA, hund: true, reason: `$${fmtHundredths(givenB * givenB - givenA * givenA)}$ is $x^2$, the square of the missing length; the square root must still be taken to find $x$` },
+          { val: givenA, hund: false, reason: `$${fmtTenths(givenA)}$ is the length of the given leg, not the length of the other leg` }
+        ];
+      } else {
+        givenA = s; givenB = l; ans = h;
+        if (givenA % 10 === 0 && givenB % 10 === 0) continue;
+        slips = [
+          { val: givenA + givenB, hund: false, reason: `$${fmtTenths(givenA + givenB)}$ is $${fmtTenths(givenA)}+${fmtTenths(givenB)}$, the sum of the two leg lengths; the lengths must be squared before adding` },
+          { val: givenA * givenA + givenB * givenB, hund: true, reason: `$${fmtHundredths(givenA * givenA + givenB * givenB)}$ is $x^2$, the square of the hypotenuse length; the square root must still be taken to find $x$` },
+          { val: givenB, hund: false, reason: `$${fmtTenths(givenB)}$ is the length of the longer leg; the hypotenuse is the longest side of a right triangle, so it must be longer than $${fmtTenths(givenB)}$` }
+        ];
+      }
+      // All four choices distinct by value (compare in hundredths).
+      const vals = [ans * 10, ...slips.map(x => (x.hund ? x.val : x.val * 10))];
+      ok = new Set(vals).size === 4;
+    }
+
+    // STEP 2: Options (typeset) with reasons.
     const optionsData = [
-      { text: givenLeg, isCorrect: false, reason: "is the length of the given leg, not the missing one" },
-      { text: distractorB.toString(), isCorrect: false, reason: "is an intermediate or calculated value that does not satisfy the Pythagorean theorem" },
-      { text: correctText, isCorrect: true, reason: "" },
-      { text: distractorD.toString(), isCorrect: false, reason: "incorrectly adds the squares instead of subtracting" }
+      { text: `$${fmtTenths(ans)}$`, isCorrect: true, reason: '' },
+      ...slips.map(x => ({ text: `$${x.hund ? fmtHundredths(x.val) : fmtTenths(x.val)}$`, isCorrect: false, reason: x.reason }))
     ];
-    
-    // STEP 4: Shuffle and assign letters
+
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
-    // STEP 5: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. Using the Pythagorean theorem $a^2 + b^2 = c^2$ with given leg ${givenLeg} and hypotenuse ${givenHypotenuse}: the missing leg is $\\sqrt{${givenHypotenuse}^2 - ${givenLeg}^2} = \\sqrt{${(hypotenuse * hypotenuse).toFixed(2)} - ${(leg1 * leg1).toFixed(2)}} = \\sqrt{${(hypotenuse * hypotenuse - leg1 * leg1).toFixed(2)}} = ${answer}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-    
-    // STEP 6: Return question data
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    // STEP 4: Stem and explanation from the same live values.
+    const a = fmtTenths(givenA), b = fmtTenths(givenB), x = fmtTenths(ans);
+    const a2 = fmtHundredths(givenA * givenA), b2 = fmtHundredths(givenB * givenB);
+    const ansSq = fmtHundredths(ans * ans);
+    let questionText: string;
+    let steps: string;
+    if (mode === 'leg') {
+      questionText = `One leg of a right triangle has a length of ${a} ${unit}, and the hypotenuse of the triangle has a length of ${b} ${unit}. What is the length, in ${unit}, of the other leg of the triangle?`;
+      steps = `Let $x$ be the length, in ${unit}, of the other leg. By the Pythagorean theorem, the sum of the squares of the leg lengths equals the square of the hypotenuse length, so $${a}^2+x^2=${b}^2$. Subtracting $${a}^2$ from both sides gives $x^2=${b}^2-${a}^2=${b2}-${a2}=${ansSq}$. Since $x$ is a length, $x=\\sqrt{${ansSq}}=${x}$.`;
+    } else {
+      questionText = `The two legs of a right triangle have lengths of ${a} ${unit} and ${b} ${unit}. What is the length, in ${unit}, of the hypotenuse of the triangle?`;
+      steps = `Let $x$ be the length, in ${unit}, of the hypotenuse. By the Pythagorean theorem, the sum of the squares of the leg lengths equals the square of the hypotenuse length, so $x^2=${a}^2+${b}^2=${a2}+${b2}=${ansSq}$. Since $x$ is a length, $x=\\sqrt{${ansSq}}=${x}$.`;
+    }
+    const explanation = `Choice ${correctOption.letter} is correct. ${steps} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
-      questionText: `One leg of a right triangle has a length of ${givenLeg} millimeters. The hypotenuse of the triangle has a length of ${givenHypotenuse} millimeters. What is the length of the other leg of the triangle, in millimeters?`,
+      questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: explanation
+      correctAnswer: correctOption.text,
+      explanation
     };
   }
 };
