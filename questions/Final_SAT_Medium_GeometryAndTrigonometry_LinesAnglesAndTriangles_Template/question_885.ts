@@ -20,8 +20,8 @@ import type { QuestionData } from '../../study/types';
  * - Figure rebuilt: parallel vertical lines r and s cut by transversal m,
  *   with x and y arced and labeled on the same-side interior angles (both
  *   between the lines, same side of m — supplementary by construction:
- *   drawn y = 30°, x = 150°, consistent with the stem's hypothesis
- *   y < 55..70 in every draw). Matching chevrons mark r ∥ s.
+ *   drawn y = 30°, x = 150°, consistent with the stem's given inequality
+ *   in every draw; see STEP 1). Matching chevrons mark r ∥ s.
  *
  * FIXED (italicized "parallel" in the explanation — Q1333-class):
  * - The explanation used $r \\\\parallel s$ — a double backslash at runtime —
@@ -42,10 +42,25 @@ export const generator_885 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random threshold
-    const threshold = getRandomInt(55, 70);
-    const complement = 180 - threshold;
-    
+    // STEP 1: Pick the given angle and the inequality.
+    // FIXED (always the same question, reasons naming no values): before, it was
+    // always "y < t, so x > 180 - t", the reasons named no values and the choices
+    // were plain text. Now either angle can be given, with < or >, and the ranges
+    // keep every draw true of the drawn angles (y = 30, x = 150). Each reason names
+    // its inequality and the slip behind it, and every choice is typeset.
+    const variant = getRandomElement([
+      { given: "y", op: "<", lo: 55, hi: 70 },   // answer x > 110..125
+      { given: "y", op: ">", lo: 10, hi: 25 },   // answer x < 155..170
+      { given: "x", op: ">", lo: 110, hi: 125 }, // answer y < 55..70
+      { given: "x", op: "<", lo: 155, hi: 170 }  // answer y > 10..25
+    ]);
+    const g = variant.given;
+    const a = g === "y" ? "x" : "y";
+    const op = variant.op;
+    const flip = op === "<" ? ">" : "<";
+    const v = getRandomInt(variant.lo, variant.hi);
+    const bound = 180 - v;
+
     // STEP 2: Figure — parallel vertical lines r and s cut by transversal m
     // (math coords, y up). Lines at x = ±0.9; transversal through the origin
     // at 60° above horizontal. P = m ∩ r (lower), Q = m ∩ s (upper). x and y
@@ -110,20 +125,22 @@ export const generator_885 = {
       seg({ x: halfGap, y: lineBot }, { x: halfGap, y: lineTop }) +   // line s
       seg(mBot, mTop) +                                                // transversal m
       chevron(-halfGap, -2.2) + chevron(halfGap, -2.2) +               // r ∥ s marks
-      arc(P, theta, 90, 0.3) +                                        // GIVEN variable: y at P
-      arc(Q, 90, 180 + theta, 0.45, "#3b82f6") +                      // ASKED variable: x at Q
+      // The asked angle is highlighted blue (it was always x before; now
+      // either angle can be asked, so the color follows the asked one).
+      arc(P, theta, 90, 0.3, a === "y" ? "#3b82f6" : "currentColor") +  // y at P
+      arc(Q, 90, 180 + theta, 0.45, a === "x" ? "#3b82f6" : "currentColor") + // x at Q
       dot(P) + dot(Q) +
       text(rLbl, "r") + text(sLbl, "s") + text(mLbl, "m") +
-      text(yLbl, "y") +
-      text(xLbl, "x", "#3b82f6") +
+      text(yLbl, "y", a === "y" ? "#3b82f6" : "currentColor") +
+      text(xLbl, "x", a === "x" ? "#3b82f6" : "currentColor") +
       `</svg></div>`;
 
     // STEP 3: Create options
     const optionsData = [
-      { text: `x < ${complement}`, isCorrect: false, reason: "reverses the inequality direction" },
-      { text: `x > ${complement}`, isCorrect: true },
-      { text: `x + y < 180`, isCorrect: false, reason: "is always false since x + y = 180 for parallel lines" },
-      { text: `x + y > 180`, isCorrect: false, reason: "is always false since x + y = 180 for parallel lines" }
+      { text: `$${a} ${op} ${bound}$`, isCorrect: false, reason: `$${a} ${op} ${bound}$ keeps the inequality sign of $${g} ${op} ${v}$; since $${a} = 180 - ${g}$, a ${op === "<" ? "smaller" : "larger"} value of $${g}$ gives a ${op === "<" ? "larger" : "smaller"} value of $${a}$, so the sign must reverse` },
+      { text: `$${a} ${flip} ${bound}$`, isCorrect: true, reason: '' },
+      { text: `$x + y < 180$`, isCorrect: false, reason: `$x + y < 180$ would mean lines $r$ and $s$ meet on the same side of line $m$ as angles $x$ and $y$, but they are parallel, so $x + y = 180$ exactly` },
+      { text: `$x + y > 180$`, isCorrect: false, reason: `$x + y > 180$ would mean lines $r$ and $s$ meet on the side of line $m$ opposite angles $x$ and $y$, but they are parallel, so $x + y = 180$ exactly` }
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -135,11 +152,11 @@ export const generator_885 = {
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
     
     return {
-      questionText: `In the figure shown, lines $r$ and $s$ are parallel, and line $m$ intersects both lines. If $y < ${threshold}$, which of the following must be true?`,
+      questionText: `In the figure shown, lines $r$ and $s$ are parallel, and line $m$ intersects both lines. If $${g} ${op} ${v}$, which of the following must be true?`,
       figureCode: figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: `x > ${complement}`,
-      explanation: `Choice ${correctOption.letter} is correct. Angles $x$ and $y$ are same-side interior angles. Since $r \\parallel s$, $x + y = 180$. We are given $y < ${threshold}$. Subtracting $y$ from 180 gives $x = 180 - y$. Since $y < ${threshold}$, then $-y > -${threshold}$, so $180 - y > 180 - ${threshold}$, which simplifies to $x > ${complement}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: `$${a} ${flip} ${bound}$`,
+      explanation: `Choice ${correctOption.letter} is correct. Angles $x$ and $y$ are same-side interior angles formed by line $m$, and since $r \\parallel s$, they are supplementary: $x + y = 180$. So $${a} = 180 - ${g}$. It is given that $${g} ${op} ${v}$. Multiplying both sides by $-1$ reverses the inequality: $-${g} ${flip} -${v}$. Adding $180$ to both sides gives $180 - ${g} ${flip} 180 - ${v}$, so $${a} ${flip} ${bound}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
