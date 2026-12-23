@@ -22,29 +22,41 @@ export const generator_926 = {
     skill: "Onevariable Data Distributions And Measures Of Center And Spread",
     difficulty: "Medium"
   },
-  
+
+  // Review fix: before, the answer was always the value in the last row (the
+  // zero frequency gap sat just above it, so it never mattered), the stem only
+  // ever asked for the maximum, and the explanation did not begin "The correct
+  // answer is" and had "frequency > 0" as plain text. Now the zero frequency
+  // rows sometimes sit at the end of the table (so the last row is not the
+  // answer) and sometimes in the middle, the stem asks for the maximum or the
+  // minimum, and the explanation is plain sentences.
   generate: (): QuestionData => {
-    // STEP 1: Generate data values with a gap (0 frequency) then continuation
-    const startValue = getRandomInt(5, 8);
-    const values = [];
-    const frequencies = [];
-    
-    // Generate values with pattern: increasing freq, then gap, then max value
-    for (let i = 0; i < 5; i++) {
-      values.push(startValue + i);
-      frequencies.push(getRandomInt(2, 5) + i); // Increasing
+    const startValue = getRandomInt(3, 12);
+    const rows = 7;
+    const values = Array.from({ length: rows }, (_, i) => startValue + i);
+    const frequencies = values.map(() => getRandomInt(1, 9));
+
+    const askMax = getRandomElement([true, false]);
+    const word = askMax ? 'maximum' : 'minimum';
+    const compare = askMax ? 'greatest' : 'least';
+    // Index order walking in from the end that matters.
+    const order = askMax ? values.map((_, i) => rows - 1 - i) : values.map((_, i) => i);
+
+    // 'edge': 1 or 2 rows at that end have frequency 0, so the answer is not
+    // the first or last row. 'middle': a zero row inside the table, which
+    // does not change the answer.
+    const mode = getRandomElement(['edge', 'edge', 'middle'] as const);
+    let zeroCount = 0;
+    if (mode === 'edge') {
+      zeroCount = getRandomElement([1, 2]);
+      for (let k = 0; k < zeroCount; k++) frequencies[order[k]] = 0;
+    } else {
+      frequencies[order[getRandomInt(1, 3)]] = 0;
     }
-    
-    // Add gap with 0 frequency
-    values.push(startValue + 5);
-    frequencies.push(0);
-    
-    // Add final maximum value with moderate frequency
-    const maxValue = startValue + 6;
-    values.push(maxValue);
-    frequencies.push(getRandomInt(4, 8));
-    
-    // STEP 2: Build HTML table
+    const answerIndex = order.find(i => frequencies[i] > 0)!;
+    const answer = values[answerIndex];
+    const zeroValues = order.filter(i => frequencies[i] === 0).map(i => values[i]).sort((a, b) => a - b);
+
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
       <thead>
         <tr>
@@ -60,13 +72,24 @@ export const generator_926 = {
         </tr>`).join('')}
       </tbody>
     </table>`;
-    
+
+    const times = (n: number) => (n === 1 ? '1 time' : `${n} times`);
+    let detail: string;
+    if (mode === 'edge') {
+      const listed = zeroValues.length === 1
+        ? `the value ${zeroValues[0]} has a frequency of 0, so it does not occur`
+        : `the values ${zeroValues[0]} and ${zeroValues[1]} each have a frequency of 0, so they do not occur`;
+      detail = `In the table, ${listed} in the data set, even though ${zeroValues.length === 1 ? 'it is' : 'they are'} listed. The ${compare} value with a frequency greater than 0 is ${answer}, which occurs ${times(frequencies[answerIndex])}.`;
+    } else {
+      detail = `In the table, ${values[order[0]]} is the ${compare} value listed, and it has a frequency of ${frequencies[order[0]]}, so it occurs in the data set. The value ${zeroValues[0]} has a frequency of 0, but that does not affect the ${word}, since ${values[order[0]]} is ${askMax ? 'greater' : 'less'} than ${zeroValues[0]}.`;
+    }
+
     return {
-      questionText: `The frequency table summarizes the data values in a data set. What is the maximum data value in the data set?`,
+      questionText: `The frequency table summarizes the data values in a data set. What is the ${word} data value in the data set?`,
       figureCode: tableCode,
       options: [],
-      correctAnswer: maxValue.toString(),
-      explanation: `The maximum value is the largest value present in the data set regardless of frequency (as long as frequency > 0). Here, the value ${maxValue} occurs ${frequencies[frequencies.length - 1]} times, making it the maximum. Note that although there is a gap at value ${values[values.length - 2]} with frequency 0, the maximum is still ${maxValue} because it has a positive frequency.`
+      correctAnswer: answer.toString(),
+      explanation: `The correct answer is ${answer}. The ${word} data value is the ${compare} value that actually occurs in the data set, that is, the ${compare} value with a frequency greater than 0. ${detail} Therefore, the ${word} data value is ${answer}.`
     };
   }
 };
