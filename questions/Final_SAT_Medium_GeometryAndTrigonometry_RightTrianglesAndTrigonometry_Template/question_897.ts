@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -18,6 +18,13 @@ import type { QuestionData } from '../../study/types';
  * - Figure now draws the full equilateral triangle with altitude BD, right-angle
  *   mark at D, both equal sides labeled with the live side length, and the base
  *   split at D.
+ * - Second review: the stem said "above"; the figure was stretched (different
+ *   x and y scales) and drawn in a fixed blue instead of currentColor; two
+ *   wrong choices were rounded values of irrational lengths shown as whole
+ *   numbers; reasons named no values and used hyphenated "45-45-90" and
+ *   "half-base"; and it always asked for AD. Now the figure is a true
+ *   equilateral triangle, the question asks for AD, DC or the altitude BD,
+ *   and every wrong choice is an exact value from a real slip.
  */
 
 export const generator_897 = {
@@ -30,80 +37,84 @@ export const generator_897 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate equilateral triangle side length (even so half is integer).
-    const side = getRandomInt(8, 20) * 2; // 16..40
-    const halfSide = side / 2;
-    const altitude = (side * Math.sqrt(3)) / 2; // for the figure only
+    // Side length is even so that AD = DC = h is a whole number.
+    const h = getRandomInt(8, 20);
+    const side = 2 * h; // 16..40
+    const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
 
-    // STEP 2: Build SVG figure.
-    // Place A at (-halfSide, 0), C at (halfSide, 0), B at (0, altitude),
-    // D at (0, 0) = foot of the altitude on base AC.
-    const W = 400, H = 320, P = 50;
-    const xmin = -halfSide * 1.25, xmax = halfSide * 1.25;
-    const ymin = -0.12 * altitude, ymax = altitude * 1.18;
-    const mx = (x: number) => P + (x - xmin) / (xmax - xmin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - ymin) / (ymax - ymin) * (H - 2 * P);
+    // Before: always asked for AD. Now it asks for AD, DC or the altitude BD.
+    const target = getRandomElement(['AD', 'DC', 'BD'] as const);
 
-    const Ax = -halfSide, Ay = 0;
-    const Cx = halfSide, Cy = 0;
-    const Bx = 0, By = altitude;
-    const Dx = 0, Dy = 0;
+    // ----- Figure: equilateral triangle drawn to true proportions -----
+    // Before: x and y used different scales, so the triangle was stretched.
+    const W = 400, base = 260, tri = base * Math.sqrt(3) / 2;
+    const Ax = 70, Ay = 40 + tri;
+    const Cx = Ax + base, Cy = Ay;
+    const Bx = Ax + base / 2, By = Ay - tri;
+    const Dx = Bx, Dy = Ay;
+    const H = Math.round(Ay + 40);
+    const r = (n: number) => Math.round(n * 10) / 10;
+    const rk = 13;
+    // Side labels placed outside each slanted side, along its outward normal.
+    const off = 22;
+    const abX = (Ax + Bx) / 2 - off * Math.sin(Math.PI / 3);
+    const abY = (Ay + By) / 2 - off * Math.cos(Math.PI / 3);
+    const bcX = (Bx + Cx) / 2 + off * Math.sin(Math.PI / 3);
+    const bcY = (By + Cy) / 2 - off * Math.cos(Math.PI / 3);
 
-    // Right-angle marker at D (between the altitude and base, on the A side).
-    const rk = halfSide * 0.12;
-    const raMark = `M ${mx(Dx - rk)} ${my(Dy)} L ${mx(Dx - rk)} ${my(Dy + rk)} L ${mx(Dx)} ${my(Dy + rk)}`;
-
-    const figureCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      `<polygon points="${mx(Ax)},${my(Ay)} ${mx(Bx)},${my(By)} ${mx(Cx)},${my(Cy)}" fill="#3b82f6" fill-opacity="0.10" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round"/>` +
-      `<line x1="${mx(Bx)}" y1="${my(By)}" x2="${mx(Dx)}" y2="${my(Dy)}" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 3"/>` +
-      `<path d="${raMark}" fill="none" stroke="currentColor" stroke-width="1.3"/>` +
-      `<circle cx="${mx(Ax)}" cy="${my(Ay)}" r="3" fill="currentColor"/>` +
-      `<circle cx="${mx(Bx)}" cy="${my(By)}" r="3" fill="currentColor"/>` +
-      `<circle cx="${mx(Cx)}" cy="${my(Cy)}" r="3" fill="currentColor"/>` +
-      `<circle cx="${mx(Dx)}" cy="${my(Dy)}" r="2.5" fill="currentColor"/>` +
-      `<text x="${mx(Ax) - 12}" y="${my(Ay) + 16}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">A</text>` +
-      `<text x="${mx(Cx) + 12}" y="${my(Cy) + 16}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">C</text>` +
-      `<text x="${mx(Bx)}" y="${my(By) - 8}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">B</text>` +
-      `<text x="${mx(Dx)}" y="${my(Dy) + 18}" text-anchor="middle" font-size="15" font-style="italic" fill="currentColor">D</text>` +
-      `<text x="${mx(Ax / 2) - 8}" y="${my(altitude / 2) - 4}" text-anchor="middle" font-size="14" fill="currentColor">${side}</text>` +
-      `<text x="${mx(Cx / 2) + 8}" y="${my(altitude / 2) - 4}" text-anchor="middle" font-size="14" fill="currentColor">${side}</text>` +
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:serif;" xmlns="http://www.w3.org/2000/svg">` +
+      `<polygon points="${r(Ax)},${r(Ay)} ${r(Bx)},${r(By)} ${r(Cx)},${r(Cy)}" fill="#3b82f6" fill-opacity="0.12" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>` +
+      `<line x1="${r(Bx)}" y1="${r(By)}" x2="${r(Dx)}" y2="${r(Dy)}" stroke="currentColor" stroke-width="1.6"/>` +
+      `<polyline points="${r(Dx - rk)},${r(Dy)} ${r(Dx - rk)},${r(Dy - rk)} ${r(Dx)},${r(Dy - rk)}" fill="none" stroke="currentColor" stroke-width="1.4"/>` +
+      `<text x="${r(Ax - 10)}" y="${r(Ay + 20)}" text-anchor="middle" font-size="18" font-style="italic" fill="currentColor">A</text>` +
+      `<text x="${r(Cx + 10)}" y="${r(Cy + 20)}" text-anchor="middle" font-size="18" font-style="italic" fill="currentColor">C</text>` +
+      `<text x="${r(Bx)}" y="${r(By - 10)}" text-anchor="middle" font-size="18" font-style="italic" fill="currentColor">B</text>` +
+      `<text x="${r(Dx)}" y="${r(Dy + 22)}" text-anchor="middle" font-size="18" font-style="italic" fill="currentColor">D</text>` +
+      `<text x="${r(abX)}" y="${r(abY + 6)}" text-anchor="middle" font-size="17" fill="currentColor">${side}</text>` +
+      `<text x="${r(bcX)}" y="${r(bcY + 6)}" text-anchor="middle" font-size="17" fill="currentColor">${side}</text>` +
       `</svg></div>`;
 
-    // STEP 3: Calculate answer (AD = side/2).
-    const answer = halfSide;
+    // ----- Options -----
+    // Before: two wrong choices were Math.round(h*sqrt2) and Math.round(h*sqrt3),
+    // whole numbers that are not the lengths their reasons described.
+    type Opt = { text: string; isCorrect: boolean; reason: string };
+    let optionsData: Opt[];
+    let solution: string;
+    const sideName = target === 'DC' ? 'BC' : 'AB';
+    if (target === 'BD') {
+      optionsData = [
+        { text: `$${h}\\sqrt{3}$`, isCorrect: true, reason: '' },
+        { text: `$${h}$`, isCorrect: false, reason: `$${h}$ is the length of $\\overline{AD}$, the shorter leg of right triangle $ABD$, not the altitude` },
+        { text: `$${side}\\sqrt{3}$`, isCorrect: false, reason: `$${side}\\sqrt{3}$ multiplies the side length $AB = ${side}$ by $\\sqrt{3}$ instead of multiplying the shorter leg $AD = ${h}$ by $\\sqrt{3}$` },
+        { text: `$${h}\\sqrt{5}$`, isCorrect: false, reason: `$${h}\\sqrt{5}$ comes from adding the squares, $${side}^2 + ${h}^2$, instead of subtracting $AD^2$ from $AB^2$` }
+      ];
+      solution = `Since triangle $ABC$ is equilateral, the altitude $\\overline{BD}$ bisects the base $\\overline{AC}$, so $AD = \\frac{${side}}{2} = ${h}$. Triangle $ABD$ is a right triangle with hypotenuse $AB = ${side}$, so by the Pythagorean theorem $BD^2 = ${side}^2 - ${h}^2 = ${fmt(side * side)} - ${h * h} = ${fmt(3 * h * h)}$. Therefore $BD = \\sqrt{${fmt(3 * h * h)}} = \\sqrt{${h * h} \\cdot 3} = ${h}\\sqrt{3}$.`;
+    } else {
+      optionsData = [
+        { text: `$${h}$`, isCorrect: true, reason: '' },
+        { text: `$${side}$`, isCorrect: false, reason: `$${side}$ is the length of a whole side of the triangle; $\\overline{BD}$ cuts base $\\overline{AC}$ in half` },
+        { text: `$${h}\\sqrt{3}$`, isCorrect: false, reason: `$${h}\\sqrt{3}$ is the length of the altitude $\\overline{BD}$, not of $\\overline{${target}}$` },
+        { text: `$${h}\\sqrt{2}$`, isCorrect: false, reason: `$${h}\\sqrt{2}$ comes from treating the right triangle with hypotenuse $${sideName} = ${side}$ as an isosceles right triangle, but its acute angles are $30^\\circ$ and $60^\\circ$, not $45^\\circ$` }
+      ];
+      solution = `Since triangle $ABC$ is equilateral, $AC = ${side}$, and the altitude $\\overline{BD}$ from $B$ bisects the base $\\overline{AC}$. So $AD = DC = \\frac{${side}}{2} = ${h}$, and the length of $\\overline{${target}}$ is $${h}$.`;
+    }
 
-    // STEP 4: Create options with tracking.
-    const correctText = answer.toString();
-    const distractorC = Math.round(answer * Math.sqrt(2)); // 45-45-90 confusion
-    const distractorD = Math.round(answer * Math.sqrt(3)); // 30-60-90 confusion
-
-    const optionsData = [
-      { text: (answer / 2).toString(), isCorrect: false, reason: "incorrectly divides the half-base by 2 again" },
-      { text: answer.toString(), isCorrect: true, reason: "" },
-      { text: `${distractorC}`, isCorrect: false, reason: "uses a 45-45-90 relationship, which does not apply here" },
-      { text: `${distractorD}`, isCorrect: false, reason: "gives the altitude length from the 30-60-90 relationship, not $AD$" }
-    ];
-
-    // STEP 5: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect);
-    const correctLetter = correctOption!.letter;
-    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+    const explanation = `Choice ${correctOption.letter} is correct. ${solution} ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
-    // STEP 6: Build explanation.
-    const explanation = `Choice ${correctLetter} is correct. Triangle $ABC$ is equilateral with all sides equal to ${side}. The altitude $\\overline{BD}$ bisects the base $\\overline{AC}$, so $AD = \\frac{${side}}{2} = ${answer}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`;
-
-    // STEP 7: Return question data.
     return {
-      questionText: "In equilateral $\\triangle ABC$ above, $\\overline{BD}$ is the altitude to base $\\overline{AC}$. What is the length of $\\overline{AD}$?",
-      figureCode: figureCode,
+      // Before: "In equilateral triangle ABC above".
+      questionText: `In the figure shown, triangle $ABC$ is equilateral and $\\overline{BD}$ is the altitude to base $\\overline{AC}$. What is the length of $\\overline{${target}}$?`,
+      figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: explanation
+      correctAnswer: correctOption.text,
+      explanation
     };
   }
 };
