@@ -54,7 +54,11 @@ export const generator_802 = {
       ok =
         m2 !== m3 &&
         b <= -1 && b >= -9 &&
-        (m2 * m - m3) !== 0;
+        (m2 * m - m3) !== 0 &&
+        // Q1273 fix: the choices for asking x (x, y, -x, t) and for asking y
+        // (y, x, sign slip y, m*x) must be distinct by value.
+        new Set([xValue, yValue, -xValue, t]).size === 4 &&
+        new Set([yValue, xValue, b - m * xValue, m * xValue]).size === 4;
     }
     // Deterministic fallback (never hit in practice, keeps output valid).
     if (!ok) {
@@ -62,48 +66,72 @@ export const generator_802 = {
       xValue = 2; yValue = 5; b = yValue - m * xValue; // = -1
     }
 
-    // Sign helpers for line 1 display: y = m x (+/-) |b|
+    // Fixed (Q1273): before, the stem said "system of equations below", the wrong choices
+    // (-y, x, -x) had no reasons and -x was no real slip, the choices were not typeset, the
+    // explanation ended "So the correct choice is $C$" instead of the required format and could
+    // show "1x", and it always asked for y. Now the stem says "shown", it asks for x or y, each
+    // wrong choice is a real slip whose reason names its value, and the explanation follows the
+    // required format. With b = -(m2*m - m3)*t, every value below is an integer, and the
+    // loop above redraws until the four choices are distinct.
     const bSign = b >= 0 ? '+' : '-';
     const absB = Math.abs(b);
+    const coef = (c: number) => (c === 1 ? '' : c === -1 ? '-' : `${c}`);
 
-    // STEP 2: Build question text
-    const questionText = `In the solution to the system of equations below, what is the value of $y$?\n\n$$\\begin{cases} y = ${m}x ${bSign} ${absB} \\\\ ${m2}y = ${m3}x \\end{cases}$$`;
+    const askX = Math.random() < 0.5;
+    const asked = askX ? 'x' : 'y';
 
-    // STEP 3: Create options. With x = m2*t, y = m3*t, m2 != m3, and both
-    // positive, the four values below are always distinct.
-    const optionsData = [
-      { text: yValue.toString(), isCorrect: true },
-      { text: (-yValue).toString(), isCorrect: false },
-      { text: xValue.toString(), isCorrect: false },
-      { text: (-xValue).toString(), isCorrect: false }
-    ];
+    const questionText = `$$\\begin{cases} y = ${m}x ${bSign} ${absB} \\\\ ${m2}y = ${m3}x \\end{cases}$$\n\nIf $(x, y)$ is the solution to the system of equations shown, what is the value of $${asked}$?`;
 
-    // STEP 4: Shuffle and assign letters
+    const distM = m2 * m;                 // coefficient of x from m2*(m*x)
+    const constTerm = m2 * b;             // m2*b (negative)
+    const absConst = Math.abs(constTerm);
+    const xCoeff = distM - m3;            // nonzero and positive by the guard on b
+    const signFlipY = m * (-xValue) + b;  // y found from the sign slip x = -xValue
+    const noInterceptY = m * xValue;      // y found by leaving out b
+
+    type Opt = { value: number; isCorrect: boolean; reason: string };
+    const optionsData: Opt[] = askX
+      ? [
+          { value: xValue, isCorrect: true, reason: '' },
+          { value: yValue, isCorrect: false,
+            reason: `$${yValue}$ is the value of $y$ in the solution, not the value of $x$` },
+          { value: -xValue, isCorrect: false,
+            reason: `$${-xValue}$ comes from moving $-${absConst}$ to the other side of $${distM}x - ${absConst} = ${m3}x$ without changing its sign, which gives $${coef(xCoeff)}x = -${absConst}$` },
+          { value: t, isCorrect: false,
+            reason: `$${t}$ comes from multiplying only $${m}x$ by $${m2}$ and not $-${absB}$, which gives $${distM}x - ${absB} = ${m3}x$ and then $${coef(xCoeff)}x = ${absB}$` }
+        ]
+      : [
+          { value: yValue, isCorrect: true, reason: '' },
+          { value: xValue, isCorrect: false,
+            reason: `$${xValue}$ is the value of $x$ in the solution, not the value of $y$` },
+          { value: signFlipY, isCorrect: false,
+            reason: `$${signFlipY}$ comes from moving $-${absConst}$ to the other side of $${distM}x - ${absConst} = ${m3}x$ without changing its sign, which gives $x = ${-xValue}$ and then $y = ${m}(${-xValue}) - ${absB} = ${signFlipY}$` },
+          { value: noInterceptY, isCorrect: false,
+            reason: `$${noInterceptY}$ is $${m}(${xValue})$, which leaves out the $-${absB}$ when substituting $x = ${xValue}$ into the first equation` }
+        ];
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: `$${opt.value}$`,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 5: Explanation — substitute line 1 into line 2, all integer, all
-    // math wrapped in balanced $...$.
-    const distM = m2 * m;                 // coefficient of x from m2*(m*x)
-    const constTerm = m2 * b;             // m2*b  (negative)
-    const constSign = constTerm >= 0 ? '+' : '-';
-    const absConst = Math.abs(constTerm);
-    const xCoeff = distM - m3;            // (m2*m - m3), nonzero by guard
-    const rhsForX = -constTerm;           // move constant to the right side
+    let solution = `Substitute $${m}x - ${absB}$ for $y$ in the second equation: $${m2}(${m}x - ${absB}) = ${m3}x$. Distributing $${m2}$ gives $${distM}x - ${absConst} = ${m3}x$. Subtracting $${m3}x$ from both sides and adding $${absConst}$ to both sides gives $${coef(xCoeff)}x = ${absConst}$`;
+    solution += xCoeff === 1 ? '.' : `, so $x = ${xValue}$.`;
+    solution += askX
+      ? ` Check: the first equation gives $y = ${m}(${xValue}) - ${absB} = ${yValue}$, and $${m2}(${yValue}) = ${m2 * yValue}$ equals $${m3}(${xValue}) = ${m3 * xValue}$.`
+      : ` Substituting $x = ${xValue}$ into the first equation gives $y = ${m}(${xValue}) - ${absB} = ${yValue}$.`;
 
-    const explanation = `Substitute the expression for $y$ from the first equation into the second.\n\nStart with $${m2}y = ${m3}x$ and replace $y$ with $${m}x ${bSign} ${absB}$:\n\n$${m2}(${m}x ${bSign} ${absB}) = ${m3}x$\n\nDistribute $${m2}$: $${distM}x ${constSign} ${absConst} = ${m3}x$.\n\nCollect the $x$ terms on one side: $${xCoeff}x = ${rhsForX}$, so $x = ${xValue}$.\n\nSubstitute $x = ${xValue}$ back into the first equation: $y = ${m}(${xValue}) ${bSign} ${absB} = ${yValue}$.\n\nSo the correct choice is $${correctLetter}$: $y = ${yValue}$.`;
+    const explanation = `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 6: Return question data
     return {
       questionText: questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: yValue.toString(),
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
