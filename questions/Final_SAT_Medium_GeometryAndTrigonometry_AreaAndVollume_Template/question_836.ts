@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 836
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [side X: 12 (double-digit), ratio: 2]
  * - Difficulty factors: [Perimeter scaling, proportional reasoning]
@@ -13,6 +13,26 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None]
  */
 
+// Fixed (Q1307): the explanation wrote "\\times" with four backslashes in the file, so a stray
+// backslash showed, and its $ signs were unpaired, so math and prose ran together; reasons used
+// "incorrect;" and named no values; two wrong choices were side length minus 2 ("not related")
+// and plus 2, which are not real slips, and halving could give a decimal like 8.5; every draw
+// asked for the side length. Now it asks for the side length or the area of square Y, the ratio
+// is 2, 3 or 5, every value is typeset, and each wrong choice is a real slip with a reason that
+// names its value.
+
+const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
+// The side of square X is a multiple of the ratio, so "divided by the ratio" stays a whole number.
+// Ratio 4 is left out: then 4 times the side of X (the perimeter of X) equals the correct side of Y.
+const PLANS = [
+  { k: 2, sides: [10, 12, 14, 16, 18, 20] },
+  { k: 3, sides: [12, 15, 18] },
+  { k: 5, sides: [10, 15, 20] }
+];
+
+type Opt = { val: number; isCorrect: boolean; reason: string };
+
 export const generator_836 = {
   metadata: {
     id: "836",
@@ -21,50 +41,77 @@ export const generator_836 = {
     skill: "Area And Vollume",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    const sideX = getRandomInt(10, 20); // Double-digit like 12
-    const ratio = getRandomInt(2, 4); // Perimeter ratio
-    
-    // STEP 2: Calculate derived values
+    // STEP 1: Random values.
+    const plan = getRandomElement(PLANS);
+    const k = plan.k;
+    const sideX = getRandomElement(plan.sides);
+    const askArea = getRandomInt(0, 1) === 1;
+
+    // STEP 2: Derived values.
     const perimeterX = 4 * sideX;
-    const perimeterY = ratio * perimeterX;
-    const sideY = perimeterY / 4; // = ratio * sideX
-    
-    // STEP 3: Create options with tracking
-    const correctText = sideY.toString();
-    
-    // Distractors
-    const distractorA = (sideX / 2).toString(); // Halved
-    const distractorB = (sideX - 2).toString(); // Unrelated
-    const distractorC = (sideX + 2).toString(); // Added 2
-    
-    const optionsData = [
-      { text: distractorA, isCorrect: false },
-      { text: distractorB, isCorrect: false },
-      { text: distractorC, isCorrect: false },
-      { text: correctText, isCorrect: true }
-    ];
-    
-    // STEP 4: Shuffle and assign letters
+    const perimeterY = k * perimeterX;
+    const sideY = perimeterY / 4; // = k * sideX
+    const areaY = sideY * sideY;
+    const areaX = sideX * sideX;
+
+    const findSide =
+      `The perimeter of square X is $4 \\cdot ${sideX} = ${perimeterX}$ centimeters, so the perimeter of square Y is $${k} \\cdot ${perimeterX} = ${perimeterY}$ centimeters. ` +
+      `A square has $4$ sides of equal length, so each side of square Y is $\\frac{${perimeterY}}{4} = ${sideY}$ centimeters.`;
+
+    let optionsData: Opt[];
+    let ask: string;
+    let solution: string;
+
+    if (!askArea) {
+      ask = `What is the side length, in centimeters, of square Y?`;
+      solution = findSide;
+      optionsData = [
+        { val: sideY, isCorrect: true, reason: '' },
+        { val: perimeterY, isCorrect: false,
+          reason: `$${fmt(perimeterY)}$ is the perimeter of square Y, not the length of one of its sides` },
+        { val: perimeterX, isCorrect: false,
+          reason: `$${perimeterX}$ is the perimeter of square X, $4 \\cdot ${sideX}$, not the side length of square Y` },
+        { val: sideX / k, isCorrect: false,
+          reason: `$${sideX / k}$ is $\\frac{${sideX}}{${k}}$, which divides the side length of square X by $${k}$ instead of multiplying it by $${k}$` }
+      ];
+    } else {
+      ask = `What is the area, in square centimeters, of square Y?`;
+      solution = findSide + ` So the area of square Y is $${sideY}^2 = ${fmt(areaY)}$ square centimeters.`;
+      const kAreaX = k * areaX; // multiplied the area of X by k, as if area scaled like perimeter
+      optionsData = [
+        { val: areaY, isCorrect: true, reason: '' },
+        { val: kAreaX, isCorrect: false,
+          reason: `$${fmt(kAreaX)}$ is $${k}$ times the area of square X, $${k} \\cdot ${sideX}^2$; but when the side length is multiplied by $${k}$, the area is multiplied by $${k}^2 = ${k * k}$` },
+        { val: sideY, isCorrect: false,
+          reason: `$${sideY}$ is the side length of square Y, not its area` },
+        { val: perimeterY, isCorrect: false,
+          reason: `$${fmt(perimeterY)}$ is the perimeter of square Y, not its area` }
+      ];
+    }
+
+    // The four values are distinct by construction for every plan; this redraw is a safety net.
+    if (new Set(optionsData.map(o => o.val)).size !== 4) return generator_836.generate();
+
+    // STEP 3: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
+      text: `$${fmt(opt.val)}$`,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
-    // STEP 5: Build explanation
-    const explanation = `Choice ${correctLetter} is correct. The perimeter of square X is $4 \\\\times ${sideX} = ${perimeterX}$ cm. The perimeter of square Y is ${ratio} times this, or ${perimeterY} cm. Therefore, each side of square Y is ${perimeterY} / 4 = ${sideY}$ cm. Alternatively, since perimeter scales linearly, the side length also scales by ${ratio}, giving ${sideX} \\\\times ${ratio} = ${sideY}$. Choice ${incorrectOptions[0].letter} is incorrect; this results from halving the side length instead of scaling by ${ratio}. Choice ${incorrectOptions[1].letter} is incorrect; this number is not related to the calculation. Choice ${incorrectOptions[2].letter} is incorrect; this results from adding 2 to the side length rather than multiplying by ${ratio}.`;
-    
+
+    const explanation =
+      `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
     return {
-      questionText: `Square X has a side length of $${sideX}$ centimeters. The perimeter of square Y is $${ratio}$ times the perimeter of square X. What is the length, in centimeters, of one side of square Y?`,
+      questionText: `Square X has a side length of ${sideX} centimeters. The perimeter of square Y is ${k} times the perimeter of square X. ${ask}`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
