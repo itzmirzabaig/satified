@@ -4,14 +4,41 @@ import type { QuestionData } from '../../study/types';
 /**
  * Question 963
  *
- * Two-way table (department x education level). Given the person works in
- * Human Resources, P(master's) = hrMasters / hrTotal. Distractors are other
- * plausible ratios (over the whole company, over all master's-degree holders,
- * and the HR share of the company). All four option values are guaranteed
- * pairwise-distinct via a bounded retry so no two rendered fractions collide.
+ * Two way table (department x highest education level). Given the person works
+ * in one department, find the probability of one education level.
+ *
+ * Fixed: the stem said "The table above", wrong choices had no reasons, the
+ * explanation showed "2/5 = 2/5" when the fraction was already reduced, and it
+ * always asked about Human Resources and master's degrees. Now the department
+ * pair, the given department and the asked level vary, each wrong choice is a
+ * real slip (wrong denominator, reversed condition, complement, department share)
+ * with a reason naming its values, and all four choices are distinct by value.
  */
 
-const gcd = (a: number, b: number): number => b === 0 ? a : gcd(b, a % b);
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+const frac = (n: number, d: number) => {
+  const g = gcd(n, d);
+  return `$\\frac{${n / g}}{${d / g}}$`;
+};
+
+const fracSteps = (n: number, d: number) => {
+  const g = gcd(n, d);
+  return g > 1 ? `$\\frac{${n}}{${d}} = \\frac{${n / g}}{${d / g}}$` : `$\\frac{${n}}{${d}}$`;
+};
+
+const DEPT_PAIRS: [string, string][] = [
+  ['Human Resources', 'Accounting'],
+  ['Marketing', 'Engineering'],
+  ['Sales', 'Research'],
+  ['Finance', 'Customer Service'],
+  ['Legal', 'Information Technology']
+];
+
+const LEVELS = [
+  { row: "Bachelor's degree", phrase: "a bachelor's degree" },
+  { row: "Master's degree", phrase: "a master's degree" }
+];
 
 export const generator_963 = {
   metadata: {
@@ -22,97 +49,99 @@ export const generator_963 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate values, redrawing until the four candidate option
-    // fractions are all numerically distinct (bounded retry).
-    let hrBachelors = 0, hrMasters = 0, acctBachelors = 0, acctMasters = 0;
-    let hrTotal = 0, acctTotal = 0, totalPeople = 0, totalMasters = 0;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const [deptA, deptB] = DEPT_PAIRS[getRandomInt(0, DEPT_PAIRS.length - 1)];
+      // counts[level][dept]
+      const counts = [
+        [getRandomInt(3, 9), getRandomInt(3, 9)],
+        [getRandomInt(2, 9), getRandomInt(2, 9)]
+      ];
+      const d = getRandomInt(0, 1); // given department
+      const l = getRandomInt(0, 1); // asked level
+      const deptName = d === 0 ? deptA : deptB;
+      const level = LEVELS[l];
+      const other = LEVELS[1 - l];
 
-    let tries = 0;
-    while (tries++ < 50) {
-      hrBachelors = getRandomInt(3, 6);
-      hrMasters = getRandomInt(2, 4);
-      acctBachelors = getRandomInt(2, 5);
-      acctMasters = getRandomInt(4, 8);
+      const cell = counts[l][d];
+      const otherCell = counts[1 - l][d];
+      const deptTotal = cell + otherCell;
+      const levelTotal = counts[l][0] + counts[l][1];
+      const total = counts[0][0] + counts[0][1] + counts[1][0] + counts[1][1];
 
-      hrTotal = hrBachelors + hrMasters;
-      acctTotal = acctBachelors + acctMasters;
-      totalPeople = hrTotal + acctTotal;
-      totalMasters = hrMasters + acctMasters;
-
-      // Candidate fraction values that will be rendered as options.
-      const vals = [
-        hrMasters / hrTotal,     // correct
-        hrMasters / totalPeople, // distractor: over whole company
-        hrMasters / totalMasters, // distractor: among all master's holders
-        hrTotal / totalPeople    // distractor: HR share of company
+      const pool = [
+        {
+          n: cell, dd: total,
+          reason: `${frac(cell, total)} is ${cell} divided by all ${total} people in both departments, which is the probability that a person chosen from the whole group works in ${deptName} and has ${level.phrase}, not the probability for a person already known to work in ${deptName}`
+        },
+        {
+          n: cell, dd: levelTotal,
+          reason: `${frac(cell, levelTotal)} is ${cell} divided by the ${levelTotal} people in both departments with ${level.phrase}, which reverses the condition and gives the probability that a person with ${level.phrase} works in ${deptName}`
+        },
+        {
+          n: otherCell, dd: deptTotal,
+          reason: `${frac(otherCell, deptTotal)} is the ${otherCell} people in ${deptName} with ${other.phrase} divided by the ${deptTotal} people in ${deptName}, which is the probability of the other level of education`
+        },
+        {
+          n: deptTotal, dd: total,
+          reason: `${frac(deptTotal, total)} is the ${deptTotal} people in ${deptName} divided by all ${total} people, which is the probability that the person works in ${deptName}, not the probability of the level of education`
+        }
       ];
 
-      let distinct = true;
-      for (let a = 0; a < vals.length && distinct; a++) {
-        for (let b = a + 1; b < vals.length; b++) {
-          if (Math.abs(vals[a] - vals[b]) < 1e-9) { distinct = false; break; }
-        }
+      const correctVal = cell / deptTotal;
+      const chosen: typeof pool = [];
+      const seen = [correctVal];
+      for (const p of shuffle(pool)) {
+        const v = p.n / p.dd;
+        if (seen.some(s => Math.abs(s - v) < 1e-9)) continue;
+        seen.push(v);
+        chosen.push(p);
+        if (chosen.length === 3) break;
       }
-      if (distinct) break;
-    }
+      if (chosen.length < 3) continue;
 
-    // STEP 2: Correct answer (conditional probability), simplified.
-    const numerator = hrMasters;
-    const denominator = hrTotal;
-    const g = gcd(numerator, denominator);
-    const simplifiedNum = numerator / g;
-    const simplifiedDen = denominator / g;
+      const correctText = frac(cell, deptTotal);
+      const optionsData = [
+        { text: correctText, isCorrect: true, reason: '' },
+        ...chosen.map(p => ({ text: frac(p.n, p.dd), isCorrect: false, reason: p.reason }))
+      ];
+      const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
+        ...opt,
+        letter: String.fromCharCode(65 + index)
+      }));
+      const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+      const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 3: Build table
-    const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 400px;">
+      const td = 'border: 1px solid currentColor; padding: 8px;';
+      const tableCode = `<table style="border-collapse: collapse; margin: 0 auto; text-align: center; background: transparent; width: 100%; max-width: 400px;">
   <thead>
     <tr>
-      <th style="border: 1px solid currentColor; padding: 8px;">Level of Education</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Human Resources</th>
-      <th style="border: 1px solid currentColor; padding: 8px;">Accounting</th>
+      <th style="${td}">Level of Education</th>
+      <th style="${td}">${deptA}</th>
+      <th style="${td}">${deptB}</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Bachelor's degree</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${hrBachelors}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${acctBachelors}</td>
+      <td style="${td}">${LEVELS[0].row}</td>
+      <td style="${td}">${counts[0][0]}</td>
+      <td style="${td}">${counts[0][1]}</td>
     </tr>
     <tr>
-      <td style="border: 1px solid currentColor; padding: 8px;">Master's degree</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${hrMasters}</td>
-      <td style="border: 1px solid currentColor; padding: 8px;">${acctMasters}</td>
+      <td style="${td}">${LEVELS[1].row}</td>
+      <td style="${td}">${counts[1][0]}</td>
+      <td style="${td}">${counts[1][1]}</td>
     </tr>
   </tbody>
 </table>`;
 
-    // STEP 4: Create options (each simplified for display).
-    const g2 = gcd(hrMasters, totalPeople);
-    const g3 = gcd(hrMasters, totalMasters);
-    const g4 = gcd(hrTotal, totalPeople);
-
-    const correctText = `$\\frac{${simplifiedNum}}{${simplifiedDen}}$`;
-
-    const optionsData = [
-      { text: `$\\frac{${hrMasters / g2}}{${totalPeople / g2}}$`, isCorrect: false },
-      { text: correctText, isCorrect: true },
-      { text: `$\\frac{${hrMasters / g3}}{${totalMasters / g3}}$`, isCorrect: false },
-      { text: `$\\frac{${hrTotal / g4}}{${totalPeople / g4}}$`, isCorrect: false }
-    ];
-
-    const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
-      ...opt,
-      letter: String.fromCharCode(65 + index)
-    }));
-
-    const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-
-    return {
-      questionText: "The table above shows the number of people who work in the Human Resources and Accounting departments of a company and the highest level of education they have completed. A person from one of these departments is to be chosen at random. If the person chosen works in the Human Resources department, what is the probability that the highest level of education the person completed is a master's degree?",
-      figureCode: tableCode,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. There are ${hrTotal} people in Human Resources. Of those, ${hrMasters} have a master's degree. Therefore, the probability is $\\frac{${hrMasters}}{${hrTotal}} = \\frac{${simplifiedNum}}{${simplifiedDen}}$.`
-    };
+      return {
+        questionText: `The table shows the number of people who work in the ${deptA} and ${deptB} departments of a company and the highest level of education they have completed. A person from one of these departments is to be chosen at random. If the person chosen works in the ${deptName} department, what is the probability that the highest level of education the person completed is ${level.phrase}?`,
+        figureCode: tableCode,
+        options: shuffledOptions.map(o => ({ text: o.text })),
+        correctAnswer: correctText,
+        explanation: `Choice ${correctOption.letter} is correct. Since the person is known to work in ${deptName}, only the ${deptName} column matters. That column has $${cell} + ${otherCell} = ${deptTotal}$ people, and ${cell} of them have ${level.phrase} as their highest level of education. Therefore, the probability is ${fracSteps(cell, deptTotal)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
+      };
+    }
+    throw new Error('question_963: could not draw distinct choices');
   }
 };
