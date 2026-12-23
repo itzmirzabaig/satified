@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 934
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [initial: $800, depreciation: 20% per year, years: 2, result: $512]
  * - Difficulty factors: [Compound depreciation over multiple years, successive percentage decrease]
@@ -19,7 +19,28 @@ import type { QuestionData } from '../../study/types';
  * (Q454/Q1225/Q1229/Q1239/Q1400/Q1410/Q1416/Q1421/Q932/Q933). The money()
  * helper's \\$ currency escape is the correct house form and is unchanged.
  * No question logic changed.
+ *
+ * FIXED (site Q1405 review): the explanation wrote \times in plain text
+ * (TeX outside math), each year's value was rounded to whole dollars but
+ * shown with "=" as if exact ($730 x 0.73 = $533), so the answer itself was
+ * a rounded value, and one wrong choice was just the midpoint of two other
+ * values with a vague reason. Now the values are drawn so every year's value
+ * is exact to the cent, the chain is typeset, and the wrong choices are real
+ * slips: flat (linear) depreciation, stopping one year early, and the total
+ * amount lost instead of the value left.
  */
+
+// Money from a whole number of cents. When any value in a draw has cents,
+// every amount in that draw is shown with two decimals so the choices match.
+let showCents = false;
+const money = (cents: number): string => {
+  const d = cents / 100;
+  return showCents
+    ? d.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : d.toLocaleString('en-US');
+};
+const textMoney = (cents: number) => `\\$${money(cents)}`;
+const mathMoney = (cents: number) => `\\$${money(cents).replace(/,/g, '{,}')}`;
 
 export const generator_934 = {
   metadata: {
@@ -29,46 +50,48 @@ export const generator_934 = {
     skill: "Percentages",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values
-    // Original: $800, 20%, 2 years -> $512
-    const initialValue = getRandomInt(6, 12) * 100; // $600-$1200
-    const depreciationRate = getRandomInt(15, 30);  // 15% to 30%
-    const years = getRandomInt(2, 3);               // 2 or 3 years
+    const item = getRandomElement([
+      { owner: 'A restaurant owner', thing: 'stove', verb: 'installed', when: 'installed' },
+      { owner: 'A bakery owner', thing: 'mixer', verb: 'bought', when: 'bought' },
+      { owner: 'A print shop owner', thing: 'printer', verb: 'bought', when: 'bought' },
+      { owner: 'A café owner', thing: 'espresso machine', verb: 'installed', when: 'installed' },
+    ]);
 
-    // Retention factor. Keep an exact 2-decimal display string (depreciationRate
-    // is an integer, so (100 - rate)/100 has at most 2 decimals) and avoid
-    // printing the raw float, which would show artifacts like 0.8200000000000001.
-    const retentionRate = (100 - depreciationRate) / 100;
-    const retentionStr = retentionRate.toFixed(2); // e.g. "0.82"
-
-    // STEP 2: Calculate correct answer (compound depreciation).
-    // Round each year's value the way a student would, so the printed
-    // step-by-step chain matches the final answer exactly.
-    const afterYear1 = Math.round(initialValue * retentionRate);
-    const afterYear2 = Math.round(afterYear1 * retentionRate);
-    const afterYear3 = Math.round(afterYear2 * retentionRate);
-    const finalValue = years === 2 ? afterYear2 : afterYear3;
-
-    // STEP 3: Create distractors (all verified distinct and positive across the
-    // full range 600..1200 x 15..30 x {2,3} by exhaustive check).
-    // A: Linear depreciation (flat amount per year).
-    const yearlyDepreciation = Math.round(initialValue * (depreciationRate / 100));
-    const distractorA = initialValue - yearlyDepreciation * years;
-    // D: Value after just 1 year.
-    const distractorD = afterYear1;
-    // C: Halfway between the linear result and the correct compound result.
-    const distractorC = Math.round((distractorA + finalValue) / 2);
-
-    const money = (n: number) => `\\$${n.toLocaleString('en-US')}`;
-    const correctText = money(finalValue);
+    // Draw until every year's value is an exact number of cents and all four
+    // choices are distinct.
+    let initial = 0, rate = 0, years = 0;
+    let values: number[] = [];
+    let linear = 0, early = 0, loss = 0;
+    for (let tries = 0; tries < 500; tries++) {
+      initial = getRandomInt(6, 15) * 100;
+      rate = getRandomInt(10, 30);
+      years = getRandomInt(2, 3);
+      values = [initial * 100];
+      let exact = true;
+      for (let k = 1; k <= years; k++) {
+        const c = (initial * 100 * Math.pow(100 - rate, k)) / Math.pow(100, k);
+        if (Math.abs(c - Math.round(c)) > 1e-6) exact = false;
+        values.push(Math.round(c));
+      }
+      if (!exact) continue;
+      linear = initial * 100 - years * initial * rate; // flat r% of the original every year, in cents
+      early = values[years - 1];                       // one year too few
+      loss = initial * 100 - values[years];            // total amount lost
+      const set = new Set([values[years], linear, early, loss]);
+      if (set.size === 4 && loss > 0) break;
+    }
+    const finalCents = values[years];
+    showCents = [...values, linear, early, loss, initial * rate].some(c => c % 100 !== 0);
+    const keep = 100 - rate;
+    const keepStr = (keep / 100).toFixed(2);
 
     const optionsData = [
-      { text: money(distractorA), isCorrect: false, reason: `results from linear depreciation (a flat ${money(yearlyDepreciation)} per year) rather than a percentage of the remaining value` },
-      { text: money(finalValue), isCorrect: true },
-      { text: money(distractorC), isCorrect: false, reason: "does not correctly apply the depreciation for every year" },
-      { text: money(distractorD), isCorrect: false, reason: "is the value after only 1 year" }
+      { text: textMoney(finalCents), isCorrect: true, reason: '' },
+      { text: textMoney(linear), isCorrect: false, reason: `${textMoney(linear)} results from subtracting the same ${rate}% of the original value, ${textMoney(initial * rate)}, every year, instead of ${rate}% of the previous year's value` },
+      { text: textMoney(early), isCorrect: false, reason: `${textMoney(early)} is the estimated value after only ${years - 1} ${years - 1 === 1 ? 'year' : 'years'}, not ${years} years` },
+      { text: textMoney(loss), isCorrect: false, reason: `${textMoney(loss)} is the total amount the value decreased over ${years} years, not the value that remains` },
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -79,19 +102,18 @@ export const generator_934 = {
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
 
-    // Build the year-by-year explanation chain from the same live values.
-    let chain = `After the first year, the value is ${money(initialValue)} \\times ${retentionStr} = ${money(afterYear1)}. After the second year, ${money(afterYear1)} \\times ${retentionStr} = ${money(afterYear2)}`;
-    if (years === 3) {
-      chain += `. After the third year, ${money(afterYear2)} \\times ${retentionStr} = ${money(afterYear3)}`;
+    const ordinals = ['first', 'second', 'third'];
+    const chain = [];
+    for (let k = 1; k <= years; k++) {
+      chain.push(`After the ${ordinals[k - 1]} year, the value is $${mathMoney(values[k - 1])} \\times ${keepStr} = ${mathMoney(values[k])}$.`);
     }
 
-    // STEP 4: Return question data
     return {
-      questionText: `A restaurant owner installed a new stove. At the time of installation, the stove had a value of ${money(initialValue)}. The owner estimates that each year the value of the stove will depreciate by ${depreciationRate}% of the previous year's estimated value. What is the estimated value of the stove exactly ${years} years after it was installed?`,
+      questionText: `${item.owner} ${item.verb} a new ${item.thing}. At the time it was ${item.when}, the ${item.thing} had a value of \\$${initial.toLocaleString('en-US')}. The owner estimates that each year the value of the ${item.thing} will depreciate by ${rate}% of the previous year's estimated value. What is the estimated value of the ${item.thing} exactly ${years} years after it was ${item.when}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. Because the stove keeps ${100 - depreciationRate}% of its value each year, its value is multiplied by ${retentionStr} annually. ${chain}. So the value after ${years} years is ${money(finalValue)}. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: textMoney(finalCents),
+      explanation: `Choice ${correctOption.letter} is correct. Losing ${rate}% each year means the ${item.thing} keeps ${keep}% of the previous year's value, so each year the value is multiplied by ${keepStr}. ${chain.join(' ')} This is the same as $${mathMoney(initial * 100)}(${keepStr})^{${years}} = ${mathMoney(finalCents)}$, so the estimated value after ${years} years is ${textMoney(finalCents)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
