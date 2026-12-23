@@ -22,77 +22,65 @@ export const generator_864 = {
     difficulty: "Medium"
   },
   
+  // Fixed (Q1335): wrong choices used "incorrect;" with reasons that named no values; the
+  // explanation called the squared distance "the distance"; and the center was always in the
+  // second quadrant (negative x, positive y). Now the center's signs vary, the explanation names
+  // r^2 as the square of the distance, and each wrong choice is a real slip (radius not squared,
+  // signs of the center not switched, or both) whose reason names its values.
   generate: (): QuestionData => {
-    // STEP 1: Generate center coordinates (similar range: -10 to 10)
-    const h = getRandomInt(-8, -2); // Negative x-center (like -4)
-    const k = getRandomInt(2, 8);   // Positive y-center (like 5)
-    
-    // STEP 2: Generate a point on the circle such that radius² is a perfect square
-    // Use Pythagorean triples or easy combinations: 3-4-5, 5-12-13, 6-8-10, etc.
-    const triples = [
-      { a: 3, b: 4, c: 25 },   // 3² + 4² = 25
-      { a: 6, b: 8, c: 100 },  // 6² + 8² = 100
-      { a: 5, b: 12, c: 169 }, // 5² + 12² = 169
-      { a: 8, b: 15, c: 289 }, // 8² + 15² = 289
-      { a: 4, b: 3, c: 25 }    // 4² + 3² = 25
-    ];
-    
-    const triple = getRandomElement(triples);
-    const dx = triple.a * (Math.random() > 0.5 ? 1 : -1); // Random direction
-    const dy = triple.b * (Math.random() > 0.5 ? 1 : -1); // Random direction
-    
+    // STEP 1: Center with nonzero coordinates of either sign (magnitudes 2 to 8, as in the original)
+    const sign = () => (getRandomInt(0, 1) === 1 ? 1 : -1);
+    const h = sign() * getRandomInt(2, 8);
+    const k = sign() * getRandomInt(2, 8);
+
+    // STEP 2: A point on the circle at a Pythagorean offset, so r^2 is a perfect square
+    const triple = getRandomElement([
+      { a: 3, b: 4, c: 5 },
+      { a: 6, b: 8, c: 10 },
+      { a: 5, b: 12, c: 13 },
+      { a: 8, b: 15, c: 17 },
+    ]);
+    const swap = getRandomInt(0, 1) === 1;
+    const dx = (swap ? triple.b : triple.a) * sign();
+    const dy = (swap ? triple.a : triple.b) * sign();
     const pointX = h + dx;
     const pointY = k + dy;
-    const rSquared = triple.c;
-    const r = Math.sqrt(rSquared);
-    
-    // STEP 3: Create equation strings with proper sign handling
-    const formatCenter = (val: number): string => {
-      if (val >= 0) return `-${val}`;
-      return `+${Math.abs(val)}`;
-    };
-    
-    const formatCenterWrong = (val: number): string => {
-      if (val >= 0) return `+${val}`;
-      return `-${Math.abs(val)}`;
-    };
-    
-    // Correct: (x - h)² + (y - k)² = r²
-    const correctEquation = `$(x ${formatCenter(h)})^2 + (y ${formatCenter(k)})^2 = ${rSquared}$`;
-    
-    // Distractor A: Wrong signs for center, wrong radius (not squared)
-    const optionA = `$(x ${formatCenterWrong(h)})^2 + (y ${formatCenterWrong(k)})^2 = ${r}$`;
-    
-    // Distractor B: Correct signs, but radius not squared
-    const optionB = `$(x ${formatCenter(h)})^2 + (y ${formatCenter(k)})^2 = ${r}$`;
-    
-    // Distractor C: Wrong signs for center, but correct radius squared
-    const optionC = `$(x ${formatCenterWrong(h)})^2 + (y ${formatCenterWrong(k)})^2 = ${rSquared}$`;
-    
+    const r = triple.c;
+    const rSquared = r * r;
+
+    // STEP 3: Equation strings. (x - h) becomes "x + 4" when h = -4 and "x - 4" when h = 4.
+    const term = (v: string, c: number) => (c > 0 ? `(${v} - ${c})` : `(${v} + ${-c})`);
+    const eq = (cx: number, cy: number, rhs: number) => `$${term('x', cx)}^2 + ${term('y', cy)}^2 = ${rhs}$`;
+    const par = (n: number) => (n < 0 ? `(${n})` : `${n}`);
+
     const optionsData = [
-      { text: optionA, isCorrect: false, reason: "This has the wrong center signs and uses radius instead of radius squared" },
-      { text: optionB, isCorrect: false, reason: "This uses the radius instead of radius squared" },
-      { text: optionC, isCorrect: false, reason: "This has the wrong center signs" },
-      { text: correctEquation, isCorrect: true }
+      { text: eq(h, k, rSquared), isCorrect: true, reason: '' },
+      { text: eq(h, k, r), isCorrect: false,
+        reason: `this equation has the correct center, but it sets the sum equal to $${r}$, the radius, instead of $${rSquared}$, the square of the radius` },
+      { text: eq(-h, -k, rSquared), isCorrect: false,
+        reason: `this equation represents a circle with center $(${-h}, ${-k})$, not $(${h}, ${k})$, which comes from keeping the signs of the center's coordinates inside the parentheses instead of switching them` },
+      { text: eq(-h, -k, r), isCorrect: false,
+        reason: `this equation represents a circle with center $(${-h}, ${-k})$ and radius $\\sqrt{${r}}$, which comes from keeping the signs of the center's coordinates and using the radius, $${r}$, instead of its square, $${rSquared}$` },
     ];
-    
+
     // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    
+
+    const solution = `An equation of a circle in the $xy$-plane with center $(h, k)$ and radius $r$ is $(x - h)^2 + (y - k)^2 = r^2$. The center is $(${h}, ${k})$, so $h = ${h}$ and $k = ${k}$. Since the point $(${pointX}, ${pointY})$ lies on the circle, $r^2$ is the square of the distance from the center to this point: $r^2 = (${pointX} - ${par(h)})^2 + (${pointY} - ${par(k)})^2 = ${par(dx)}^2 + ${par(dy)}^2 = ${dx * dx} + ${dy * dy} = ${rSquared}$. Substituting gives $(x - ${par(h)})^2 + (y - ${par(k)})^2 = ${rSquared}$${h < 0 || k < 0 ? `, which is ${eq(h, k, rSquared)}` : ''}.`;
+
     // STEP 5: Return question data
     return {
-      questionText: `A circle in the $xy$-plane has its center at $(${h}, ${k})$ and the point $(${pointX}, ${pointY})$ lies on the circle. Which equation represents this circle?`,
+      questionText: `A circle in the $xy$-plane has its center at $(${h}, ${k})$, and the point $(${pointX}, ${pointY})$ lies on the circle. Which equation represents this circle?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEquation,
-      explanation: `Choice ${correctLetter} is correct. The standard equation is $(x - h)^2 + (y - k)^2 = r^2$. The center is $(${h}, ${k})$, so $h = ${h}$ and $k = ${k}$. To find $r^2$, calculate the distance from the center to the point $(${pointX}, ${pointY})$: $(${pointX} - (${h}))^2 + (${pointY} - ${k})^2 = (${dx})^2 + (${dy})^2 = ${dx * dx} + ${dy * dy} = ${rSquared}$. Therefore, the equation is $(x ${formatCenter(h)})^2 + (y ${formatCenter(k)})^2 = ${rSquared}$. Choice ${incorrectOptions[0].letter} is incorrect; ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect; ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect; ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${solution} ` +
+        incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')
     };
   }
 };
