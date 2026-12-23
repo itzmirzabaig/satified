@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 999
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [x: 0-10, y: 1-10, slope: ~-0.9, intercept: ~9.4]
  * - Difficulty factors: [Identifying linear model from negative trend scatterplot]
@@ -22,103 +22,84 @@ export const generator_999 = {
     skill: "Two Variable Data Models And Scatterplots",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate parameters
-    const slope = -1 * getRandomInt(7, 11) / 10; // -0.7 to -1.1
-    const intercept = getRandomInt(8, 11);
-    
-    // STEP 2: Generate points
-    const points = [
-      { x: 0, y: Math.round(intercept + getRandomInt(-1, 2)) },
-      { x: 1, y: Math.round(intercept + slope * 1 + getRandomInt(-2, 2)) },
-      { x: 2, y: Math.round(intercept + slope * 2 + getRandomInt(-2, 2)) },
-      { x: 3, y: Math.round(intercept + slope * 3 + getRandomInt(-2, 3)) },
-      { x: 5, y: Math.round(intercept + slope * 5 + getRandomInt(-2, 3)) },
-      { x: 5.5, y: Math.round(intercept + slope * 5.5 + getRandomInt(-2, 2)) },
-      { x: 6.5, y: Math.round(intercept + slope * 6.5 + getRandomInt(-2, 2)) },
-      { x: 7.5, y: Math.round(intercept + slope * 7.5 + getRandomInt(-2, 2)) },
-      { x: 9, y: Math.round(intercept + slope * 9 + getRandomInt(-1, 2)) },
-      { x: 10, y: Math.round(intercept + slope * 10 + getRandomInt(-1, 2)) }
-    ];
-    
-    // Calculate viewBox bounds
-    const xMin = -1;
-    const xMax = 11;
-    const yMin = 0;
-    const yMax = 12;
+    // Before: the line of best fit could end below the x-axis (intercept 8 with slope -1.1
+    // reaches -3 at x = 10), dots could land above the top of the grid (13 on an axis that
+    // stopped at 12) or below 0, a slope of -1 printed as "1.0x", the explanation never worked
+    // out the slope, and one reason only said the numbers were "in the wrong positions".
+    // Now: the line runs from (0, b) to the grid point (10, b - k) and stays on the grid, the
+    // dots scatter evenly on both sides of it inside the grid, a slope of -1 prints as "x",
+    // and the explanation computes the slope from those two points.
+    const XMAX = 10, YMAX = 14;
+    const k = getRandomInt(5, 10);                 // the line falls k units from x = 0 to x = 10 (slope -0.5 to -1)
+    const b = getRandomInt(Math.max(8, k + 2), 12); // y-intercept; b - k >= 2 keeps the line and every dot above the x-axis
+    const end = b - k;
+    const sStr = String(k / 10);                    // 0.7 ... 1.1, and 1 rather than 1.0
+    const sx_ = k === 10 ? 'x' : `${sStr}x`;        // never print 1x or 1.0x
 
-    // STEP 3: Build SVG scatterplot with a correctly-sloped (negative) best-fit line.
-    const W = 400, H = 300, P = 40;
-    const mx = (x: number) => P + (x - xMin) / (xMax - xMin) * (W - 2 * P);
-    const my = (y: number) => H - P - (y - yMin) / (yMax - yMin) * (H - 2 * P);
+    // Data points at x = 1 ... 10, offsets in +/- pairs so the dots sit on both sides of the line.
+    const mags = [0, 0, 0, 0, 0].map(() => [0.5, 1, 1.5][getRandomInt(0, 2)]);
+    const offsets = shuffle([...mags, ...mags.map(m => -m)]);
+    const points = offsets.map((o, i) => ({ x: i + 1, y: b - (k / 10) * (i + 1) + o }));
 
-    // Axes + grid
-    let gridSvg = '';
-    if (yMin <= 0 && yMax >= 0) gridSvg += `<line x1="${P}" y1="${my(0)}" x2="${W - P}" y2="${my(0)}" stroke="currentColor" stroke-width="1.5"/>`;
-    if (xMin <= 0 && xMax >= 0) gridSvg += `<line x1="${mx(0)}" y1="${P}" x2="${mx(0)}" y2="${H - P}" stroke="currentColor" stroke-width="1.5"/>`;
-    for (let x = Math.ceil(xMin); x <= Math.floor(xMax); x++) {
-      if (x === 0) continue;
-      gridSvg += `<line x1="${mx(x)}" y1="${P}" x2="${mx(x)}" y2="${H - P}" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>`;
-      gridSvg += `<text x="${mx(x)}" y="${my(0) + 14}" text-anchor="middle" font-size="9" fill="currentColor">${x}</text>`;
+    // SVG drawn to true proportions
+    const W = 440, H = 380, L = 44, R = 16, T = 16, Bm = 40;
+    const sx = (x: number) => L + (x / XMAX) * (W - L - R);
+    const sy = (y: number) => H - Bm - (y / YMAX) * (H - T - Bm);
+    let grid = '';
+    for (let v = 0; v <= XMAX; v++) {
+      grid += `<line x1="${sx(v)}" y1="${sy(0)}" x2="${sx(v)}" y2="${sy(YMAX)}" stroke="currentColor" stroke-width="0.6" opacity="0.3"/>`;
+      grid += `<text x="${sx(v)}" y="${sy(0) + 16}" text-anchor="middle" font-size="11" fill="currentColor">${v}</text>`;
     }
-    for (let y = Math.ceil(yMin); y <= Math.floor(yMax); y += 2) {
-      if (y === 0) continue;
-      gridSvg += `<line x1="${P}" y1="${my(y)}" x2="${W - P}" y2="${my(y)}" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>`;
-      gridSvg += `<text x="${mx(0) - 8}" y="${my(y) + 3}" text-anchor="end" font-size="9" fill="currentColor">${y}</text>`;
+    for (let v = 0; v <= YMAX; v++) {
+      const op = v % 2 === 0 ? 0.3 : 0.12;
+      grid += `<line x1="${sx(0)}" y1="${sy(v)}" x2="${sx(XMAX)}" y2="${sy(v)}" stroke="currentColor" stroke-width="0.6" opacity="${op}"/>`;
+      if (v % 2 === 0) {
+        grid += `<text x="${sx(0) - 7}" y="${sy(v) + 4}" text-anchor="end" font-size="11" fill="currentColor">${v}</text>`;
+      }
     }
+    const lineSVG = `<line x1="${sx(0)}" y1="${sy(b)}" x2="${sx(XMAX)}" y2="${sy(end)}" stroke="currentColor" stroke-width="2"/>`;
+    const dots = points.map(p => `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="3.6" fill="currentColor"/>`).join('');
 
-    // Line of best fit: y = intercept + slope*x. Draw between the data x-range
-    // (0..10) so both endpoints stay on-screen for the negative slope.
-    const lineX0 = 0, lineX1 = 10;
-    const lineSvg = `<line x1="${mx(lineX0)}" y1="${my(intercept + slope * lineX0)}" x2="${mx(lineX1)}" y2="${my(intercept + slope * lineX1)}" stroke="currentColor" stroke-width="2"/>`;
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;">
+<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:sans-serif;" role="img" aria-label="Scatterplot of y against x with a decreasing line of best fit">
+${grid}
+<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(XMAX)}" y2="${sy(0)}" stroke="currentColor" stroke-width="1.5"/>
+<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(0)}" y2="${sy(YMAX)}" stroke="currentColor" stroke-width="1.5"/>
+<text x="${sx(XMAX)}" y="${sy(0) + 32}" text-anchor="end" font-size="13" font-style="italic" fill="currentColor">x</text>
+<text x="${sx(0) - 30}" y="${sy(YMAX) + 4}" font-size="13" font-style="italic" fill="currentColor">y</text>
+${dots}
+${lineSVG}
+</svg>
+</div>`;
 
-    // Scatter points (blue dots) — the actual data.
-    const dotsSvg = points.map(p => `<circle cx="${mx(p.x)}" cy="${my(p.y)}" r="4" fill="#3b82f6"/>`).join('');
+    const correctEquation = `y = ${b} - ${sx_}`;
+    const wrongSignEquation = `y = ${b} + ${sx_}`;
+    const swappedEquation = `y = ${sStr} + ${b}x`;
+    const swappedNegEquation = `y = ${sStr} - ${b}x`;
 
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="transparent"/>${gridSvg}${lineSvg}${dotsSvg}</svg></div>`;
-
-    // STEP 4: Create options
-    const absSlope = Math.abs(slope).toFixed(1);
-    const correctEquation = `y = ${intercept} - ${absSlope}x`;
-    const swappedEquation = `y = ${absSlope} + ${intercept}x`;
-    const swappedNegEquation = `y = ${absSlope} - ${intercept}x`;
-    const wrongSignEquation = `y = ${intercept} + ${absSlope}x`;
-    
     const optionsData = [
-      { text: swappedEquation, isCorrect: false },
-      { text: swappedNegEquation, isCorrect: false },
-      { text: wrongSignEquation, isCorrect: false },
-      { text: correctEquation, isCorrect: true }
+      { text: correctEquation, isCorrect: true, reason: '' },
+      { text: wrongSignEquation, isCorrect: false, reason: `$${wrongSignEquation}$ has the correct $y$-intercept but a positive slope of ${sStr}, so its line rises as $x$ increases while the data fall` },
+      { text: swappedEquation, isCorrect: false, reason: `$${swappedEquation}$ swaps the slope and the $y$-intercept: its line would start near $y = ${sStr}$ and rise ${b} units for each unit increase in $x$, while the data start near $y = ${b}$ and fall` },
+      { text: swappedNegEquation, isCorrect: false, reason: `$${swappedNegEquation}$ uses ${b} as the slope and ${sStr} as the $y$-intercept, so its line would start near $y = ${sStr}$ and drop ${b} units for each unit increase in $x$, far below the data` }
     ];
-    
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Key each distractor's reason to its exact equation string (not its
-    // shuffled position) so every description matches the option it names.
-    const reasonFor = (text: string): string => {
-      if (text === wrongSignEquation) return "uses the correct numbers but a positive slope, so it shows an increasing trend";
-      if (text === swappedEquation) return "swaps the slope and intercept, giving a large positive slope";
-      if (text === swappedNegEquation) return "swaps the slope and intercept and keeps the numbers in the wrong positions";
-      return "does not match the data";
-    };
-    const distractorNotes = shuffledOptions
-      .filter(opt => !opt.isCorrect)
-      .map(opt => `Choice ${opt.letter} is incorrect because it ${reasonFor(opt.text)}.`)
-      .join(' ');
+    const explanation = `Choice ${correctOption.letter} is correct. The data fall as $x$ increases, so a linear model for them has a negative slope. The line of best fit crosses the $y$-axis at $(0, ${b})$, so the $y$-intercept is ${b}, and it passes through the grid point $(10, ${end})$. Its slope is the change in $y$ divided by the change in $x$, which is 10: $\\frac{${end} - ${b}}{10} = \\frac{-${k}}{10} = -${sStr}$. So the model is $${correctEquation}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
-      questionText: "The scatterplot shows the relationship between two variables, $x$ and $y$. Which of the following equations is the most appropriate linear model for the data shown?",
-      figureCode: mafsCode,
+      questionText: "The scatterplot shows the relationship between two variables, $x$ and $y$, and a line of best fit for the data. Which of the following equations is the most appropriate linear model for the data shown?",
+      figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctEquation,
-      explanation: `Choice ${correctLetter} is correct. The data show a decreasing (negative) trend, so the slope must be negative, and the line meets the $y$-axis near $y = ${intercept}$. The model $y = ${intercept} - ${absSlope}x$ has a $y$-intercept of ${intercept} and a slope of $-${absSlope}$, matching both features. ${distractorNotes}`
+      correctAnswer: correctOption.text,
+      explanation
     };
   }
 };
