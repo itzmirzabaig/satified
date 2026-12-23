@@ -4,24 +4,22 @@ import type { QuestionData } from '../../study/types';
 /**
  * Question 972
  *
- * ORIGINAL ANALYSIS:
- * - Number ranges: [furlongs, yards/furlong, feet/yard]
- * - Difficulty factors: [Two-step conversion, large number result]
- * - Distractor patterns: [subtraction combo, addition combo, divide instead of multiply]
- * - Constraints: [Must multiply through both conversion factors]
- * - Question type: [Text -> Multiple Choice Text]
- * - Figure generation: [None]
+ * Two step unit conversion: furlongs to yards to feet, with the real factors
+ * 1 furlong = 220 yards and 1 yard = 3 feet.
  *
- * REPAIR NOTES:
- * - Distractor "reason" strings were plain double-quoted strings containing
- *   `$${feetPerYard}$`, so the interpolation was emitted literally
- *   (TEMPLATE_LEFTOVER) and its three `$` produced an odd dollar count
- *   (TEX_UNBALANCED). Reasons are now backticked template literals with live
- *   values, and the divide-distractor amount is described in prose.
- * - Added a bounded retry that resamples the inputs until all four option
- *   values are pairwise distinct (guards the small subtraction/addition
- *   distractors from colliding).
+ * Fixed: the conversion factors were random ("1 furlong = 232 yards", "1 yard =
+ * 5 feet"), which are false; one wrong choice was a floored division shown as
+ * if exact (66,584 / 3 shown as 22,194); the other wrong choices were
+ * arbitrary combinations (furlongs minus yards minus feet, furlongs plus part
+ * of a conversion); reasons named no values; numbers of 1,000+ in math had
+ * bare commas. Now the factors are the real ones, the number of furlongs is a
+ * multiple of 3 so every value is exact, and the wrong choices are real slips
+ * drawn from a pool (stopping at yards, skipping the yards step, dividing by 3,
+ * adding the factors) with reasons naming their values.
  */
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+const fmtMath = (n: number) => fmt(n).replace(/,/g, '{,}');
 
 export const generator_972 = {
   metadata: {
@@ -33,50 +31,51 @@ export const generator_972 = {
   },
 
   generate: (): QuestionData => {
-    let furlongs = 0, yardsPerFurlong = 0, feetPerYard = 0;
-    let totalYards = 0, totalFeet = 0;
-    let distractorA = 0, distractorB = 0, distractorC = 0;
+    const yardsPerFurlong = 220;
+    const feetPerYard = 3;
+    const furlongs = getRandomInt(67, 166) * 3; // 201 to 498, a multiple of 3
 
-    // Bounded retry: guarantee four distinct option values.
-    let tries = 0;
-    do {
-      furlongs = getRandomInt(200, 500);
-      yardsPerFurlong = getRandomInt(180, 250);
-      feetPerYard = getRandomInt(2, 5);
+    const totalYards = furlongs * yardsPerFurlong;
+    const totalFeet = totalYards * feetPerYard;
 
-      totalYards = furlongs * yardsPerFurlong;
-      totalFeet = totalYards * feetPerYard;
-
-      distractorA = Math.abs(furlongs - yardsPerFurlong - feetPerYard); // subtracts the values
-      distractorB = furlongs + Math.floor(yardsPerFurlong / feetPerYard); // adds a partial conversion
-      distractorC = Math.floor(totalYards / feetPerYard); // divides by feet/yard instead of multiplying
-    } while (
-      tries++ < 50 &&
-      new Set([distractorA, distractorB, distractorC, totalFeet]).size !== 4
-    );
+    const pool = [
+      {
+        value: totalYards,
+        reason: `${fmt(totalYards)} is the number of yards, $${furlongs} \\cdot ${yardsPerFurlong}$; the yards still need to be multiplied by $${feetPerYard}$ to get feet`
+      },
+      {
+        value: furlongs * feetPerYard,
+        reason: `${fmt(furlongs * feetPerYard)} is $${furlongs} \\cdot ${feetPerYard}$, which skips the step of converting furlongs to yards`
+      },
+      {
+        value: totalYards / feetPerYard,
+        reason: `${fmt(totalYards / feetPerYard)} divides the ${fmt(totalYards)} yards by $${feetPerYard}$ instead of multiplying by $${feetPerYard}$`
+      },
+      {
+        value: furlongs * (yardsPerFurlong + feetPerYard),
+        reason: `${fmt(furlongs * (yardsPerFurlong + feetPerYard))} is $${furlongs} \\cdot ${yardsPerFurlong + feetPerYard}$, which adds the conversion factors $${yardsPerFurlong}$ and $${feetPerYard}$ instead of multiplying them`
+      }
+    ];
+    const wrong = shuffle(pool).slice(0, 3);
 
     const optionsData = [
-      { text: distractorA.toLocaleString('en-US'), isCorrect: false, reason: `results from subtracting the given numbers instead of multiplying by the conversion factors` },
-      { text: distractorB.toLocaleString('en-US'), isCorrect: false, reason: `results from adding a partial conversion instead of multiplying through both units` },
-      { text: distractorC.toLocaleString('en-US'), isCorrect: false, reason: `divides by $${feetPerYard}$ instead of multiplying, undoing the yards-to-feet step` },
-      { text: totalFeet.toLocaleString('en-US'), isCorrect: true }
+      { text: fmt(totalFeet), isCorrect: true, reason: '' },
+      ...wrong.map(w => ({ text: fmt(w.value), isCorrect: false, reason: w.reason }))
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
-    const correctOption = shuffledOptions.find(opt => opt.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
       questionText: `A distance of $${furlongs}$ furlongs is equivalent to how many feet? ($1\\text{ furlong} = ${yardsPerFurlong}\\text{ yards}$ and $1\\text{ yard} = ${feetPerYard}\\text{ feet}$)`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: totalFeet.toLocaleString('en-US'),
-      explanation: `Choice ${correctLetter} is correct. Convert in two steps. First convert furlongs to yards: $${furlongs} \\times ${yardsPerFurlong} = ${totalYards.toLocaleString('en-US')}$ yards. Then convert yards to feet: $${totalYards.toLocaleString('en-US')} \\times ${feetPerYard} = ${totalFeet.toLocaleString('en-US')}$ feet. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: fmt(totalFeet),
+      explanation: `Choice ${correctOption.letter} is correct. Convert in two steps. First convert furlongs to yards: $${furlongs} \\cdot ${yardsPerFurlong} = ${fmtMath(totalYards)}$ yards. Then convert yards to feet: $${fmtMath(totalYards)} \\cdot ${feetPerYard} = ${fmtMath(totalFeet)}$ feet. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
