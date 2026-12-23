@@ -11,6 +11,9 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Must result in integer answer]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [None]
+ *
+ * Fixed: wrong choice reasons named no values ("it is the result of"). Each
+ * reason now names the choice value and the operation with the given numbers.
  */
 
 export const generator_966 = {
@@ -36,10 +39,10 @@ export const generator_966 = {
     const distractorD = mass * volume; // multiplication error
     
     const optionsData = [
-      { text: density.toString(), isCorrect: true },
-      { text: distractorB.toString(), isCorrect: false, reason: "is the result of subtracting the volume from the mass" },
-      { text: distractorC.toString(), isCorrect: false, reason: "is the result of adding the mass and the volume" },
-      { text: distractorD.toLocaleString('en-US'), isCorrect: false, reason: "is the result of multiplying the mass by the volume" }
+      { text: density.toString(), isCorrect: true, reason: '' },
+      { text: distractorB.toString(), isCorrect: false, reason: `${distractorB} is the volume subtracted from the mass, ${mass} minus ${volume}, instead of the mass divided by the volume` },
+      { text: distractorC.toString(), isCorrect: false, reason: `${distractorC} is the sum of the mass and the volume, ${mass} plus ${volume}, instead of the mass divided by the volume` },
+      { text: distractorD.toLocaleString('en-US'), isCorrect: false, reason: `${distractorD.toLocaleString('en-US')} is the product of the mass and the volume, ${mass} multiplied by ${volume}, instead of the mass divided by the volume` }
     ];
     
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -56,7 +59,7 @@ export const generator_966 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: density.toString(),
-      explanation: `Choice ${correctLetter} is correct. The formula for density is: $\\text{Density} = \\frac{\\text{Mass}}{\\text{Volume}}$. Substituting the given values: $\\text{Density} = \\frac{${mass} \\text{ grams}}{${volume} \\text{ cubic centimeters}} = ${density}$ grams per cubic centimeter. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. The formula for density is: $\\text{Density} = \\frac{\\text{Mass}}{\\text{Volume}}$. Substituting the given values: $\\text{Density} = \\frac{${mass} \\text{ grams}}{${volume} \\text{ cubic centimeters}} = ${density}$ grams per cubic centimeter. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
