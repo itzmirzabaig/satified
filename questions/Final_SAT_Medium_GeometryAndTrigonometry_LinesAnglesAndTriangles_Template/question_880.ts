@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -37,105 +37,144 @@ export const generator_880 = {
     difficulty: "Medium"
   },
 
+  // Fixed (Q1351): the figure drew both transversals as the same length and parallel, which made
+  // AB look equal to FE and BC equal to ED, contradicting the numbers; it also used a blue stroke
+  // color. Wrong choice reasons named no values, one (AB times BC over FE) was not a real slip,
+  // an exact answer was written as "\approx 8.00", and every draw asked for ED. Now the figure is
+  // drawn to scale in currentColor, any of the four segments can be asked for, and the wrong
+  // choices are real slips (inverted ratio, equal differences, whole transversal used for a part)
+  // with reasons that name their values.
   generate: (): QuestionData => {
     const round1 = (v: number) => Math.round(v * 10) / 10;
+    const fmt1 = (v: number) => round1(v).toFixed(1);
 
-    // STEP 1: draw AB, BC, FE so the four option values are distinct & positive.
-    let AB = 0, BC = 0, FE = 0, ED = 0;
-    let correctVal = 0;
-    let optionSpecs: { val: number; isCorrect: boolean; reason?: string }[] = [];
+    // Segment roles: tops AB (left) and FE (right) correspond; bottoms BC and ED correspond.
+    type Seg = 'AB' | 'BC' | 'FE' | 'ED';
+    const segs: Seg[] = ['AB', 'BC', 'FE', 'ED'];
+    const partner: Record<Seg, Seg> = { AB: 'FE', FE: 'AB', BC: 'ED', ED: 'BC' }; // same level
+    const neighbor: Record<Seg, Seg> = { AB: 'BC', BC: 'AB', FE: 'ED', ED: 'FE' }; // same side
+    const whole: Record<Seg, string> = { AB: 'AC', BC: 'AC', FE: 'FD', ED: 'FD' };
+    const isTop = (s: Seg) => s === 'AB' || s === 'FE';
 
-    let tries = 0;
-    while (tries++ < 50) {
-      AB = getRandomInt(5, 15);
-      BC = getRandomInt(15, 25);
-      FE = getRandomInt(5, 12);
+    let X: Seg = 'ED';
+    let len: Record<Seg, number> = { AB: 0, BC: 0, FE: 0, ED: 0 };
+    let vals = { correct: 0, inv: 0, add: 0, whole: 0 };
+    let Xc: Seg = 'BC', Xn: Seg = 'FE', Y: Seg = 'AB';
 
-      ED = (BC * FE) / AB;                 // intercept theorem: AB/BC = FE/ED
-      correctVal = round1(ED);
-
-      // Distractor B: reciprocal proportion AB/BC = ED/FE  -> ED = AB*FE/BC
-      const bVal = round1((AB * FE) / BC);
-      // Distractor C: wrong pairing AB*BC/FE
-      const cVal = round1((AB * BC) / FE);
-      // Distractor D: adds intercepts instead of scaling -> FE + (BC - AB)
-      const dVal = round1(FE + BC - AB);
-
-      const specs = [
-        { val: correctVal, isCorrect: true },
-        { val: bVal, isCorrect: false, reason: "uses the reciprocal proportion $\\frac{AB}{BC} = \\frac{ED}{FE}$" },
-        { val: cVal, isCorrect: false, reason: "multiplies $AB$ and $BC$ instead of applying the proportion" },
-        { val: dVal, isCorrect: false, reason: "adds the segment lengths instead of scaling them" },
-      ];
-
-      const vals = specs.map(s => s.val);
-      const allPositive = vals.every(v => v > 0);
-      let distinct = true;
-      for (let a = 0; a < vals.length && distinct; a++) {
-        for (let b = a + 1; b < vals.length; b++) {
-          if (Math.abs(vals[a] - vals[b]) < 0.05) { distinct = false; break; }
-        }
+    for (let tries = 0; tries < 500; tries++) {
+      X = getRandomElement(segs);
+      Xc = partner[X];
+      Xn = neighbor[X];
+      Y = neighbor[Xc];
+      len = { AB: 0, BC: 0, FE: 0, ED: 0 };
+      for (const s of segs) {
+        if (s !== X) len[s] = isTop(s) ? getRandomInt(4, 15) : getRandomInt(10, 25);
       }
-      if (allPositive && distinct) { optionSpecs = specs; break; }
+      // Proportion AB/BC = FE/ED, so X = Xn * Xc / Y.
+      const x = (len[Xn] * len[Xc]) / len[Y];
+      len[X] = x;
+      const okRange = isTop(X) ? (x >= 3 && x <= 18) : (x >= 8 && x <= 30);
+      const frac = len.AB / (len.AB + len.BC);
+      const sideRatio = (len.FE + len.ED) / (len.AB + len.BC);
+      if (!okRange || frac < 0.25 || frac > 0.62 || sideRatio < 0.6 || sideRatio > 1.67) continue;
+
+      vals = {
+        correct: x,
+        inv: (len[Xn] * len[Y]) / len[Xc],         // inverts one ratio
+        add: len[Xn] + len[Xc] - len[Y],             // equal differences on both transversals
+        whole: x + len[Xn],                          // whole transversal used in place of Xc
+      };
+      const r = [vals.correct, vals.inv, vals.add, vals.whole].map(round1);
+      if (r.some(v => v <= 0)) continue;
+      if (new Set(r.map(v => v.toFixed(1))).size !== 4) continue;
+      break;
     }
 
-    // STEP 2: figure — transversals AC (left) and FD (right) cut by three
-    // parallel segments AF, BE, CD. B and E at the same fractional height.
-    const W = 420, H = 300;
-    const topY = 50, botY = 250;
-    const Ax = 90, Cx = 130;              // left transversal drifts right going down
-    const Fx = 300, Dx = 340;             // right transversal drifts right going down
-    const fMid = AB / (AB + BC);          // fractional height of B and E
-    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-    const Bx = lerp(Ax, Cx, fMid), Ex = lerp(Fx, Dx, fMid);
-    const midY = lerp(topY, botY, fMid);
-
+    // STEP 2: figure drawn to scale. The three parallel segments are horizontal; the left
+    // transversal runs down to the left and the right one down to the right. The shorter
+    // transversal leans 10 degrees from vertical; the longer one leans more so that its length
+    // is in true proportion.
+    const leftLen = len.AB + len.BC, rightLen = len.FE + len.ED;
+    const h = 170, yT = 40, yB = yT + h;
+    const scale = h / (Math.min(leftLen, rightLen) * Math.cos(Math.PI / 18));
+    const dxL = Math.sqrt(Math.max(0, (scale * leftLen) ** 2 - h * h));
+    const dxR = Math.sqrt(Math.max(0, (scale * rightLen) ** 2 - h * h));
+    const t = len.AB / leftLen;                      // same fraction on both sides
+    const gap = 150, mL = 70, mR = 70;
+    const xA = mL + dxL, xC = mL, xF = xA + gap, xD = xF + dxR;
+    const yM = yT + t * h;
+    const xB = xA + (xC - xA) * t, xE = xF + (xD - xF) * t;
+    const W = Math.round(xD + mR), H = yB + 40;
+    const r2 = (v: number) => Math.round(v * 10) / 10;
+    const line = (x1: number, y1: number, x2: number, y2: number) =>
+      `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="currentColor" stroke-width="2"/>`;
+    const dot = (x: number, y: number) => `<circle cx="${r2(x)}" cy="${r2(y)}" r="3" fill="currentColor"/>`;
+    const txt = (x: number, y: number, s: string, anchor: string, italic: boolean) =>
+      `<text x="${r2(x)}" y="${r2(y)}" font-size="16" text-anchor="${anchor}" fill="currentColor"${italic ? ' font-style="italic"' : ''}>${s}</text>`;
+    // Labels sit off each transversal along its outward normal, so they never touch a line,
+    // however steeply the transversal leans.
+    const Lpx = Math.hypot(xC - xA, h), Rpx = Math.hypot(xD - xF, h);
+    const nL = { x: -h / Lpx, y: (xC - xA) / Lpx };      // points up and to the left
+    const nR = { x: h / Rpx, y: -(xD - xF) / Rpx };      // points up and to the right
+    const offTxt = (cx: number, cy: number, n: { x: number; y: number }, s: string, italic: boolean) => {
+      const halfW = 4.6 * s.length;
+      const d = 8 + halfW * Math.abs(n.x) + 7 * Math.abs(n.y);
+      return txt(cx + n.x * d, cy + n.y * d + 6, s, 'middle', italic);
+    };
+    const lenLabel = (s: Seg, cx: number, cy: number, n: { x: number; y: number }) =>
+      (s === X ? '' : offTxt(cx, cy, n, String(len[s]), false));
     const svg =
-      `<div style="width:100%;max-width:420px;margin:0 auto;">` +
+      `<div style="width:100%;max-width:460px;margin:0 auto;">` +
       `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">` +
-      // transversals
-      `<line x1="${Ax}" y1="${topY}" x2="${Cx}" y2="${botY}" stroke="currentColor" stroke-width="2"/>` +
-      `<line x1="${Fx}" y1="${topY}" x2="${Dx}" y2="${botY}" stroke="currentColor" stroke-width="2"/>` +
-      // three parallel connectors
-      `<line x1="${Ax}" y1="${topY}" x2="${Fx}" y2="${topY}" stroke="#3b82f6" stroke-width="2"/>` +
-      `<line x1="${Bx}" y1="${midY}" x2="${Ex}" y2="${midY}" stroke="#3b82f6" stroke-width="2"/>` +
-      `<line x1="${Cx}" y1="${botY}" x2="${Dx}" y2="${botY}" stroke="#3b82f6" stroke-width="2"/>` +
-      // vertex labels
-      `<text x="${Ax - 18}" y="${topY + 4}" font-size="14" font-style="italic" fill="currentColor">A</text>` +
-      `<text x="${Bx - 18}" y="${midY + 4}" font-size="14" font-style="italic" fill="currentColor">B</text>` +
-      `<text x="${Cx - 18}" y="${botY + 4}" font-size="14" font-style="italic" fill="currentColor">C</text>` +
-      `<text x="${Fx + 8}" y="${topY + 4}" font-size="14" font-style="italic" fill="currentColor">F</text>` +
-      `<text x="${Ex + 8}" y="${midY + 4}" font-size="14" font-style="italic" fill="currentColor">E</text>` +
-      `<text x="${Dx + 8}" y="${botY + 4}" font-size="14" font-style="italic" fill="currentColor">D</text>` +
-      // segment-length labels (live values) on the transversals
-      `<text x="${lerp(Ax, Bx, 0.5) - 26}" y="${lerp(topY, midY, 0.5) + 4}" font-size="13" fill="currentColor">AB = ${AB}</text>` +
-      `<text x="${lerp(Bx, Cx, 0.5) - 26}" y="${lerp(midY, botY, 0.5) + 4}" font-size="13" fill="currentColor">BC = ${BC}</text>` +
-      `<text x="${lerp(Fx, Ex, 0.5) + 12}" y="${lerp(topY, midY, 0.5) + 4}" font-size="13" fill="currentColor">FE = ${FE}</text>` +
+      line(xA, yT, xC, yB) + line(xF, yT, xD, yB) +
+      line(xA, yT, xF, yT) + line(xB, yM, xE, yM) + line(xC, yB, xD, yB) +
+      dot(xA, yT) + dot(xB, yM) + dot(xC, yB) + dot(xF, yT) + dot(xE, yM) + dot(xD, yB) +
+      txt(xA - 6, yT - 10, 'A', 'end', true) + offTxt(xB, yM, nL, 'B', true) + txt(xC - 6, yB + 22, 'C', 'end', true) +
+      txt(xF + 6, yT - 10, 'F', 'start', true) + offTxt(xE, yM, nR, 'E', true) + txt(xD + 6, yB + 22, 'D', 'start', true) +
+      lenLabel('AB', (xA + xB) / 2, (yT + yM) / 2, nL) +
+      lenLabel('BC', (xB + xC) / 2, (yM + yB) / 2, nL) +
+      lenLabel('FE', (xF + xE) / 2, (yT + yM) / 2, nR) +
+      lenLabel('ED', (xE + xD) / 2, (yM + yB) / 2, nR) +
       `</svg></div>`;
 
-    // STEP 3: build option strings (nearest tenth) and shuffle.
-    const correctText = correctVal.toFixed(1);
-    const optionsData = optionSpecs.map(s => ({
-      text: s.val.toFixed(1),
-      isCorrect: s.isCorrect,
-      reason: s.reason,
-    }));
+    // STEP 3: options and explanation.
+    const other = (s: Seg) => (whole[s] === 'AC' ? 'FD' : 'AC');
+    const proportion = (a: string, b: string, c: string, d: string) =>
+      `\\frac{${a}}{${b}} = \\frac{${c}}{${d}}`;
+    // Standard proportion with Xc replaced by the whole transversal it lies on.
+    const swap = (s: Seg) => (s === Xc ? whole[Xc] : s);
+    const wholeLen = whole[Xc] === 'AC' ? leftLen : rightLen;
+    const optionsData = [
+      { val: vals.correct, isCorrect: true, reason: '' },
+      { val: vals.inv, isCorrect: false, reason: `$${fmt1(vals.inv)}$ comes from the proportion $${proportion(Y, Xc, X, Xn)}$, which inverts one of the ratios` },
+      { val: vals.add, isCorrect: false, reason: `$${fmt1(vals.add)}$ comes from assuming that the two segments on $\\overline{${whole[X]}}$ differ by the same amount as the two segments on $\\overline{${other(X)}}$, so that $${X} - ${Xn} = ${Xc} - ${Y}$` },
+      { val: vals.whole, isCorrect: false, reason: `$${fmt1(vals.whole)}$ comes from using the whole length $${whole[Xc]} = ${wholeLen}$ in place of $${Xc}$, as in $${proportion(swap('AB'), swap('BC'), swap('FE'), swap('ED'))}$, which gives the length of $\\overline{${whole[X]}}$ instead of $\\overline{${X}}$` },
+    ].map(o => ({ ...o, text: fmt1(o.val) }));
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
-    const exact = (BC * FE) / AB;
+
+    const sub = (s: Seg) => (s === X ? X : String(len[s]));
+    const num = len[Xn] * len[Xc];
+    const den = len[Y];
+    const x = vals.correct;
+    let value: string;
+    if (num % den === 0) value = ` = ${num / den}$, which is $${fmt1(x)}$ to the nearest tenth`;
+    else if (Math.abs(x * 10 - Math.round(x * 10)) < 1e-9) value = ` = ${fmt1(x)}$`;
+    else value = ` \\approx ${fmt1(x)}$, to the nearest tenth`;
+
+    const givens = segs.filter(s => s !== X).map(s => `$${s} = ${len[s]}$`);
 
     return {
-      questionText: `In the figure, $\\overline{AF}$, $\\overline{BE}$, and $\\overline{CD}$ are parallel. Points $B$ and $E$ lie on $\\overline{AC}$ and $\\overline{FD}$, respectively. If $AB = ${AB}$, $BC = ${BC}$, and $FE = ${FE}$, what is the length of $\\overline{ED}$, to the nearest tenth?`,
+      questionText: `In the figure, $\\overline{AF}$, $\\overline{BE}$, and $\\overline{CD}$ are parallel. Points $B$ and $E$ lie on $\\overline{AC}$ and $\\overline{FD}$, respectively. If ${givens[0]}, ${givens[1]}, and ${givens[2]}, what is the length of $\\overline{${X}}$, to the nearest tenth?`,
       figureCode: svg,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. Because $\\overline{AF} \\parallel \\overline{BE} \\parallel \\overline{CD}$, the segments they cut on the transversals $\\overline{AC}$ and $\\overline{FD}$ are proportional: $\\frac{AB}{BC} = \\frac{FE}{ED}$. Substituting the given values gives $\\frac{${AB}}{${BC}} = \\frac{${FE}}{ED}$, so $ED = \\frac{${BC} \\cdot ${FE}}{${AB}} = \\frac{${BC * FE}}{${AB}}$, which gives $ED \\approx ${exact.toFixed(2)}$. Rounded to the nearest tenth, $ED = ${correctText}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. Since $\\overline{AF}$, $\\overline{BE}$, and $\\overline{CD}$ are parallel, they divide the transversals $\\overline{AC}$ and $\\overline{FD}$ proportionally, so $${proportion('AB', 'BC', 'FE', 'ED')}$. Substituting the given lengths gives $${proportion(sub('AB'), sub('BC'), sub('FE'), sub('ED'))}$. Solving for $${X}$ gives $${X} = \\frac{${Xn} \\cdot ${Xc}}{${Y}} = \\frac{${len[Xn]} \\cdot ${len[Xc]}}{${den}} = \\frac{${num}}{${den}}${value}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
