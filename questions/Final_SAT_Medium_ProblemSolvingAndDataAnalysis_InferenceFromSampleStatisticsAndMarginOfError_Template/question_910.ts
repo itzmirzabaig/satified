@@ -13,6 +13,22 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None - conceptual statistics question]
  */
 
+// Review fix: before, the explanation was a multiline block with "Choice B
+// (405): This ..." notes instead of the standard "Choice X is incorrect
+// because ..." sentences, used capitals for emphasis (do NOT), and left the
+// percentages, minus signs and a times sign outside math; one wrong choice
+// was simply the estimate plus 20 points, which is no real slip; the correct
+// value was an odd number like 44,426; and it always asked about supporters.
+// Now the explanation is plain typeset sentences, the wrong choices are real
+// slips (percent of the sample instead of the population, the complement,
+// the margin of error alone applied to the population), the correct value is
+// a round number inside the plausible range, and half the draws ask for the
+// number of people who do NOT support the proposal.
+
+const fmt = (n: number): string => n.toLocaleString('en-US');
+// Number inside math: commas written as {,}.
+const m = (n: number): string => fmt(n).replace(/,/g, '{,}');
+
 export const generator_910 = {
   metadata: {
     id: "910",
@@ -24,106 +40,99 @@ export const generator_910 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    // Population size: large (30,000 to 80,000)
-    const populationSize = getRandomInt(30, 80) * 1000;
-    // Sample size: moderate (500 to 2,000)
-    const sampleSize = getRandomInt(5, 20) * 100;
-    // Estimated percentage: clean multiples of 5 in 25-55%.
-    // Exclude 40 and 50: at 50% the complement (also 50%) is itself a plausible
-    // value, and at 40% the complement (60%) equals the "+20 points" distractor
-    // (60%). Both would make a distractor collide with the answer/another
-    // distractor, so we draw only from percentages that keep all four distinct.
-    const estimatedPercent = getRandomElement([25, 30, 35, 45, 55]);
-    // Margin of error: 2-5%
-    const marginOfError = getRandomInt(2, 5);
-    // Topic
+    // Topic: support is a bare verb phrase so "do not " + support reads well.
     const topics = [
       { issue: "proposed piece of legislation", support: "support the legislation" },
       { issue: "new school funding measure", support: "favor the measure" },
-      { issue: "proposed park renovation", support: "approve the renovation" },
+      { issue: "proposed park renovation", support: "approve of the renovation" },
       { issue: "community center expansion", support: "support the expansion" }
     ];
     const topic = getRandomElement(topics);
+    // Ask for the number who support, or the number who do not.
+    const askNot = Math.random() < 0.5;
 
-    // Calculate confidence interval bounds
-    const lowerPercent = estimatedPercent - marginOfError;
-    const upperPercent = estimatedPercent + marginOfError;
-
-    // Calculate plausible range for total supporters
-    const lowerCount = Math.round((lowerPercent / 100) * populationSize);
-    const upperCount = Math.round((upperPercent / 100) * populationSize);
-
-    // Calculate distractor values
-    // A: applies the percentage to the SAMPLE (much too small).
-    const percentOfSample = Math.round((estimatedPercent / 100) * sampleSize);
-    // B: the COMPLEMENT of the population (those who do NOT support). Because
-    // estimatedPercent is never 50, this is always outside the plausible range.
-    const complementPercent = 100 - estimatedPercent;
-    const complementCount = Math.round((complementPercent / 100) * populationSize);
-    // C: applies a percentage 20 points too high (well above the range).
-    const wrongHighCount = Math.round(((estimatedPercent + 20) / 100) * populationSize);
-
-    // Correct answer: a value strictly inside the plausible interval. Guard it
-    // against every fixed distractor with a bounded retry so no two options can
-    // ever match (bounded per HOUSE_STYLE rule 4).
-    let plausibleValue = getRandomInt(lowerCount + 100, upperCount - 100);
+    let populationSize = 0, sampleSize = 0, est = 0, moe = 0;
+    let percentOfSample = 0, complementCount = 0, moeCount = 0;
     let tries = 0;
-    while (
-      (plausibleValue === percentOfSample ||
-        plausibleValue === complementCount ||
-        plausibleValue === wrongHighCount) &&
-      tries++ < 50
-    ) {
-      plausibleValue = getRandomInt(lowerCount + 100, upperCount - 100);
-    }
+    do {
+      // Population: 30,000 to 80,000 (a multiple of 1,000, so every whole
+      // percent of it is an exact whole number).
+      populationSize = getRandomInt(30, 80) * 1000;
+      // Sample: 500 to 2,000.
+      sampleSize = getRandomInt(5, 20) * 100;
+      // Estimate: multiples of 5 from 25% to 60%, never 50% (at 50% the
+      // complement, also 50%, would itself be plausible).
+      est = getRandomElement([25, 30, 35, 40, 45, 55, 60]);
+      moe = getRandomInt(2, 5);
+      // Percent asked about and its complement.
+      const asked = askNot ? 100 - est : est;
+      const other = 100 - asked;
+      // Wrong choices, each a real slip:
+      // the asked percentage applied to the SAMPLE instead of the population;
+      percentOfSample = (asked * sampleSize) / 100;
+      // the other group's percentage applied to the population (forgot or
+      // wrongly took the complement);
+      complementCount = (other * populationSize) / 100;
+      // the margin of error alone applied to the population.
+      moeCount = (moe * populationSize) / 100;
+      tries++;
+    } while (tries < 50 && new Set([percentOfSample, complementCount, moeCount]).size !== 3);
 
-    // STEP 2: Create options with tracking
-    const correctText = plausibleValue.toLocaleString('en-US');
+    const asked = askNot ? 100 - est : est;
+    const other = 100 - asked;
+    const lowerPercent = asked - moe;
+    const upperPercent = asked + moe;
+    const lowerCount = (lowerPercent * populationSize) / 100;
+    const upperCount = (upperPercent * populationSize) / 100;
+
+    // Correct answer: a multiple of 100 strictly inside the plausible range
+    // (the range is at least 1,200 wide, so there are always several). None of
+    // the wrong choices can be inside that range, so all four are distinct.
+    const lo = Math.ceil((lowerCount + 100) / 100);
+    const hi = Math.floor((upperCount - 100) / 100);
+    const plausibleValue = getRandomInt(lo, hi) * 100;
+
+    const verb = askNot ? `do not ${topic.support}` : topic.support;
 
     const optionsData = [
+      { text: fmt(plausibleValue), isCorrect: true, reason: '' },
       {
-        text: percentOfSample.toLocaleString('en-US'),
+        text: fmt(percentOfSample),
         isCorrect: false,
-        kind: "sample" as const
+        reason: `$${m(percentOfSample)}$ is $${asked}\\%$ of the $${m(sampleSize)}$ people in the sample, not of the $${m(populationSize)}$ people in the population`
       },
       {
-        text: complementCount.toLocaleString('en-US'),
+        text: fmt(complementCount),
         isCorrect: false,
-        kind: "complement" as const
+        reason: askNot
+          ? `$${m(complementCount)}$ is $${other}\\%$ of the population, the estimated number of people who ${topic.support}, not the number who do not`
+          : `$${m(complementCount)}$ is $${other}\\%$ of the population, the estimated number of people who do not ${topic.support}`
       },
       {
-        text: correctText,
-        isCorrect: true,
-        kind: "correct" as const
-      },
-      {
-        text: wrongHighCount.toLocaleString('en-US'),
+        text: fmt(moeCount),
         isCorrect: false,
-        kind: "high" as const
+        reason: `$${m(moeCount)}$ is $${moe}\\%$ of the population, which applies only the margin of error instead of the estimated percentage`
       }
     ];
 
-    // STEP 3: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
 
-    const correctLetter = shuffledOptions.find(o => o.isCorrect)!.letter;
-    // Pull each distractor's letter by its KIND (not by position) so the
-    // explanation always pairs the right letter with the right value.
-    const sampleLetter = shuffledOptions.find(o => o.kind === "sample")!.letter;
-    const complementLetter = shuffledOptions.find(o => o.kind === "complement")!.letter;
-    const highLetter = shuffledOptions.find(o => o.kind === "high")!.letter;
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // STEP 4: Return question data
+    const percentStep = askNot
+      ? `It's estimated that $${est}\\%$ of people in the population ${topic.support}, so it's estimated that $100\\% - ${est}\\% = ${asked}\\%$ do not, with the same margin of error of $${moe}\\%$. So the plausible percentages of people who do not ${topic.support} are from $${asked}\\% - ${moe}\\% = ${lowerPercent}\\%$ to $${asked}\\% + ${moe}\\% = ${upperPercent}\\%$.`
+      : `It's estimated that $${est}\\%$ of people in the population ${topic.support}, with a margin of error of $${moe}\\%$, so the plausible percentages of people who ${topic.support} are from $${est}\\% - ${moe}\\% = ${lowerPercent}\\%$ to $${est}\\% + ${moe}\\% = ${upperPercent}\\%$.`;
+
     return {
-      questionText: `From a population of ${populationSize.toLocaleString('en-US')} people, ${sampleSize.toLocaleString('en-US')} were chosen at random and surveyed about a ${topic.issue}. Based on the survey, it is estimated that ${estimatedPercent}% of people in the population ${topic.support}, with an associated margin of error of ${marginOfError}%. Based on these results, which of the following is a plausible value for the total number of people in the population who ${topic.support}?`,
+      questionText: `From a population of ${fmt(populationSize)} people, ${fmt(sampleSize)} were chosen at random and surveyed about a ${topic.issue}. Based on the survey, it is estimated that $${est}\\%$ of people in the population ${topic.support}, with an associated margin of error of $${moe}\\%$. Based on these results, which of the following is a plausible value for the total number of people in the population who ${verb}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Based on the survey results, the estimated percentage of people in the population who ${topic.support} is ${estimatedPercent}%, with a margin of error of ${marginOfError}%. This means the true percentage of supporters in the population is likely between ${estimatedPercent}% - ${marginOfError}% = ${lowerPercent}% and ${estimatedPercent}% + ${marginOfError}% = ${upperPercent}%.\n\nTo find the plausible range for the total number of people who ${topic.support}, we apply these percentages to the total population (${populationSize.toLocaleString('en-US')}):\n\nLower bound: ${lowerPercent}% of ${populationSize.toLocaleString('en-US')} = ${(lowerPercent / 100).toFixed(2)} × ${populationSize.toLocaleString('en-US')} = ${lowerCount.toLocaleString('en-US')}\nUpper bound: ${upperPercent}% of ${populationSize.toLocaleString('en-US')} = ${(upperPercent / 100).toFixed(2)} × ${populationSize.toLocaleString('en-US')} = ${upperCount.toLocaleString('en-US')}\n\nTherefore, any plausible value for the total number of people who ${topic.support} must be between ${lowerCount.toLocaleString('en-US')} and ${upperCount.toLocaleString('en-US')}, and Choice ${correctLetter} (${correctText}) falls within this range.\n\nChoice ${sampleLetter} (${percentOfSample.toLocaleString('en-US')}): This applies ${estimatedPercent}% to the sample size (${sampleSize.toLocaleString('en-US')}) instead of the total population, so it is far too small.\n\nChoice ${complementLetter} (${complementCount.toLocaleString('en-US')}): This is ${complementPercent}% of the population, the number who do NOT ${topic.support}, so it lies outside the range.\n\nChoice ${highLetter} (${wrongHighCount.toLocaleString('en-US')}): This applies ${estimatedPercent + 20}% of the population, which is well above the plausible range.`
+      correctAnswer: correctOption.text,
+      explanation: `Choice ${correctOption.letter} is correct. ${percentStep} Applying these percentages to the population of $${m(populationSize)}$ gives $${lowerPercent / 100} \\cdot ${m(populationSize)} = ${m(lowerCount)}$ and $${upperPercent / 100} \\cdot ${m(populationSize)} = ${m(upperCount)}$. So a plausible number of people in the population who ${verb} is between $${m(lowerCount)}$ and $${m(upperCount)}$. Of the given choices, only $${m(plausibleValue)}$ is in this range. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
