@@ -36,13 +36,19 @@ export const generator_977 = {
     
     // STEP 2: Verify the calculation
     // 140/980 = 4/28 → 140*28 = 3920, 980*4 = 3920 ✓
-    
+
+    // Fixed: numbers of 1,000 or more (m up to 5,760 and a*c up to 46,080) were shown
+    // without commas ("4200", "29400"). Plain text now uses toLocaleString and math
+    // uses {,}; correctAnswer stays plain digits.
+    const txt = (n: number) => n.toLocaleString('en-US');
+    const tex = (n: number) => txt(n).replace(/,/g, '{,}');
+
     return {
       questionText: `The ratio $${a}$ to $m$ is equivalent to the ratio $${b}$ to $${c}$. What is the value of $m$?`,
       figureCode: null,
       options: [],
       correctAnswer: m.toString(),
-      explanation: `The correct answer is ${m}. It's given that the ratio $${a}$ to $m$ is equivalent to the ratio $${b}$ to $${c}$. Therefore, the value of $m$ can be found by solving the equation $\\frac{${a}}{m}=\\frac{${b}}{${c}}$. Multiplying each side of this equation by $m$ yields $${a}=\\frac{${b}m}{${c}}$. Multiplying each side of this equation by $${c}$ yields $${a * c}=${b}m$. Dividing each side of this equation by $${b}$ yields $${m}=m$. Therefore, the value of $m$ is ${m}.`
+      explanation: `The correct answer is ${txt(m)}. It's given that the ratio $${a}$ to $m$ is equivalent to the ratio $${b}$ to $${c}$. Therefore, the value of $m$ can be found by solving the equation $\\frac{${a}}{m}=\\frac{${b}}{${c}}$. Multiplying each side of this equation by $m$ yields $${a}=\\frac{${b}m}{${c}}$. Multiplying each side of this equation by $${c}$ yields $${tex(a * c)}=${b}m$. Dividing each side of this equation by $${b}$ yields $${tex(m)}=m$. Therefore, the value of $m$ is ${txt(m)}.`
     };
   }
 };
