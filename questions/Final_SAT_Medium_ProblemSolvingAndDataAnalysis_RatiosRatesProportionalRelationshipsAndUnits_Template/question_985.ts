@@ -18,8 +18,8 @@ import type { QuestionData } from '../../study/types';
  *   density2 = (tenths)/10 renders as a clean one-decimal number.
  * - area is a multiple of 10, so every population (tenths * area / 10) and the
  *   increase are EXACT integers — no rounding, no artifacts anywhere.
- * - Distractors are now meaningful (2014 total, 1990 total, and an off-by-one
- *   density-tenth error) and guaranteed distinct via a bounded retry.
+ * - Distractors are real slips (2014 total, 1990 total, and the sum of the two
+ *   totals) and are distinct by construction.
  * - Explanation numbers all come from the same live integer variables and the
  *   letters come from the shuffled array.
  */
@@ -41,8 +41,10 @@ export const generator_985 = {
     // distractor would collide with the correct answer). Resample to avoid it.
     let increaseTenths = getRandomInt(4, 15);           // 0.4 .. 1.5
     let g = 0;
-    while (increaseTenths === density1Tenths && g++ < 50) increaseTenths = getRandomInt(4, 15);
-    if (increaseTenths === density1Tenths) increaseTenths = (density1Tenths === 4) ? 5 : 4;
+    // Also redraw an increase of exactly 1.0: the answer would then equal the land area printed
+    // in the stem, so it could be picked without any work.
+    while ((increaseTenths === density1Tenths || increaseTenths === 10) && g++ < 50) increaseTenths = getRandomInt(4, 15);
+    if (increaseTenths === density1Tenths || increaseTenths === 10) increaseTenths = 4; // density1 >= 1.2, so 0.4 is safe
     const density2Tenths = density1Tenths + increaseTenths;
 
     // area is a multiple of 10 near the original 100,250 so that
@@ -54,34 +56,26 @@ export const generator_985 = {
     const pop2014 = (density2Tenths * area) / 10;
     const increase = pop2014 - pop1990;                 // == increaseTenths * area / 10
 
-    // Distractor C is the increase computed with the density change off by
-    // one tenth. Every option value is (multiplier * area / 10); with a
-    // common positive factor area/10, distinctness reduces to distinctness of
-    // the multipliers {increaseTenths, density2Tenths, density1Tenths, cTenths}.
-    // Pick cTenths from a small candidate set so it structurally avoids the
-    // three used multipliers — no reliance on retry luck.
-    const usedMultipliers = new Set([increaseTenths, density2Tenths, density1Tenths]);
-    let cTenths = increaseTenths + 1;
-    let cReason = "uses a density change that is 0.1 too large";
-    if (usedMultipliers.has(cTenths)) {
-      cTenths = increaseTenths - 1;
-      cReason = "uses a density change that is 0.1 too small";
-    }
-    if (usedMultipliers.has(cTenths) || cTenths <= 0) {
-      cTenths = increaseTenths + 2;
-      cReason = "uses a density change that is 0.2 too large";
-    }
-    const distractorC = (cTenths * area) / 10;
+    // Before: distractor C was the increase with the density change "0.1 too large", which is
+    // not a real student slip, and reasons did not name their values. Now distractor C is the
+    // sum of the two populations (adding instead of subtracting). Every value is
+    // (multiplier * area / 10) with multipliers increase, density2, density1 and
+    // density1 + density2; the last is larger than density2, so all four stay distinct.
+    const sumPop = pop1990 + pop2014;
 
-    const options: { value: number; correct: boolean; reason?: string }[] = [
-      { value: increase, correct: true },
-      { value: pop2014, correct: false, reason: "is the total population in 2014, not the amount of the increase" },
-      { value: pop1990, correct: false, reason: "is the population in 1990, not the amount of the increase" },
-      { value: distractorC, correct: false, reason: cReason }
+    // Shown to one decimal place so a whole density reads 3.0, matching the other density.
+    const density1 = (density1Tenths / 10).toFixed(1);
+    const density2 = (density2Tenths / 10).toFixed(1);
+    // Numbers of 1,000+ inside math need {,} so MathJax does not add a space after the comma.
+    const m = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+    const t = (n: number) => n.toLocaleString('en-US');
+
+    const options: { value: number; correct: boolean; reason: string }[] = [
+      { value: increase, correct: true, reason: '' },
+      { value: pop2014, correct: false, reason: `${t(pop2014)} is the population in 2014, $${density2} \\times ${m(area)}$, not the amount of the increase` },
+      { value: pop1990, correct: false, reason: `${t(pop1990)} is the population in 1990, $${density1} \\times ${m(area)}$, not the amount of the increase` },
+      { value: sumPop, correct: false, reason: `${t(sumPop)} is the sum of the 1990 and 2014 populations, $${m(pop1990)} + ${m(pop2014)}$, which adds the populations instead of subtracting them` }
     ];
-
-    const density1 = density1Tenths / 10;
-    const density2 = density2Tenths / 10;
 
     // STEP 2: Shuffle and assign letters AFTER shuffling.
     const shuffledOptions = shuffle(options).map((opt, index) => ({
@@ -96,11 +90,11 @@ export const generator_985 = {
     const incorrectOptions = shuffledOptions.filter(opt => !opt.correct);
 
     return {
-      questionText: `The population density of a country, in people per square kilometer of land area, increased from $${density1}$ in $1990$ to $${density2}$ in $2014$. During this time period, the land area of the country was $${area.toLocaleString('en-US')}$ square kilometers. By how many people did the country's population increase from $1990$ to $2014$?`,
+      questionText: `The population density of a country, in people per square kilometer of land area, increased from $${density1}$ in $1990$ to $${density2}$ in $2014$. During this time period, the land area of the country was $${m(area)}$ square kilometers. By how many people did the country's population increase from $1990$ to $2014$?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctLetter} is correct. Population equals density multiplied by land area. In 1990 the population was $${density1} \\times ${area.toLocaleString('en-US')} = ${pop1990.toLocaleString('en-US')}$, and in 2014 it was $${density2} \\times ${area.toLocaleString('en-US')} = ${pop2014.toLocaleString('en-US')}$. The increase is $${pop2014.toLocaleString('en-US')} - ${pop1990.toLocaleString('en-US')} = ${correctText}$. Equivalently, multiply the change in density by the land area: $(${density2} - ${density1}) \\times ${area.toLocaleString('en-US')} = ${correctText}$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Population equals density multiplied by land area. In 1990 the population was $${density1} \\times ${m(area)} = ${m(pop1990)}$, and in 2014 it was $${density2} \\times ${m(area)} = ${m(pop2014)}$. The increase is $${m(pop2014)} - ${m(pop1990)} = ${m(increase)}$. Equivalently, multiply the change in density by the land area: $(${density2} - ${density1}) \\times ${m(area)} = ${m(increase)}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
