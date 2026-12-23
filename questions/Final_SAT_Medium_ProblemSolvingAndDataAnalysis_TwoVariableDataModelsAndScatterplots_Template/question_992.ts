@@ -3,7 +3,7 @@ import type { QuestionData } from '../../study/types';
 
 /**
  * Question 992
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [x-values: 1-13, y-values: 2-14, slope: approximately -0.8]
  * - Difficulty factors: [Estimating slope from scattered data]
@@ -11,6 +11,14 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Negative slope, intercept around 13]
  * - Question type: [Figure→Multiple Choice Text]
  * - Figure generation: [Scatterplot with negative trend line]
+ *
+ * Review fix: before, points could land above the top of the grid or below the x-axis (off the
+ * figure), the y-axis labels crowded together at the top, the points were a fixed blue, the line
+ * always fell, the explanation read the slope from points only "approximately" on the line, and
+ * the wrong choices were 3 times the slope ("too steep", not a slip anyone makes) with reasons
+ * that named no value. Now the line rises or falls with slope 0.4, 0.5 or 0.8 in size, it passes
+ * through two grid points used in the explanation, everything stays on the grid in currentColor,
+ * and the wrong choices are the sign slip, the reciprocal (change in x over change in y), and both.
  */
 
 export const generator_992 = {
@@ -22,112 +30,108 @@ export const generator_992 = {
     skill: "Two Variable Data Models And Scatterplots",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate line parameters
-    const slope = -1 * getRandomInt(7, 10) / 10; // -0.7 to -1.0
-    const intercept = getRandomInt(12, 14);
-    
-    // STEP 2: Generate scatter points
-    const points = [
-      { x: 1, y: Math.round(intercept + slope * 1 + getRandomInt(0, 3)) },
-      { x: 2.5, y: Math.round(intercept + slope * 2.5 + getRandomInt(-2, 2)) },
-      { x: 3.5, y: Math.round(intercept + slope * 3.5 + getRandomInt(-2, 2)) },
-      { x: 4, y: Math.round(intercept + slope * 4 + getRandomInt(-2, 2)) },
-      { x: 6, y: Math.round(intercept + slope * 6 + getRandomInt(-1, 3)) },
-      { x: 6.5, y: Math.round(intercept + slope * 6.5 + getRandomInt(-2, 2)) },
-      { x: 7, y: Math.round(intercept + slope * 7 + getRandomInt(-2, 2)) },
-      { x: 9, y: Math.round(intercept + slope * 9 + getRandomInt(-1, 2)) },
-      { x: 11.5, y: Math.round(intercept + slope * 11.5 + getRandomInt(-1, 2)) },
-      { x: 13, y: Math.round(intercept + slope * 13 + getRandomInt(-1, 2)) }
-    ];
-    
-    // Calculate viewBox bounds
-    const xMin = -0.5;
-    const xMax = 14;
-    const yMin = 0;
-    const yMax = 15;
-    
-    // STEP 3: Build SVG code
-    const _svg_0 = yMax; const _svg_1 = yMin; const _svg_2 = xMax; const _svg_3 = xMin;
-    const mafsCode = `<div style="width:100%;max-width:450px;margin:0 auto;"><svg viewBox="0 0 400 300" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg"><rect width="400" height="300" fill="transparent"/>${(() => {
-      const xmin=_svg_3, xmax=_svg_2;
-      const ymin=_svg_1, ymax=_svg_0;
-      const W=400, H=300, P=40;
-      const mx=(x)=>P+(x-xmin)/(xmax-xmin)*(W-2*P);
-      const my=(y)=>H-P-(y-ymin)/(ymax-ymin)*(H-2*P);
-      let s='';
-      // Axes
-      if(ymin<=0&&ymax>=0) s+='<line x1="'+P+'" y1="'+my(0)+'" x2="'+(W-P)+'" y2="'+my(0)+'" stroke="currentColor" stroke-width="1.5"/>';
-      if(xmin<=0&&xmax>=0) s+='<line x1="'+mx(0)+'" y1="'+P+'" x2="'+mx(0)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="1.5"/>';
-      // Grid lines
-      for(let x=Math.ceil(xmin); x<=Math.floor(xmax); x++) {
-        if(x===0) continue;
-        s+='<line x1="'+mx(x)+'" y1="'+P+'" x2="'+mx(x)+'" y2="'+(H-P)+'" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>';
-        s+='<text x="'+mx(x)+'" y="'+(my(0)+14)+'" text-anchor="middle" font-size="9" fill="currentColor">'+x+'</text>';
-      }
-      for(let y=Math.ceil(ymin); y<=Math.floor(ymax); y++) {
-        if(y===0) continue;
-        s+='<line x1="'+P+'" y1="'+my(y)+'" x2="'+(W-P)+'" y2="'+my(y)+'" stroke="currentColor" stroke-width="0.3" stroke-dasharray="2,3" opacity="0.4"/>';
-        s+='<text x="'+(mx(0)-8)+'" y="'+(my(y)+3)+'" text-anchor="end" font-size="9" fill="currentColor">'+y+'</text>';
-      }
-      return s;
-    })()}${
-    (() => {
-      // Line of best fit: y = slope*x + intercept, clipped to the plot band
-      const pts = [];
-      const xmin = xMin, xmax = xMax;
-      const ymin = yMin, ymax = yMax;
-      const W = 400, H = 300, P = 40;
-      const mx = (x) => P + (x-xmin)/(xmax-xmin)*(W-2*P);
-      const my = (y) => H-P - (y-ymin)/(ymax-ymin)*(H-2*P);
-      for(let x=xmin; x<=xmax+1e-9; x+=(xmax-xmin)/100) {
-        const y = slope*x + intercept;
-        if(y>=ymin && y<=ymax) pts.push(mx(x)+','+my(y));
-      }
-      return '<polyline points="'+pts.join(' ')+'" fill="none" stroke="currentColor" stroke-width="2"/>';
-    })()}${
-    (() => {
-      // Scatter data points
-      const xmin = xMin, xmax = xMax;
-      const ymin = yMin, ymax = yMax;
-      const W = 400, H = 300, P = 40;
-      const mx = (x) => P + (x-xmin)/(xmax-xmin)*(W-2*P);
-      const my = (y) => H-P - (y-ymin)/(ymax-ymin)*(H-2*P);
-      return points.map(p => '<circle cx="'+mx(p.x)+'" cy="'+my(p.y)+'" r="4" fill="#2563eb" stroke="white" stroke-width="1"/>').join('');
-    })()}</svg></div>`;
-    
-    // STEP 4: Create options
-    const slopeValue = parseFloat(slope.toFixed(1));
-    const steepSlope = (slopeValue * 3).toFixed(1);
-    const positiveSlope = (0 - slopeValue).toFixed(1);
-    const wrongSlope = (slopeValue * -3).toFixed(1);
-    
+    const XMAX = 15, YMAX = 15;
+    // Slope size as a fraction rise/run in lowest terms; its reciprocal is a terminating decimal.
+    const pick = getRandomElement([
+      { rise: 2, run: 5, m: '0.4', r: '2.5' },
+      { rise: 1, run: 2, m: '0.5', r: '2' },
+      { rise: 4, run: 5, m: '0.8', r: '1.25' }
+    ]);
+    const falling = Math.random() < 0.6;
+    const sgn = falling ? -1 : 1;
+    const slope = sgn * pick.rise / pick.run;
+
+    // Intercept chosen so the line stays on the grid for most of the x-axis.
+    let intercept = 0;
+    for (let tries = 0; tries < 200; tries++) {
+      intercept = falling ? getRandomInt(10, 14) : getRandomInt(1, 5);
+      const yAt12 = intercept + slope * 12;
+      if (yAt12 >= 0.5 && yAt12 <= YMAX - 0.5) break;
+    }
+    const yAt = (x: number) => intercept + slope * x;
+
+    // Second grid point on the line for the explanation: the farthest multiple of run with y on the grid.
+    let x2 = pick.run;
+    for (let x = pick.run; x <= XMAX; x += pick.run) {
+      const y = yAt(x);
+      if (y >= 0 && y <= YMAX) x2 = x;
+    }
+    const y2 = yAt(x2);
+
+    // STEP 2: scatter points near the line, all on the grid
+    const points: { x: number; y: number }[] = [];
+    for (let k = 1; k <= 29; k++) {
+      const x = k / 2;
+      if (Math.random() < 0.6) continue;
+      const y = Math.round((yAt(x) + (Math.random() * 3 - 1.5)) * 10) / 10;
+      if (y < 0.4 || y > YMAX - 0.4) continue;
+      points.push({ x, y });
+    }
+
+    // STEP 3: SVG drawn to true proportions, in currentColor
+    const W = 440, H = 420, L = 40, R = 16, T = 16, B = 40;
+    const sx = (x: number) => L + (x / XMAX) * (W - L - R);
+    const sy = (y: number) => H - B - (y / YMAX) * (H - T - B);
+    let grid = '';
+    for (let v = 0; v <= XMAX; v++) {
+      grid += `<line x1="${sx(v)}" y1="${sy(0)}" x2="${sx(v)}" y2="${sy(YMAX)}" stroke="currentColor" stroke-width="0.6" opacity="0.25"/>`;
+      grid += `<text x="${sx(v)}" y="${sy(0) + 16}" text-anchor="middle" font-size="11" fill="currentColor">${v}</text>`;
+    }
+    for (let v = 0; v <= YMAX; v++) {
+      grid += `<line x1="${sx(0)}" y1="${sy(v)}" x2="${sx(XMAX)}" y2="${sy(v)}" stroke="currentColor" stroke-width="0.6" opacity="0.25"/>`;
+      if (v > 0) grid += `<text x="${sx(0) - 7}" y="${sy(v) + 4}" text-anchor="end" font-size="11" fill="currentColor">${v}</text>`;
+    }
+    // Clip the line to 0 <= y <= 15.
+    let xb = XMAX;
+    if (yAt(xb) < 0) xb = (0 - intercept) / slope;
+    if (yAt(xb) > YMAX) xb = (YMAX - intercept) / slope;
+    const lineSVG = `<line x1="${sx(0)}" y1="${sy(yAt(0))}" x2="${sx(xb)}" y2="${sy(yAt(xb))}" stroke="currentColor" stroke-width="2"/>`;
+    const dots = points.map(p => `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="3.6" fill="currentColor"/>`).join('');
+
+    const figureCode = `<div style="width:100%;max-width:460px;margin:0 auto;">
+<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;font-family:sans-serif;" role="img" aria-label="Scatterplot of y against x with a line of best fit">
+${grid}
+<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(XMAX)}" y2="${sy(0)}" stroke="currentColor" stroke-width="1.5"/>
+<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(0)}" y2="${sy(YMAX)}" stroke="currentColor" stroke-width="1.5"/>
+<text x="${sx(XMAX)}" y="${sy(0) + 32}" text-anchor="end" font-size="13" font-style="italic" fill="currentColor">x</text>
+<text x="${sx(0) - 28}" y="${sy(YMAX) + 4}" font-size="13" font-style="italic" fill="currentColor">y</text>
+${dots}
+${lineSVG}
+</svg>
+</div>`;
+
+    // STEP 4: choices
+    const neg = (s: string) => `-${s}`;
+    const correct = falling ? neg(pick.m) : pick.m;
+    const signSlip = falling ? pick.m : neg(pick.m);
+    const recip = falling ? neg(pick.r) : pick.r;
+    const recipSign = falling ? pick.r : neg(pick.r);
+    const dirWord = falling ? 'falls' : 'rises';
     const optionsData = [
-      { text: steepSlope, isCorrect: false },
-      { text: slopeValue.toFixed(1), isCorrect: true },
-      { text: positiveSlope, isCorrect: false },
-      { text: wrongSlope, isCorrect: false }
+      { text: correct, isCorrect: true, reason: '' },
+      { text: signSlip, isCorrect: false, reason: `${signSlip} has the correct size but the wrong sign, since the line ${dirWord} as $x$ increases, so its slope is ${falling ? 'negative' : 'positive'}` },
+      { text: recip, isCorrect: false, reason: `${recip} is the change in $x$ divided by the change in $y$, the reciprocal of the slope` },
+      { text: recipSign, isCorrect: false, reason: `${recipSign} is the reciprocal of the slope with the wrong sign, the change in $x$ divided by the change in $y$ with the sign also flipped` }
     ];
-    
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
-    const y1 = Math.round(intercept + slope * 1);
-    const y11 = Math.round(intercept + slope * 11);
-    
+
+    const dy = y2 - intercept;
+    const dyTex = dy < 0 ? `-${Math.abs(dy)}` : `${dy}`;
+    const explanation = `Choice ${correctOption.letter} is correct. The slope of a line is the change in $y$ divided by the change in $x$. The line of best fit passes through the grid points $(0, ${intercept})$ and $(${x2}, ${y2})$, so from $x = 0$ to $x = ${x2}$ the value of $y$ changes by $${y2} - ${intercept} = ${dyTex}$, and the slope is $\\frac{${dyTex}}{${x2}} = ${correct}$. This matches the graph: the line ${dirWord} as $x$ increases, so the slope is ${falling ? 'negative' : 'positive'}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
+
     return {
       questionText: "The scatterplot shows the relationship between two variables, $x$ and $y$. A line of best fit is also shown. Which of the following is closest to the slope of the line of best fit shown?",
-      figureCode: mafsCode,
+      figureCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: slopeValue.toFixed(1),
-      explanation: `Choice ${correctLetter} is correct. The line passes through approximately $(1, ${y1})$ and $(11, ${y11})$. Slope $= (${y11} - ${y1}) / (11 - 1) = ${y11 - y1} / 10 = ${((y11 - y1) / 10).toFixed(1)}$, which is closest to ${slopeValue.toFixed(1)}. Choice ${incorrectOptions[0].letter} is incorrect because it is too steep. Choice ${incorrectOptions[1].letter} is incorrect because it has the wrong sign. Choice ${incorrectOptions[2].letter} is incorrect because it has both the wrong sign and magnitude.`
+      correctAnswer: correct,
+      explanation
     };
   }
 };
