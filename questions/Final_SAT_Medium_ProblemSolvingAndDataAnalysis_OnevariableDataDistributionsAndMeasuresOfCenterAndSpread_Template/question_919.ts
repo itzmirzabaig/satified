@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -24,62 +24,77 @@ export const generator_919 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Generate 5 gas prices with a clear, unambiguous median.
-    // Work in whole cents so every displayed value is an exact 2-decimal dollar
-    // amount (no float artifacts). Fixed cent-offsets added to a random base keep
-    // the sorted order fixed for every draw:
-    //   sorted offsets: 2, 12, 20, 28, 28  (28 repeats -> a genuine mode)
-    // From these, median / mean / mode all land on distinct whole cents:
-    //   median = base + 20   (3rd of 5 sorted values)
-    //   mean   = base + 18    (sum of offsets 90, /5 = 18)
-    //   mode   = base + 28    (the repeated value, also the maximum)
-    //   2nd    = base + 12    (second-lowest value)
-    // 12, 18, 20, 28 are pairwise distinct, so no distractor can ever collide
-    // with the correct answer or another distractor.
-    const startCents = getRandomInt(300, 372); // base $3.00–$3.72, so max price ≤ $4.00
-    const offsets = [12, 2, 28, 20, 28];        // cents added to base (unsorted, as shown)
-    const cents = offsets.map(o => startCents + o);
-    const prices = cents.map(c => c / 100);
+    // FIXED: before, the stem said "In the table above", the prices always
+    // used the same fixed cent offsets in the same station order (Station 4
+    // was always the median and Stations 3 and 5 always the mode), and one
+    // wrong choice was "the second-lowest price", which is no real slip. Now
+    // the gaps between prices, which end of the list repeats, and the station
+    // order are random; the fourth choice is the price in the middle of the
+    // table before sorting (a real slip); and the explanation shows the sum
+    // behind the mean.
+    const money = (c: number) => `\\$${(c / 100).toFixed(2)}`;
 
-    // STEP 2: Statistics, computed from the live values
-    const sortedCents = [...cents].sort((a, b) => a - b);
-    const medianCents = sortedCents[2];                       // middle of 5
-    const meanCents = cents.reduce((a, b) => a + b, 0) / 5;   // exact: base + 18
-    const modeCents = startCents + 28;                        // the repeated value
-    const secondCents = sortedCents[1];                       // second-lowest
+    let shown: number[] = [];
+    let sorted: number[] = [];
+    let median = 0, mean = 0, mode = 0, middleShown = 0, sum = 0;
+    let tries = 0;
+    do {
+      tries++;
+      const v1 = getRandomInt(300, 380);
+      const v2 = v1 + getRandomInt(4, 14);
+      const v3 = v2 + getRandomInt(4, 14);
+      const v4 = v3 + getRandomInt(4, 14);
+      const dupLow = Math.random() < 0.5;   // which end repeats (the mode)
+      sorted = dupLow ? [v1, v1, v2, v3, v4] : [v1, v2, v3, v4, v4];
+      median = sorted[2];
+      mode = dupLow ? v1 : v4;
+      sum = sorted.reduce((a, b) => a + b, 0);
+      mean = sum / 5;
+      // Station 3 (the middle of the table) gets a price that is neither the
+      // median nor the mode, so reading the unsorted middle is a real slip.
+      const others = [v1, v2, v3, v4].filter((v) => v !== median && v !== mode);
+      middleShown = getRandomElement(others);
+      const rest = [...sorted];
+      rest.splice(rest.indexOf(middleShown), 1);
+      const r = shuffle(rest);
+      shown = [r[0], r[1], middleShown, r[2], r[3]];
+    } while (
+      tries < 500 &&
+      (!Number.isInteger(mean) ||
+        new Set([median, mean, mode, middleShown]).size < 4)
+    );
 
-    // Format helper: two-decimal currency, escaped so MathJax never pairs the $.
-    const money = (dollars: number) => `\\$${dollars.toFixed(2)}`;
-    const moneyC = (centsVal: number) => money(centsVal / 100);
-
-    // STEP 3: Build HTML table (values match the question numbers exactly)
+    const cell = 'border: 1px solid currentColor; padding: 8px; text-align: center;';
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
       <thead>
         <tr>
-          <th style="border: 1px solid currentColor; padding: 8px;">Station 1</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">Station 2</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">Station 3</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">Station 4</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">Station 5</th>
+          ${[1, 2, 3, 4, 5].map((k) => `<th style="${cell}">Station ${k}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${money(prices[0])}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${money(prices[1])}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${money(prices[2])}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${money(prices[3])}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${money(prices[4])}</td>
+          ${shown.map((c) => `<td style="${cell}">${money(c)}</td>`).join('')}
         </tr>
       </tbody>
     </table>`;
 
-    // STEP 4: Options — median (correct), plus the classic mean / mode / lower-value traps
     const optionsData = [
-      { text: moneyC(medianCents), isCorrect: true },
-      { text: moneyC(meanCents), isCorrect: false },
-      { text: moneyC(modeCents), isCorrect: false },
-      { text: moneyC(secondCents), isCorrect: false }
+      { text: money(median), isCorrect: true, reason: '' },
+      {
+        text: money(mean),
+        isCorrect: false,
+        reason: `${money(mean)} is the mean, not the median: the five prices add to ${money(sum)}, and ${money(sum)} divided by 5 is ${money(mean)}`
+      },
+      {
+        text: money(mode),
+        isCorrect: false,
+        reason: `${money(mode)} is the mode, the price that appears twice, and it is the ${mode === sorted[0] ? 'lowest' : 'highest'} price, not the middle one`
+      },
+      {
+        text: money(middleShown),
+        isCorrect: false,
+        reason: `${money(middleShown)} is the price at Station 3, the middle of the table, but the prices must be put in order before the middle one is chosen`
+      }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -88,16 +103,14 @@ export const generator_919 = {
     }));
 
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const meanOpt = shuffledOptions.find(o => o.text === moneyC(meanCents))!;
-    const modeOpt = shuffledOptions.find(o => o.text === moneyC(modeCents))!;
-    const secondOpt = shuffledOptions.find(o => o.text === moneyC(secondCents))!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
     return {
-      questionText: `In the table above, a driver recorded the price of one gallon of regular gas from five different local gas stations on the same day. What is the median of the gas prices, in dollars?`,
+      questionText: `A driver recorded the price of one gallon of regular gas at five local gas stations on the same day. The table shows the prices. What is the median of these gas prices?`,
       figureCode: tableCode,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctOption.text,
-      explanation: `Choice ${correctOption.letter} is correct. To find the median, arrange the prices in ascending order: ${sortedCents.map(c => moneyC(c)).join(', ')}. With five values, the median is the middle (third) value, ${moneyC(medianCents)}. Choice ${meanOpt.letter} is incorrect because ${moneyC(meanCents)} is the mean (the sum of all five prices divided by 5), not the median. Choice ${modeOpt.letter} is incorrect because ${moneyC(modeCents)} is the mode (the most frequent price) and the highest value, not the middle one. Choice ${secondOpt.letter} is incorrect because ${moneyC(secondCents)} is the second-lowest price rather than the middle value.`
+      explanation: `Choice ${correctOption.letter} is correct. Listed from least to greatest, the five prices are ${sorted.map(money).join(', ')}. With five values, the median is the middle value, the 3rd one, which is ${money(median)}. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
