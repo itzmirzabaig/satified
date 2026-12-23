@@ -5,7 +5,7 @@ import type { QuestionData } from '../../study/types';
  * Question 913
  * 
  * ORIGINAL ANALYSIS:
- * - Number ranges: [tourist numbers: 20-85 million, 9 countries]
+ * - Number ranges: [passenger numbers: 18-95 million, 9 airports]
  * - Difficulty factors: [Finding median of two different years, calculating difference]
  * - Distractor patterns: [Mean instead of median, wrong year comparison]
  * - Constraints: [Must have 9 values, median is 5th value]
@@ -24,73 +24,79 @@ export const generator_913 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate 9 countries with 2012 and 2013 data
-    const countries = ['France', 'United States', 'Spain', 'China', 'Italy', 'Turkey', 'Germany', 'United Kingdom', 'Russia'];
-    
-    // Generate base values for 2012 (unordered)
-    const base2012 = [83.0, 66.7, 57.5, 57.7, 46.4, 35.7, 30.4, 26.3, 24.7];
-    const variations = base2012.map(() => (Math.random() - 0.5) * 10);
+    // FIXED: before, the table named the real top nine tourist countries
+    // (France, United States, ...) but gave them randomly jittered arrival
+    // counts, so every draw stated false real-world facts (and could even
+    // list Russia above the United Kingdom as a "top" destination). The stem
+    // also said "table above" and the explanation did not open with the
+    // answer. Now nine generic airports with random passenger counts, random
+    // consecutive years, "The table shows", and an explanation that starts
+    // "The correct answer is".
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+    // Skip 2019 to 2021: air travel collapsed in 2020, so growth there would be implausible.
+    const year1 = getRandomElement([2014, 2015, 2016, 2017, 2018, 2022, 2023, 2024]);
+    const year2 = year1 + 1;
 
-    const data2012 = base2012.map((base, i) => Math.round((base + variations[i]) * 10) / 10);
-    const sorted2012 = [...data2012].sort((a, b) => a - b);
-    const median2012 = sorted2012[4];
-
-    // Generate 2013 data so its median is strictly GREATER than 2012's by a
-    // clean positive tenth. The question asks "how much greater ... in 2013
-    // than ... in 2012", so a positive difference must be guaranteed for every
-    // draw (independent per-country noise can otherwise flip the sign).
-    let data2013: number[] = [];
-    let sorted2013: number[] = [];
-    let median2013 = 0;
-    let difference = 0;
+    let data1: number[] = [];
+    let data2: number[] = [];
+    let sorted1: number[] = [];
+    let sorted2: number[] = [];
+    let median1 = 0;
+    let median2 = 0;
+    let diffTenths = 0;
     let tries = 0;
     do {
-      data2013 = data2012.map((val) => {
-        const change = (Math.random() - 0.15) * 5; // Upward trend
-        return Math.round((val + change) * 10) / 10;
-      });
-      sorted2013 = [...data2013].sort((a, b) => a - b);
-      median2013 = sorted2013[4];
-      difference = Math.round((median2013 - median2012) * 10) / 10;
-    } while (difference <= 0 && tries++ < 50);
+      // Passenger counts in tenths of a million, distinct within each year
+      // so the ordered lists are unambiguous.
+      const t1 = new Set<number>();
+      while (t1.size < 9) t1.add(getRandomInt(180, 900));
+      const tenths1 = shuffle([...t1]);
+      // Each airport changes by -2.0 to +5.0 million (mostly growth).
+      const tenths2 = tenths1.map((v) => v + getRandomInt(-20, 50));
+      data1 = tenths1.map((v) => v / 10);
+      data2 = tenths2.map((v) => v / 10);
+      const s1 = [...tenths1].sort((a, b) => a - b);
+      const s2 = [...tenths2].sort((a, b) => a - b);
+      sorted1 = s1.map((v) => v / 10);
+      sorted2 = s2.map((v) => v / 10);
+      median1 = s1[4] / 10;
+      median2 = s2[4] / 10;
+      diffTenths = s2[4] - s1[4];
+      tries++;
+    } while (
+      tries < 500 &&
+      (diffTenths <= 0 || new Set(data2).size < 9)
+    );
 
-    // Fallback guard: if the retry budget was exhausted, shift EVERY 2013
-    // value up by a fixed positive amount. Adding a constant to all values
-    // shifts the sorted list uniformly, so the 2013 median is guaranteed to
-    // exceed the 2012 median and the difference stays a clean positive tenth.
-    if (difference <= 0) {
-      const bump = Math.round((median2012 - median2013) * 10) / 10 + 1.5;
-      data2013 = data2013.map((v) => Math.round((v + bump) * 10) / 10);
-      sorted2013 = [...data2013].sort((a, b) => a - b);
-      median2013 = sorted2013[4];
-      difference = Math.round((median2013 - median2012) * 10) / 10;
-    }
-    
-    // STEP 3: Build HTML table
+    const difference = (diffTenths / 10).toFixed(1);
+
+    const cell = 'border: 1px solid currentColor; padding: 8px;';
     const tableCode = `<table style="border-collapse: collapse; margin: 20px auto;">
       <thead>
         <tr>
-          <th style="border: 1px solid currentColor; padding: 8px;">Country</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">2012</th>
-          <th style="border: 1px solid currentColor; padding: 8px;">2013</th>
+          <th style="${cell}">Airport</th>
+          <th style="${cell}">${year1}</th>
+          <th style="${cell}">${year2}</th>
         </tr>
       </thead>
       <tbody>
-        ${countries.map((country, i) => `
+        ${names.map((name, i) => `
         <tr>
-          <td style="border: 1px solid currentColor; padding: 8px;">${country}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${data2012[i].toFixed(1)}</td>
-          <td style="border: 1px solid currentColor; padding: 8px; text-align: center;">${data2013[i].toFixed(1)}</td>
+          <td style="${cell}">${name}</td>
+          <td style="${cell} text-align: center;">${data1[i].toFixed(1)}</td>
+          <td style="${cell} text-align: center;">${data2[i].toFixed(1)}</td>
         </tr>`).join('')}
       </tbody>
     </table>`;
-    
+
+    const list = (arr: number[]) => arr.map((v) => `$${v.toFixed(1)}$`).join(', ');
+
     return {
-      questionText: `The table above shows the number of international tourist arrivals, rounded to the nearest tenth of a million, to the top nine tourist destinations in both 2012 and 2013. Based on the information given in the table, how much greater, in millions, was the median number of international tourist arrivals to the top nine tourist destinations in 2013 than the median number in 2012, to the nearest tenth of a million?`,
+      questionText: `The table shows the number of passengers, in millions, rounded to the nearest tenth of a million, who traveled through each of nine airports in a country in ${year1} and in ${year2}. Based on the table, how much greater, in millions, was the median number of passengers for these nine airports in ${year2} than the median number in ${year1}?`,
       figureCode: tableCode,
       options: [],
-      correctAnswer: difference.toFixed(1),
-      explanation: `To find the median, order the values from least to greatest. For 2012: ${sorted2012.map(v => v.toFixed(1)).join(', ')}. The median (5th value) is ${median2012.toFixed(1)}. For 2013: ${sorted2013.map(v => v.toFixed(1)).join(', ')}. The median is ${median2013.toFixed(1)}. The difference is $${median2013.toFixed(1)} - ${median2012.toFixed(1)} = ${difference.toFixed(1)}$.`
+      correctAnswer: difference,
+      explanation: `The correct answer is ${difference}. The median of nine values is the 5th value when the values are listed from least to greatest. For ${year1}, the ordered values are ${list(sorted1)}, so the median is $${median1.toFixed(1)}$ million. For ${year2}, the ordered values are ${list(sorted2)}, so the median is $${median2.toFixed(1)}$ million. The difference is $${median2.toFixed(1)} - ${median1.toFixed(1)} = ${difference}$ million passengers.`
     };
   }
 };
