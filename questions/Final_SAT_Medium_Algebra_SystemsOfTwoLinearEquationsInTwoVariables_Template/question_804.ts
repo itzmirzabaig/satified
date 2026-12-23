@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -34,56 +34,63 @@ export const generator_804 = {
   },
 
   generate: (): QuestionData => {
-    // STEP 1: Answer-first construction (all values exact integers).
+    // Fixed (Q1275): it always asked for the votes against and was always a library; math used
+    // \( \) instead of $...$ and showed "7,604" inside math with a bare comma; values in the check
+    // lacked commas; reasons used "incorrect;" instead of "incorrect because", ended with periods
+    // and did not show how each value arises; "in-favor" was a hyphenated compound. Now the
+    // proposal varies, it asks for the votes against or in favor, values are typeset with {,},
+    // and each reason names its value and the slip.
     const ratio = getRandomInt(3, 5);          // "ratio times as many in favor as against"
-    const against = getRandomInt(1500, 6000);  // votes against (the correct answer)
+    const against = getRandomInt(1500, 6000);  // votes against
     const favor = ratio * against;             // votes in favor
     const diff = favor - against;              // (ratio - 1) * against, the reported difference
     const total = favor + against;             // (ratio + 1) * against, total votes cast
+    // Options are 1, ratio - 1, ratio and ratio + 1 times `against`; ratio >= 3 keeps them distinct.
 
-    // STEP 2: Build question text. Numbers are plain integers with thousands
-    // separators (prose, not math), so no bare $ meets MathJax.
-    const questionText = `A proposal for a new library was included on an election ballot. A radio show stated that ${ratio} times as many people voted in favor of the proposal as voted against it. A social media post reported that ${diff.toLocaleString('en-US')} more people voted in favor of the proposal than voted against it. Based on these data, how many people voted against the proposal?`;
+    const proposal = getRandomElement(['a new library', 'a new public park', 'a new bridge', 'a school renovation', 'a new community pool']);
+    const askFavor = Math.random() < 0.5;
 
-    // STEP 3: Options — {against, diff, favor, total}, distinct by construction.
-    const correctText = against.toLocaleString('en-US');
-    const reasons: Record<string, string> = {
-      [diff.toLocaleString('en-US')]: `is the reported difference between the in-favor and against counts, not the number who voted against.`,
-      [favor.toLocaleString('en-US')]: `is the number of people who voted in favor of the proposal, not against it.`,
-      [total.toLocaleString('en-US')]: `is the total number of people who voted, found by adding the in-favor and against counts.`,
-    };
+    const fm = (n: number) => n.toLocaleString('en-US');          // prose and choices
+    const fx = (n: number) => fm(n).replace(/,/g, '{,}');         // inside math
 
+    const questionText = `A proposal for ${proposal} was included on an election ballot. A radio show stated that ${ratio} times as many people voted in favor of the proposal as voted against it. A social media post reported that ${fm(diff)} more people voted in favor of the proposal than voted against it. Based on these data, how many people voted ${askFavor ? 'in favor of' : 'against'} the proposal?`;
+
+    const answer = askFavor ? favor : against;
     const optionsData = [
-      { text: correctText, isCorrect: true },
-      { text: diff.toLocaleString('en-US'), isCorrect: false },
-      { text: favor.toLocaleString('en-US'), isCorrect: false },
-      { text: total.toLocaleString('en-US'), isCorrect: false }
+      { text: fm(answer), isCorrect: true, reason: '' },
+      { text: fm(diff), isCorrect: false,
+        reason: `$${fx(diff)}$ is the reported difference between the number of votes in favor and the number of votes against, not the number of votes ${askFavor ? 'in favor' : 'against'}` },
+      { text: fm(total), isCorrect: false,
+        reason: `$${fx(total)}$ is the total number of votes, $${fx(favor)} + ${fx(against)}$, not the number of votes ${askFavor ? 'in favor' : 'against'}` },
+      askFavor
+        ? { text: fm(against), isCorrect: false,
+            reason: `$${fx(against)}$ is the value of $a$, the number of people who voted against the proposal, not the number who voted in favor` }
+        : { text: fm(favor), isCorrect: false,
+            reason: `$${fx(favor)}$ is the value of $f$, the number of people who voted in favor of the proposal, not the number who voted against` },
     ];
 
-    // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const wrongExplanations = shuffledOptions
-      .filter(o => !o.isCorrect)
-      .map(o => `Choice ${o.letter} is incorrect; ${o.text} ${reasons[o.text]}`)
-      .join(' ');
+    const finish = askFavor
+      ? `Substituting $${fx(against)}$ for $a$ in $f = ${ratio}a$ gives $f = ${ratio}(${fx(against)}) = ${fx(favor)}$. So ${fm(favor)} people voted in favor of the proposal.`
+      : `So ${fm(against)} people voted against the proposal. As a check, $f = ${ratio}(${fx(against)}) = ${fx(favor)}$, and $${fx(favor)} - ${fx(against)} = ${fx(diff)}$.`;
+    const explanation =
+      `Choice ${correctOption.letter} is correct. Let $f$ be the number of people who voted in favor of the proposal and $a$ be the number who voted against it. ` +
+      `Since $${ratio}$ times as many people voted in favor as voted against, $f = ${ratio}a$. Since $${fx(diff)}$ more people voted in favor than voted against, $f = a + ${fx(diff)}$. ` +
+      `Substituting $${ratio}a$ for $f$ in the second equation gives $${ratio}a = a + ${fx(diff)}$. Subtracting $a$ from both sides gives $${ratio - 1}a = ${fx(diff)}$, and dividing both sides by $${ratio - 1}$ gives $a = ${fx(against)}$. ` +
+      `${finish} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
 
-    // STEP 5: Explanation, computed from the same live variables. Math uses
-    // \( ... \) inline delimiters; raw integers inside math, separators in prose.
-    const explanation = `Choice ${correctLetter} is correct. Let \\( f \\) be the number of people who voted in favor and \\( a \\) be the number who voted against. "\\( ${ratio} \\) times as many in favor as against" gives \\( f = ${ratio}a \\), and "\\( ${diff.toLocaleString('en-US')} \\) more in favor than against" gives \\( f = a + ${diff} \\). Substituting \\( ${ratio}a \\) for \\( f \\) yields \\( ${ratio}a = a + ${diff} \\). Subtracting \\( a \\) from both sides gives \\( ${ratio - 1}a = ${diff} \\), and dividing both sides by \\( ${ratio - 1} \\) gives \\( a = ${against} \\). So ${against.toLocaleString('en-US')} people voted against the proposal. (Check: \\( f = ${ratio}(${against}) = ${favor} \\), and \\( ${favor} - ${against} = ${diff} \\), as reported.) ${wrongExplanations}`;
-
-    // STEP 6: Return question data.
     return {
       questionText: questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
