@@ -15,7 +15,7 @@ import type { QuestionData } from '../../study/types';
  * REBUILD NOTES:
  * - Answer-first construction: pick integer x and y, then derive the right-hand
  *   sides so every draw is exact (no float artifacts) and 2x is a clean integer.
- * - Distractors (x, y, 4x) guarded by bounded retry so all four options differ.
+ * - Distractors (see the Q1284 fix note below) guarded by a redraw loop so all four differ.
  * - Signed formatting avoids "+ -" sign glitches in both question and explanation.
  */
 
@@ -30,90 +30,87 @@ export const generator_813 = {
   },
 
   generate: (): QuestionData => {
-    // Render "+ n" or "- |n|" inside math so we never emit "+ -".
+    // Fixed (Q1284): before, it always asked for 2x with the same layout, the right side of the
+    // second equation could print as "+ 0", one wrong choice (4x, "double-counts the coefficient")
+    // was no real slip, and the explanation used headings and dashed bullet lists instead of the
+    // standard "Choice X is correct ... Choice Y is incorrect because ..." paragraph. Now the
+    // variable asked for (2x or 2y) and which equation holds the negative term vary, no "+ 0"
+    // can appear, and the wrong choices are real slips: the variable itself, the sum of the right
+    // sides (the constants on the left are dropped), and moving the constant with the wrong sign.
     const withSign = (n: number): string => (n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`);
 
-    // STEP 1: Answer-first construction. Choose the true solution (x, y) as
-    // integers, then derive the equation right-hand sides so the system is
-    // exactly consistent for every draw.
-    const const1 = getRandomInt(2, 5);
-    const const2 = getRandomInt(1, 4);
-    const yCoeff = getRandomInt(2, 4);
+    const askX = getRandomInt(0, 1) === 1;
+    const t = askX ? 'x' : 'y';   // variable whose double is asked for
+    const o = askX ? 'y' : 'x';   // variable that cancels when the equations are added
+    const negFirst = getRandomInt(0, 1) === 1; // which equation has the negative term
 
-    let xVal = 0, yVal = 0;
+    let c1 = 0, c2 = 0, k = 0, tVal = 0, oVal = 0, r1 = 0, r2 = 0, d = 0;
+    let wrongVals: number[] = [];
     let tries = 0;
     do {
-      xVal = getRandomInt(2, 9);   // positive & >=2 so x, 2x, 4x are all distinct
-      yVal = getRandomInt(1, 4);   // positive keeps the printed constants tidy
+      c1 = getRandomInt(2, 7);
+      c2 = getRandomInt(1, 7);
+      k = getRandomInt(2, 5);
+      tVal = getRandomInt(2, 12);
+      oVal = getRandomInt(-4, 6);
+      const kSign1 = negFirst ? -1 : 1;
+      // Equation 1: t + c1 = kSign1*k*o + r1 ; Equation 2: t - c2 = -kSign1*k*o + r2
+      r1 = tVal + c1 - kSign1 * k * oVal;
+      r2 = tVal - c2 + kSign1 * k * oVal;
+      d = c1 - c2;
+      wrongVals = [tVal, r1 + r2, r1 + r2 + d];
       tries++;
     } while (
-      // Guard: the four option values (2x, x, y, 4x) must all be distinct.
-      (yVal === xVal || yVal === 2 * xVal || yVal === 4 * xVal) && tries < 50
+      (oVal === 0 || r1 === 0 || r2 === 0 || d === 0 ||
+        new Set([2 * tVal, ...wrongVals]).size < 4) && tries < 500
     );
 
-    // System (as displayed):
-    //   x + const1 = -yCoeff*y + right1
-    //   x - const2 =  yCoeff*y + right2
-    // Solve each for right side using the chosen (xVal, yVal):
-    const right1 = xVal + const1 + yCoeff * yVal;
-    const right2 = xVal - const2 - yCoeff * yVal;
+    const answer = 2 * tVal;
+    const sum = r1 + r2;
+    const term1 = negFirst ? `-${k}${o}` : `${k}${o}`;
+    const term2 = negFirst ? `${k}${o}` : `-${k}${o}`;
+    const eq1L = `${t} + ${c1}`;
+    const eq1R = `${term1} ${withSign(r1)}`;
+    const eq2L = `${t} - ${c2}`;
+    const eq2R = `${term2} ${withSign(r2)}`;
 
-    // Adding the equations eliminates y: 2x + (const1 - const2) = right1 + right2.
-    const targetValue = 2 * xVal; // == right1 + right2 - (const1 - const2)
+    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $2${t}$?
 
-    // Simplified single-variable forms used in the explanation.
-    const simp1 = right1 - const1; // x = -yCoeff*y + simp1
-    const simp2 = right2 + const2; // x =  yCoeff*y + simp2
+$$\\begin{cases} ${eq1L} = ${eq1R} \\\\ ${eq2L} = ${eq2R} \\end{cases}$$`;
 
-    // STEP 2: Build question text.
-    const questionText = `The solution to the given system of equations is $(x, y)$. What is the value of $2x$?
+    // Step that isolates 2t: undo "+ d" on the left side.
+    const combined = `2${t} ${withSign(d)} = ${sum}`;
+    const undo = d > 0 ? `Subtracting $${d}$ from both sides` : `Adding $${-d}$ to both sides`;
+    const wrongMove = d > 0
+      ? `adding $${d}$ to both sides of $${combined}$ instead of subtracting it`
+      : `subtracting $${-d}$ from both sides of $${combined}$ instead of adding it`;
 
-$$\\begin{cases} x + ${const1} = -${yCoeff}y + ${right1} \\\\ x - ${const2} = ${yCoeff}y ${withSign(right2)} \\end{cases}$$`;
-
-    // STEP 3: Create options. Intent-preserving distractors: x, y, and 4x.
     const optionsData = [
-      { text: yVal.toString(), isCorrect: false },        // the value of y
-      { text: xVal.toString(), isCorrect: false },        // the value of x
-      { text: targetValue.toString(), isCorrect: true },  // 2x (asked)
-      { text: (4 * xVal).toString(), isCorrect: false }   // 4x
+      { text: answer.toString(), isCorrect: true, reason: '' },
+      { text: tVal.toString(), isCorrect: false,
+        reason: `$${tVal}$ is the value of $${t}$, not the value of $2${t}$` },
+      { text: sum.toString(), isCorrect: false,
+        reason: `$${sum}$ is the sum of the right sides, $${r1} ${withSign(r2)}$, which leaves out the constants $${c1}$ and $-${c2}$ on the left sides` },
+      { text: (sum + d).toString(), isCorrect: false,
+        reason: `$${sum + d}$ comes from ${wrongMove}` },
     ];
 
-    // STEP 4: Shuffle and assign letters.
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
+    const correctOption = shuffledOptions.find(o2 => o2.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o2 => !o2.isCorrect);
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
-    const letterOf = (val: string) => shuffledOptions.find(o => o.text === val)!.letter;
+    const explanation = `Choice ${correctOption.letter} is correct. The $${o}$ terms are $${term1}$ and $${term2}$, so adding the two equations eliminates $${o}$. Adding the left sides and the right sides gives $(${eq1L}) + (${eq2L}) = (${eq1R}) + (${eq2R})$, which simplifies to $${combined}$. ${undo} gives $2${t} = ${answer}$. (Then $${t} = ${tVal}$, and substituting into the second equation gives $${tVal} - ${c2} = ${term2} ${withSign(r2)}$, so $${o} = ${oVal}$.) ` +
+      incorrectOptions.map(o2 => `Choice ${o2.letter} is incorrect because ${o2.reason}.`).join(' ');
 
-    // STEP 5: Return question data.
     return {
       questionText: questionText,
       figureCode: null,
-      options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: targetValue.toString(),
-      explanation: `To find the value of $2x$, add the two equations to eliminate $y$. The system is:
-
-$\\begin{cases} x + ${const1} = -${yCoeff}y + ${right1} \\\\ x - ${const2} = ${yCoeff}y ${withSign(right2)} \\end{cases}$
-
-Adding the left sides and the right sides, the $-${yCoeff}y$ and $+${yCoeff}y$ terms cancel:
-
-$$(x + ${const1}) + (x - ${const2}) = ${right1} ${withSign(right2)}$$
-
-Combining like terms gives $2x + ${const1 - const2 >= 0 ? const1 - const2 : `(${const1 - const2})`} = ${right1 + right2}$, so:
-
-$$2x = ${targetValue}$$
-
-That is exactly what the question asks, so $2x = ${targetValue}$, which is choice ${correctLetter}.
-
-Solving all the way for $(x, y)$: since $2x = ${targetValue}$, we get $x = ${xVal}$. Substituting into $x = ${yCoeff}y ${withSign(simp2)}$ gives $${xVal} = ${yCoeff}y ${withSign(simp2)}$, so $${yCoeff}y = ${xVal - simp2}$ and $y = ${yVal}$. The solution is $(${xVal}, ${yVal})$.
-
-Why the other options are incorrect:
-- Choice ${letterOf(xVal.toString())} is the value of $x$ ($x = ${xVal}$), not $2x$.
-- Choice ${letterOf(yVal.toString())} is the value of $y$ ($y = ${yVal}$).
-- Choice ${letterOf((4 * xVal).toString())} is $4x$ ($4 \\times ${xVal} = ${4 * xVal}$), which double-counts the coefficient.`
+      options: shuffledOptions.map(o2 => ({ text: o2.text })),
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
