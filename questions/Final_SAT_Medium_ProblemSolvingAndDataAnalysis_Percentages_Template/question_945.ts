@@ -39,26 +39,43 @@ export const generator_945 = {
     // (8x..15x), so newValue is an integer and the percent increase is an exact
     // multiple of 100 ((multiplier - 1) * 100). All four choices are pairwise
     // distinct for every draw in these ranges (verified), so no retry needed.
-    const original = getRandomInt(5, 15);
-    const multiplier = getRandomInt(8, 15); // 8x to 15x
-    const newValue = original * multiplier;
+    // Before: the inverted ratio choice was Math.round'ed (7 to 77 showed
+    // "9%" for 9.09...%), percents of 1,000 or more showed without a comma
+    // ("1000%"), and the reasons never named a value. Now the multiplier is one
+    // whose reciprocal is an exact percent (4, 5, 8, 10, 20, 25 give 25%, 20%,
+    // 12.5%, 10%, 5%, 4%), large values get commas, all four choices are
+    // guarded distinct by value, and each reason names its value and slip.
+    let original = 0, multiplier = 0, newValue = 0, increase = 0, percentIncrease = 0;
+    let distractorA = 0, distractorB = 0, distractorC = 0;
+    let tries = 0;
+    do {
+      original = getRandomInt(5, 15);
+      multiplier = getRandomElement([4, 5, 8, 10, 20, 25]);
+      newValue = original * multiplier;
 
-    // STEP 2: Calculate answer.
-    const increase = newValue - original;
-    const percentIncrease = (increase / original) * 100; // = (multiplier - 1) * 100, an integer
+      // STEP 2: Calculate answer.
+      increase = newValue - original;
+      percentIncrease = (multiplier - 1) * 100; // exact integer
 
-    // STEP 3: Create distractors.
-    const distractorA = Math.round((original / newValue) * 100); // ratio inverted (original/new)
-    const distractorB = increase;                                // absolute increase only
-    const distractorC = newValue;                                // final value confused for a percent
+      // STEP 3: Create distractors (each exact).
+      distractorA = 100 / multiplier; // ratio inverted (original/new), exact for these multipliers
+      distractorB = increase;         // absolute increase only
+      distractorC = newValue;         // final value confused for a percent
+    } while (
+      tries++ < 200 &&
+      new Set([percentIncrease, distractorA, distractorB, distractorC]).size !== 4
+    );
 
-    const correctText = `${percentIncrease}%`;
+    const pct = (v: number) => `${v.toLocaleString('en-US')}%`;
+    const pctTex = percentIncrease.toLocaleString('en-US').replace(/,/g, '{,}');
+
+    const correctText = pct(percentIncrease);
 
     const optionsData = [
-      { text: `${distractorA}%`, isCorrect: false, reason: "results from dividing the original by the new value instead of the increase by the original" },
-      { text: `${distractorB}%`, isCorrect: false, reason: "gives the absolute increase without dividing by the original value" },
-      { text: `${distractorC}%`, isCorrect: false, reason: "uses the final value as if it were the percent increase" },
-      { text: correctText, isCorrect: true }
+      { text: pct(distractorA), isCorrect: false, reason: `${pct(distractorA)} is $\\frac{${original}}{${newValue}} \\times 100$, which divides the original number by the new number instead of dividing the increase by the original number` },
+      { text: pct(distractorB), isCorrect: false, reason: `${pct(distractorB)} uses the increase of ${increase} coins as the percent without dividing it by the original ${original} coins` },
+      { text: pct(distractorC), isCorrect: false, reason: `${pct(distractorC)} uses the new number of coins, ${newValue}, as if it were the percent increase` },
+      { text: correctText, isCorrect: true, reason: '' }
     ];
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
@@ -75,7 +92,7 @@ export const generator_945 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. The percent increase is $\\frac{\\text{New} - \\text{Original}}{\\text{Original}} \\times 100$ percent, which is $\\frac{${newValue} - ${original}}{${original}} \\times 100 = \\frac{${increase}}{${original}} \\times 100 = ${percentIncrease}$ percent. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctOption.letter} is correct. The percent increase is $\\frac{\\text{New} - \\text{Original}}{\\text{Original}} \\times 100$ percent, which is $\\frac{${newValue} - ${original}}{${original}} \\times 100 = \\frac{${increase}}{${original}} \\times 100 = ${pctTex}$ percent. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
