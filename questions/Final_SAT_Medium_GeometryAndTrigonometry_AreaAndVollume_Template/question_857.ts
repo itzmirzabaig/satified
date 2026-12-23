@@ -1,9 +1,9 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
  * Question 857
- * 
+ *
  * ORIGINAL ANALYSIS:
  * - Number ranges: [radius: 43 (double-digit)]
  * - Difficulty factors: [Circle area formula, squaring double-digit numbers]
@@ -13,6 +13,17 @@ import type { QuestionData } from '../../study/types';
  * - Figure generation: [None]
  */
 
+// Fixed (Q1328): choices were raw TeX outside $...$ with no comma in values like 1225, reasons used
+// "incorrect;" and named no values, the radius sat outside math in the explanation, and r/2 times pi
+// ("halves the radius before applying pi") was no real slip; every draw gave the radius in meters.
+// Now the circle is given by its radius or its diameter in varied units, choices are typeset with
+// {,} commas, and each wrong choice is a real slip (circumference, not squaring the radius, mixing up
+// radius and diameter) whose reason names its value.
+
+const UNITS = ['meters', 'centimeters', 'inches', 'feet'];
+
+const fmt = (n: number) => n.toLocaleString('en-US').replace(/,/g, '{,}');
+
 export const generator_857 = {
   metadata: {
     assessment: "SAT",
@@ -20,57 +31,58 @@ export const generator_857 = {
     skill: "Area And Volume",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
-    // STEP 1: Generate random values (MATCH ORIGINAL RANGES)
-    const radius = getRandomInt(30, 50); // Double-digit like 43
-    
-    // STEP 2: Calculate derived values
-    const areaCoeff = radius * radius;
-    
-    // STEP 3: Create options. Each distractor carries the rationale that matches
-    // ITS OWN value, so the explanation stays correct no matter how the shuffle
-    // reorders the choices.
-    const correctText = `${areaCoeff}\\pi`;
+    const radius = getRandomInt(30, 50); // double digits like the original 43
+    const diameter = 2 * radius;
+    const unit = getRandomElement(UNITS);
+    const givesDiameter = Math.random() < 0.5;
+    const area = radius * radius;
 
-    // Distractor A: r*pi/2  — halves the radius before applying pi (misuse of the formula)
-    const distractorA = `\\frac{${radius}\\pi}{2}`;
-    // Distractor B: r*pi    — forgot to square the radius (used pi*r instead of pi*r^2)
-    const distractorB = `${radius}\\pi`;
-    // Distractor C: 2*r*pi  — computed the circumference (2*pi*r) instead of the area
-    const distractorC = `${2 * radius}\\pi`;
+    // Treating the radius as the diameter gives a radius of r/2 and an area of (r^2/4)pi.
+    const quarter = area % 4 === 0 ? fmt(area / 4) : `\\frac{${fmt(area)}}{4}`;
 
-    const optionsData = [
-      { text: distractorA, isCorrect: false, reason: `this halves the radius before applying $\\pi$, rather than squaring the radius as the area formula requires` },
-      { text: distractorB, isCorrect: false, reason: `this would be the result if the formula were $\\pi r$ instead of $\\pi r^2$` },
-      { text: distractorC, isCorrect: false, reason: `this is the circumference of the circle ($2\\pi r$), not the area` },
-      { text: correctText, isCorrect: true, reason: '' }
-    ];
+    // All four values are distinct for every radius from 30 to 50.
+    const optionsData = givesDiameter
+      ? [
+          { text: `$${fmt(area)}\\pi$`, isCorrect: true, reason: '' },
+          { text: `$${fmt(diameter)}\\pi$`, isCorrect: false,
+            reason: `$${fmt(diameter)}\\pi$ is $\\pi(${diameter})$, the circumference of the circle, not its area` },
+          { text: `$${fmt(diameter * diameter)}\\pi$`, isCorrect: false,
+            reason: `$${fmt(diameter * diameter)}\\pi$ is $\\pi(${diameter})^2$, which uses the diameter in place of the radius` },
+          { text: `$${radius}\\pi$`, isCorrect: false,
+            reason: `$${radius}\\pi$ is $\\pi(${radius})$, which multiplies the radius by $\\pi$ without squaring it` }
+        ]
+      : [
+          { text: `$${fmt(area)}\\pi$`, isCorrect: true, reason: '' },
+          { text: `$${fmt(diameter)}\\pi$`, isCorrect: false,
+            reason: `$${fmt(diameter)}\\pi$ is $2\\pi(${radius})$, the circumference of the circle, not its area` },
+          { text: `$${radius}\\pi$`, isCorrect: false,
+            reason: `$${radius}\\pi$ is $\\pi(${radius})$, which multiplies the radius by $\\pi$ without squaring it` },
+          { text: `$${quarter}\\pi$`, isCorrect: false,
+            reason: `$${quarter}\\pi$ is $\\pi\\left(\\frac{${radius}}{2}\\right)^2$, which treats the radius as the diameter and halves it` }
+        ];
 
-    // STEP 4: Shuffle and assign letters
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    // Report the distractors in letter order, each paired with its own rationale.
-    const incorrectOptions = shuffledOptions
-      .filter(o => !o.isCorrect)
-      .sort((a, b) => a.letter.localeCompare(b.letter));
+    const solution = givesDiameter
+      ? `The radius of a circle is half its diameter, so the radius is $\\frac{${diameter}}{2} = ${radius}$ ${unit}. The area of a circle with radius $r$ is $\\pi r^2$, so the area is $\\pi(${radius})^2 = ${fmt(area)}\\pi$ square ${unit}.`
+      : `The area of a circle with radius $r$ is $\\pi r^2$. Substituting $${radius}$ for $r$ gives an area of $\\pi(${radius})^2 = ${fmt(area)}\\pi$ square ${unit}.`;
 
-    // STEP 5: Build explanation — rationales follow each distractor's value.
-    const distractorSentences = incorrectOptions
-      .map(o => `Choice ${o.letter} is incorrect; ${o.reason}.`)
-      .join(' ');
-    const explanation = `Choice ${correctLetter} is correct. The area of a circle is $A = \\pi r^2$. With radius ${radius}, the area is $\\pi(${radius})^2 = ${areaCoeff}\\pi$ square meters. ${distractorSentences}`;
-    
+    const explanation =
+      `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
     return {
-      questionText: `A circle has a radius of $${radius}$ meters. What is the area, in square meters, of the circle?`,
+      questionText: `A circle has a ${givesDiameter ? 'diameter' : 'radius'} of $${givesDiameter ? diameter : radius}$ ${unit}. What is the area, in square ${unit}, of the circle?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
+      correctAnswer: correctOption.text,
       explanation: explanation
     };
   }
