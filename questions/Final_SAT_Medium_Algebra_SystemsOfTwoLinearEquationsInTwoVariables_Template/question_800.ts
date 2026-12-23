@@ -24,45 +24,55 @@ export const generator_800 = {
   },
 
   generate: (): QuestionData => {
-    // Answer-first construction.
+    // Fixed (Q1271): the stem could show "1y" (b2 = 1) and the explanation could show "1y" and
+    // "Divide both sides by $1$" when b1 - b2 = 1; the explanation did not start "The correct
+    // answer is N."; and it always asked for y. Now coefficients of 1 are written as y, the
+    // divide step appears only when it is needed, the explanation starts with the answer, and it
+    // asks for x or y (x is a whole number by construction, found by substituting y back).
+    //
+    // Answer-first construction:
     //   a*x + c1 = b1*y
     //   a*x + c2 = b2*y
-    // Subtracting the second from the first eliminates the a*x term:
-    //   c1 - c2 = (b1 - b2)*y  =>  y = (c1 - c2) / (b1 - b2)
-    // Choose y first, force b1 != b2, then derive c1 from c2 so subtraction
-    // yields an exact integer y for every draw.
-    const yValue = getRandomInt(2, 5);
-    const a = getRandomInt(2, 5);
-    let b1 = getRandomInt(3, 7);
-    let b2 = getRandomInt(1, 3);
-    let guard = 0;
-    while (b1 === b2 && guard++ < 50) {
-      b1 = getRandomInt(3, 7);
-      b2 = getRandomInt(1, 3);
-    }
+    // Subtracting the second from the first eliminates a*x: c1 - c2 = (b1 - b2)*y.
+    // Choose x, y, a, b1 > b2, then set c1 = b1*y - a*x and c2 = b2*y - a*x.
+    let a = 0, b1 = 0, b2 = 0, xValue = 0, yValue = 0, c1 = 0, c2 = 0;
+    do {
+      yValue = getRandomInt(2, 6);
+      xValue = getRandomInt(-6, 9);
+      a = getRandomInt(2, 5);
+      b2 = getRandomInt(1, 4);
+      b1 = b2 + getRandomInt(1, 4);
+      c1 = b1 * yValue - a * xValue;
+      c2 = b2 * yValue - a * xValue;
+    } while (xValue === 0 || c1 === 0 || c2 === 0);
+    const askY = Math.random() < 0.5;
+    const answer = askY ? yValue : xValue;
 
-    const c2 = getRandomInt(2, 6);
-    const c1 = c2 + (b1 - b2) * yValue; // ensures c1 - c2 = (b1 - b2)*yValue
+    // Sign-aware formatters: "+ c" or "- c", and a coefficient times a variable with no 1y.
+    const term = (c: number): string => (c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`);
+    const cv = (c: number, v: string): string => (c === 1 ? v : `${c}${v}`);
 
-    // Sign-aware formatter for the constant term "+ c" (c is always positive
-    // here since c2>=2 and (b1-b2)*y can be positive or negative, but c1 stays
-    // positive; guard formatting anyway to avoid "+ -3").
-    const term = (coef: number): string => (coef >= 0 ? `+ ${coef}` : `- ${Math.abs(coef)}`);
+    const questionText = `$$\\begin{cases} ${a}x ${term(c1)} = ${cv(b1, 'y')} \\\\ ${a}x ${term(c2)} = ${cv(b2, 'y')} \\end{cases}$$ \n\nThe solution to the given system of equations is $(x, y)$. What is the value of $${askY ? 'y' : 'x'}$?`;
 
-    // STEP 2: Build question text
-    const questionText = `$$\\begin{cases} ${a}x ${term(c1)} = ${b1}y \\\\ ${a}x ${term(c2)} = ${b2}y \\end{cases}$$ \n\nThe solution to the given system of equations is $(x, y)$. What is the value of $y$?`;
+    const lhsConst = c1 - c2;        // = (b1 - b2) * y > 0
+    const yCoeff = b1 - b2;          // 1 to 4
+    const solveY = yCoeff === 1
+      ? `The $${a}x$ terms cancel, leaving $${lhsConst} = y$, so $y = ${yValue}$.`
+      : `The $${a}x$ terms cancel, leaving $${lhsConst} = ${yCoeff}y$. Dividing both sides by $${yCoeff}$ gives $y = ${yValue}$.`;
+    // Substitute y into the second equation and solve for x.
+    const rhs2 = b2 * yValue;
+    const ax = rhs2 - c2;            // = a * x
+    const rhs2Text = b2 === 1 ? `${yValue}` : `${b2}(${yValue}) = ${rhs2}`;
+    const solveX = askY
+      ? ''
+      : ` Substituting $${yValue}$ for $y$ in the second equation gives $${a}x ${term(c2)} = ${rhs2Text}$. ${c2 > 0 ? `Subtracting $${c2}$ from` : `Adding $${Math.abs(c2)}$ to`} both sides gives $${a}x = ${ax}$, and dividing both sides by $${a}$ gives $x = ${xValue}$.`;
+    const explanation = `The correct answer is ${answer}. Both equations contain the term $${a}x$, so subtract the second equation from the first to eliminate $x$: $(${a}x ${term(c1)}) - (${a}x ${term(c2)}) = ${cv(b1, 'y')} - ${cv(b2, 'y')}$. ${solveY}${solveX} Therefore, the value of $${askY ? 'y' : 'x'}$ is $${answer}$.`;
 
-    // STEP 3: Build explanation with all math wrapped in balanced $...$.
-    const lhsConst = c1 - c2;        // > 0 by construction
-    const yCoeff = b1 - b2;          // != 0 by guard
-    const explanation = `Both equations contain the term $${a}x$. Subtract the second equation from the first to eliminate $x$:\n\n$(${a}x ${term(c1)}) - (${a}x ${term(c2)}) = ${b1}y - ${b2}y$\n\nThe $${a}x$ terms cancel, leaving $${lhsConst} = ${yCoeff}y$. Divide both sides by $${yCoeff}$ to get $y = ${yValue}$.`;
-
-    // STEP 4: Return fill-in-the-blank (plain integer string).
     return {
       questionText: questionText,
       figureCode: null,
       options: [],
-      correctAnswer: yValue.toString(),
+      correctAnswer: answer.toString(),
       explanation: explanation
     };
   }
