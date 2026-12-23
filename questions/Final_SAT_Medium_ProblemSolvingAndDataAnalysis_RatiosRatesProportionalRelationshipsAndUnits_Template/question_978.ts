@@ -28,13 +28,19 @@ export const generator_978 = {
     const area = getRandomInt(100, 800);
     const density = getRandomInt(50, 400);
     const population = area * density; // ensures clean division
-    
+
+    // Fixed: the population was put inside $...$ with a plain comma ("116,640"), which
+    // math mode spaces as "116, 640"; math now uses {,}. The county was also named
+    // Cedar County, a real county name (several states have one), with random figures
+    // that contradict the real one; it is now "a certain county".
+    const popTex = population.toLocaleString('en-US').replace(/,/g, '{,}');
+
     return {
-      questionText: `The population density of Cedar County is $${density}$ people per square mile. The county has a population of $${population.toLocaleString('en-US')}$ people. What is the area, in square miles, of Cedar County?`,
+      questionText: `The population density of a certain county is $${density}$ people per square mile. The county has a population of $${popTex}$ people. What is the area, in square miles, of the county?`,
       figureCode: null,
       options: [],
       correctAnswer: area.toString(),
-      explanation: `The correct answer is ${area}. It's given that the population density of Cedar County is $${density}$ people per square mile and the county has a population of $${population.toLocaleString('en-US')}$ people. Based on the population density, it follows that the area of Cedar County is $\\frac{${population.toLocaleString('en-US')} \\text{ people}}{${density} \\text{ people per square mile}}$, or ${area} square miles.`
+      explanation: `The correct answer is ${area}. It's given that the population density of the county is $${density}$ people per square mile and the county has a population of $${popTex}$ people. Population density is population divided by area, so the area is the population divided by the population density: $\\frac{${popTex} \\text{ people}}{${density} \\text{ people per square mile}} = ${area}$ square miles.`
     };
   }
 };
