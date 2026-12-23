@@ -31,68 +31,94 @@ export const generator_828 = {
   },
   
   generate: (): QuestionData => {
-    // STEP 1: Generate random values for parallel lines
-    const m = getRandomInt(3, 10);
-    const b1 = getRandomInt(2, 8);
-    const b2 = b1 + getRandomInt(3, 8);
-    
-    // STEP 2: Build question text
-    const questionText = `Which of the following systems of linear equations has no solution?`;
-    
-    // STEP 3: Create options.
-    // Option A is the ONLY intended no-solution system (parallel: equal slope m,
-    // different intercepts b1 != b2). Every distractor must intersect at exactly
-    // one point, so its two lines must have DIFFERENT slopes. Force distinct
-    // slopes on option C (drawn from overlapping ranges) so it can never become a
-    // second parallel/no-solution system.
-    let cSlope1 = getRandomInt(10, 20);
-    let cSlope2 = getRandomInt(5, 15);
-    let cGuard = 0;
-    while (cSlope2 === cSlope1 && cGuard++ < 50) {
-      cSlope2 = getRandomInt(5, 15);
-    }
-    if (cSlope2 === cSlope1) cSlope2 = cSlope1 === 5 ? 6 : cSlope1 - 1;
+    // Fixed (Q1299): the explanation used markdown bullets and bold, did not start with
+    // "Choice X is correct", and gave no reason for any wrong choice; the wrong choices were
+    // random systems with clearly different slopes, so the only system with equal slopes was
+    // always the answer, and it always asked for no solution with positive numbers. Now it asks
+    // for no solution or for infinitely many solutions, values can be negative, and the four
+    // choices are: equal slopes with different y-intercepts (no solution), the same line
+    // written two ways (infinitely many solutions), different slopes with the same
+    // y-intercept, and a horizontal or vertical line with a second line (one solution each).
+    // Every wrong choice is a real slip whose reason names its values.
+    const sgn = () => (Math.random() < 0.5 ? 1 : -1);
+    const term = (n: number) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+    const line = (m: number, b: number) => `y = ${m}x ${term(b)}`;
+    const nonZero = (lo: number, hi: number) => getRandomInt(lo, hi) * sgn();
 
-    // Option values (hoisted so each random draw is used once — identical
-    // ranges and order to the original inline interpolations).
-    const bHoriz = getRandomInt(10, 20);
-    const bSlope = getRandomInt(5, 15);
-    const bInt = getRandomInt(5, 15);
-    const cInt1 = getRandomInt(10, 20);
-    const cInt2 = getRandomInt(10, 20);
-    const dX = getRandomInt(2, 5);
-    const dY = getRandomInt(5, 15);
+    const askNone = Math.random() < 0.5; // no solution, or infinitely many solutions
 
-    // Each option is ONE aligned block so the two equations stack.
-    const sys = (e1: string, e2: string) => `$\\begin{aligned} ${e1} \\\\ ${e2} \\end{aligned}$`;
-    const optionA = sys(`y=${m}x+${b1}`, `y=${m}x+${b2}`);
-    const optionB = sys(`y=${bHoriz}`, `y=${bSlope}x+${bInt}`);
-    const optionC = sys(`y=${cSlope1}x+${cInt1}`, `y=${cSlope2}x+${cInt2}`);
-    const optionD = sys(`x=${dX}`, `y=${dY}`);
-    
+    // Parallel lines: same slope, different y-intercepts.
+    const pm = nonZero(2, 9);
+    const pb1 = nonZero(1, 12);
+    let pb2 = pb1;
+    while (pb2 === pb1) pb2 = nonZero(1, 12);
+
+    // The same line written two ways: second equation multiplied through by f.
+    let sm = pm;
+    while (Math.abs(sm) === Math.abs(pm)) sm = nonZero(2, 9);
+    const sb = nonZero(1, 12);
+    const f = getRandomInt(2, 4);
+    const scaled = `${f}y = ${f * sm}x ${term(f * sb)}`;
+
+    // Different slopes, same y-intercept: one solution at (0, b).
+    const im1 = nonZero(2, 9);
+    let im2 = im1;
+    while (im2 === im1) im2 = nonZero(2, 9);
+    const ib = nonZero(1, 12);
+
+    // A horizontal or vertical line with a second line: one solution.
+    const useVertical = Math.random() < 0.5;
+    const hc = nonZero(1, 12);
+    const hm = nonZero(2, 9);
+    const hb = nonZero(1, 12);
+    const vx = nonZero(1, 9);
+    const vy = nonZero(1, 12);
+
+    const sys = (e1: string, e2: string) => `$\\begin{aligned} & ${e1} \\\\ & ${e2} \\end{aligned}$`;
+    const parallelText = sys(line(pm, pb1), line(pm, pb2));
+    const sameText = sys(line(sm, sb), scaled);
+    const interceptText = sys(line(im1, ib), line(im2, ib));
+    const hvText = useVertical ? sys(`x = ${vx}`, `y = ${vy}`) : sys(`y = ${hc}`, line(hm, hb));
+
+    const parallelWhy = askNone
+      ? ''
+      : `$${line(pm, pb1)}$ and $${line(pm, pb2)}$ have the same slope, $${pm}$, but different $y$-intercepts, $(0, ${pb1})$ and $(0, ${pb2})$, so the lines are parallel and the system has no solution, not infinitely many`;
+    const sameWhy = askNone
+      ? `dividing both sides of $${scaled}$ by $${f}$ gives $${line(sm, sb)}$, the same line as the first equation, so the system has infinitely many solutions, not no solution`
+      : '';
+    const interceptWhy = `$${line(im1, ib)}$ and $${line(im2, ib)}$ share the $y$-intercept $(0, ${ib})$ but have different slopes, $${im1}$ and $${im2}$, so the lines are not parallel and intersect at exactly one point, $(0, ${ib})$`;
+    const hvWhy = useVertical
+      ? `the vertical line $x = ${vx}$ and the horizontal line $y = ${vy}$ intersect at exactly one point, $(${vx}, ${vy})$`
+      : `the horizontal line $y = ${hc}$ has slope $0$ and the line $${line(hm, hb)}$ has slope $${hm}$, so the lines are not parallel and intersect at exactly one point`;
+
     const optionsData = [
-      { text: optionA, isCorrect: true },
-      { text: optionB, isCorrect: false },
-      { text: optionC, isCorrect: false },
-      { text: optionD, isCorrect: false }
+      { text: parallelText, isCorrect: askNone, reason: parallelWhy },
+      { text: sameText, isCorrect: !askNone, reason: sameWhy },
+      { text: interceptText, isCorrect: false, reason: interceptWhy },
+      { text: hvText, isCorrect: false, reason: hvWhy }
     ];
-    
-    // STEP 4: Shuffle and assign letters
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
-    const correctOption = shuffledOptions.find(o => o.isCorrect);
-    const correctLetter = correctOption!.letter;
-    
-    // STEP 5: Return question data
+    const correctOption = shuffledOptions.find(o => o.isCorrect)!;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
+
+    const want = askNone ? 'no solution' : 'infinitely many solutions';
+    const solution = askNone
+      ? `A system of two linear equations has no solution when its graphs are distinct parallel lines, that is, lines with the same slope and different $y$-intercepts. In choice ${correctOption.letter}, both equations are in the form $y = mx + b$, where $m$ is the slope and $(0, b)$ is the $y$-intercept. The equations $${line(pm, pb1)}$ and $${line(pm, pb2)}$ both have slope $${pm}$, and their $y$-intercepts are $(0, ${pb1})$ and $(0, ${pb2})$, which are different. So the lines are parallel and never intersect, and the system has no solution.`
+      : `A system of two linear equations has infinitely many solutions when both equations describe the same line. In choice ${correctOption.letter}, dividing both sides of $${scaled}$ by $${f}$ gives $${line(sm, sb)}$, which is the first equation. Since both equations describe the same line, every point on that line is a solution, and the system has infinitely many solutions.`;
+
+    const explanation = `Choice ${correctOption.letter} is correct. ${solution} ` +
+      incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ');
+
     return {
-      questionText: questionText,
+      questionText: `Which of the following systems of linear equations has ${want}?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: optionA,
-      explanation: `To determine which system has no solution, we need to compare the slopes and y-intercepts of the linear equations. A system of linear equations has **no solution** if the lines are parallel. Parallel lines have the **same slope** ($m$) but **different y-intercepts** ($b$).\n\nThe equations are given in slope-intercept form, $y=mx+b$, where $m$ is the slope and $b$ is the y-intercept.\n\nLet's analyze each option:\n\n**${correctLetter}. $y=${m}x+${b1}$ and $y=${m}x+${b2}$**\n*   Equation 1: $y=${m}x+${b1}$ $\\rightarrow$ Slope $m=${m}$, y-intercept $b=${b1}$\n*   Equation 2: $y=${m}x+${b2}$ $\\rightarrow$ Slope $m=${m}$, y-intercept $b=${b2}$\n*   **Comparison:** The slopes are equal ($${m}=${m}$), but the y-intercepts are different ($${b1}\\ne ${b2}$). This means the lines are parallel and will never intersect. Therefore, this system has **no solution**.\n\n**Other options** have different slopes, meaning they intersect at one point.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
