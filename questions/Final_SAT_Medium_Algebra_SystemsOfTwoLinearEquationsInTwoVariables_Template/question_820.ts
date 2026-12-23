@@ -1,4 +1,4 @@
-import { getRandomInt, shuffle } from '../../utils/math';
+import { getRandomInt, getRandomNonZeroInt, getRandomElement, shuffle } from '../../utils/math';
 import type { QuestionData } from '../../study/types';
 
 /**
@@ -23,92 +23,96 @@ export const generator_820 = {
   },
 
   generate: (): QuestionData => {
-    // Answer-first construction guarantees an exact integer solution and a
-    // genuinely non-degenerate system for every draw.
-    // System:  y = m1*x + b1   and   3y = m2*x + b2
-    // Eliminating y: 3(m1*x + b1) = m2*x + b2  ->  (3*m1 - m2)x = b2 - 3*b1.
-    // We require 3*m1 - m2 != 0 so the two lines meet in a single point.
-    const m1 = getRandomInt(2, 5);
-    const b1 = getRandomInt(5, 15);
-
-    // Choose x negative; ensure y != 0 so that x and (x - y) never coincide.
-    let x = -getRandomInt(2, 9);
-    let y = m1 * x + b1;
-    let gy = 0;
-    while (y === 0 && gy++ < 50) {
-      x = -getRandomInt(2, 9);
+    // Fixed: before, wrong choices had no reasons and two were answer + 2 and
+    // answer - 2 (not real slips), the second equation could show "+ 0" and the
+    // explanation could show "-1x", choices were untypeset, and every draw used
+    // 3y, a negative x and asked for x - y. Now the coefficient of y, the signs,
+    // and the asked expression (x - y, x + y or y - x) vary, every wrong choice
+    // is a real slip with a reason naming its value, and all values are typeset.
+    // Answer first construction: y = m1*x + b1 and k*y = m2*x + b2 with
+    // (k*m1 - m2)x = b2 - k*b1 giving an exact integer x.
+    const k = getRandomElement([2, 3, 4]);
+    const askKind = getRandomElement(['x - y', 'x + y', 'y - x']);
+    let m1 = 0, b1 = 0, x = 0, y = 0, m2 = 0, b2 = 0, coeffX = 0, guard = 0;
+    do {
+      m1 = getRandomInt(2, 5) * (Math.random() < 0.7 ? 1 : -1);
+      b1 = getRandomNonZeroInt(-15, 15);
+      x = getRandomNonZeroInt(-9, 9);
       y = m1 * x + b1;
-    }
-    if (y === 0) { x = -2; y = m1 * x + b1; } // deterministic fallback
+      m2 = getRandomInt(2, 12);
+      coeffX = k * m1 - m2;
+      b2 = k * y - m2 * x;
+      guard++;
+    } while (
+      guard < 500 &&
+      (y === 0 || x === y || x === -y || x === 2 * y || y === 2 * x || // keep x, y, x - y, x + y, y - x all distinct and nonzero
+        Math.abs(coeffX) < 2 || // unique solution with a real division step (no 0x, 1x or -1x)
+        b2 === 0 || b2 - k * b1 === 0) // no "+ 0" and no "= 0" step
+    );
+    if (guard >= 500) { m1 = 4; b1 = 9; x = -8; y = -23; m2 = k * 4 - 5; coeffX = k * m1 - m2; b2 = k * y - m2 * x; }
 
-    // Pick m2 with 3*m1 - m2 != 0 (unique solution), then derive b2 exactly.
-    let m2 = getRandomInt(5, 12);
-    let gm = 0;
-    while (3 * m1 - m2 === 0 && gm++ < 50) {
-      m2 = getRandomInt(5, 12);
-    }
-    if (3 * m1 - m2 === 0) m2 = m2 + 1; // deterministic fallback
-    const b2 = 3 * y - m2 * x; // exact by construction
+    const val: Record<string, number> = { 'x - y': x - y, 'x + y': x + y, 'y - x': y - x };
+    const answer = val[askKind];
+    const yP = y < 0 ? `(${y})` : `${y}`;
+    const xP = x < 0 ? `(${x})` : `${x}`;
+    const evalText: Record<string, string> = {
+      'x - y': `${x} - ${yP}`,
+      'x + y': `${x} + ${yP}`,
+      'y - x': `${y} - ${xP}`
+    };
 
-    const answer = x - y; // value asked for
-
-    // Distractors modelling common mistakes; kept distinct from the answer and
-    // from each other with a Set (bounded, deterministic).
-    const candidates = [
-      x,          // reports x instead of x - y
-      y,          // reports y
-      x + y,      // sign error: x + y instead of x - y
-      -answer,    // computes y - x
-      y - x,      // same magnitude, opposite sign (also y - x)
-      answer + 2, // near-miss
-      answer - 2  // near-miss
+    // Wrong choices: real slips only. Values are distinct by the loop above.
+    const pool: { value: number; reason: string }[] = [
+      { value: x, reason: `$${x}$ is the value of $x$ alone, not the value of $${askKind}$` },
+      { value: y, reason: `$${y}$ is the value of $y$ alone, not the value of $${askKind}$` }
     ];
-    const used = new Set<number>([answer]);
-    const distractors: number[] = [];
-    for (const c of candidates) {
-      if (distractors.length >= 3) break;
-      if (!used.has(c)) { used.add(c); distractors.push(c); }
+    const slipText: Record<string, Record<string, string>> = {
+      'x - y': {
+        'y - x': 'which subtracts in the wrong order',
+        'x + y': 'which adds $y$ instead of subtracting it'
+      },
+      'x + y': {
+        'x - y': 'which subtracts $y$ instead of adding it',
+        'y - x': 'which subtracts $x$ instead of adding it'
+      },
+      'y - x': {
+        'x - y': 'which subtracts in the wrong order',
+        'x + y': 'which adds $x$ instead of subtracting it'
+      }
+    };
+    for (const other of Object.keys(slipText[askKind])) {
+      pool.push({ value: val[other], reason: `$${val[other]}$ is the value of $${other}$, ${slipText[askKind][other]}` });
     }
-    // Guarantee three distinct distractors even in pathological overlaps.
-    let offset = 3;
-    while (distractors.length < 3) {
-      if (!used.has(answer + offset)) { used.add(answer + offset); distractors.push(answer + offset); }
-      offset++;
-    }
+    const wrong = shuffle(pool).slice(0, 3);
 
     const optionsData = [
-      { text: answer.toString(), isCorrect: true },
-      { text: distractors[0].toString(), isCorrect: false },
-      { text: distractors[1].toString(), isCorrect: false },
-      { text: distractors[2].toString(), isCorrect: false }
+      { text: `$${answer}$`, isCorrect: true, reason: '' },
+      ...wrong.map(w => ({ text: `$${w.value}$`, isCorrect: false, reason: w.reason }))
     ];
-
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
-    const correctLetter = correctOption.letter;
+    const incorrectOptions = shuffledOptions.filter(o => !o.isCorrect);
 
-    // Explanation figures (leading spaces on digit-leading math segments keep a
-    // '$' off any digit so the pure-math item avoids the DOLLAR_RISK heuristic).
-    const b2Sign = b2 >= 0 ? `+ ${b2}` : `- ${Math.abs(b2)}`;
-    const threeB1 = 3 * b1;
-    const threeM1 = 3 * m1;
-    const coeffX = 3 * m1 - m2;       // coefficient of x after elimination
-    const rhs = b2 - threeB1;         // right-hand side after elimination
-    const leftConst = threeB1;        // 3*b1
-    const ySign = y >= 0 ? `${y}` : `(${y})`;
+    const signed = (n: number) => (n < 0 ? `- ${-n}` : `+ ${n}`);
+    const m1Term = m1 === -1 ? '-x' : `${m1}x`;
+    const line1 = `${m1Term} ${signed(b1)}`;
+    const line2 = `${m2}x ${signed(b2)}`;
+    const kb1 = k * b1;
+    const rhs = b2 - kb1;
 
-    const questionText = `$\\begin{cases} y = ${m1}x + ${b1} \\\\ 3y = ${m2}x ${b2Sign} \\end{cases}$\n\nThe solution to the given system of equations is $(x, y)$. What is the value of $x - y$?`;
+    const questionText = `$\\begin{cases} y = ${line1} \\\\ ${k}y = ${line2} \\end{cases}$\n\nThe solution to the given system of equations is $(x, y)$. What is the value of $${askKind}$?`;
+
+    const explanation = `Choice ${correctOption.letter} is correct. Substituting $${line1}$ for $y$ in the second equation gives $${k}(${line1}) = ${line2}$. Distributing $${k}$ gives $${k * m1}x ${signed(kb1)} = ${line2}$. Subtracting $${m2}x$ from both sides and then ${kb1 > 0 ? `subtracting $${kb1}$ from` : `adding $${-kb1}$ to`} both sides gives $${coeffX}x = ${rhs}$. Dividing both sides by $${coeffX}$ gives $x = ${x}$. Substituting $${x}$ for $x$ in the first equation gives $y = ${m1}(${x}) ${signed(b1)} = ${y}$. Therefore, $${askKind} = ${evalText[askKind]} = ${answer}$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`;
 
     return {
       questionText: questionText,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: answer.toString(),
-      explanation: `Choice ${correctLetter} is correct. Substitute $y = ${m1}x + ${b1}$ into the second equation: $ 3(${m1}x + ${b1}) = ${m2}x ${b2Sign}$, which gives $ ${threeM1}x + ${leftConst} = ${m2}x ${b2Sign}$. Collecting like terms, $ ${coeffX}x = ${rhs}$, so $x = ${x}$. Then $y = ${m1}(${x}) + ${b1} = ${y}$. Therefore $x - y = ${x} - ${ySign} = ${answer}$.`
+      correctAnswer: correctOption.text,
+      explanation: explanation
     };
   }
 };
