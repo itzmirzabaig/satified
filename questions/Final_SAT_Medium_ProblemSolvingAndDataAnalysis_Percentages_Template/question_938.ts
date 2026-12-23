@@ -11,6 +11,15 @@ import type { QuestionData } from '../../study/types';
  * - Constraints: [Correct form is 1.43w = w + 0.43w]
  * - Question type: [Text→Multiple Choice Text]
  * - Figure generation: [No figure]
+ *
+ * FIXED (site Q1409 review): the explanation wrote the percent with a literal
+ * backslash in plain prose (the page showed a backslash before the % sign),
+ * the choices were plain text instead of math, no wrong choice reason named
+ * its value, and it only ever asked about an increase. Now it asks about an
+ * increase or a decrease, the choices are typeset, the "multiply by 35"
+ * choice is replaced by the common slip of adding or subtracting the number
+ * 35 itself, and every reason names its expression. 50% is skipped because
+ * 0.5w would appear twice.
  */
 
 export const generator_938 = {
@@ -21,40 +30,46 @@ export const generator_938 = {
     skill: "Percentages",
     difficulty: "Medium"
   },
-  
+
   generate: (): QuestionData => {
     // STEP 1: Generate random values
-    // Original: 43% - use various percentages 25-75 range
-    const percent = getRandomInt(3, 7) * 5 + getRandomInt(0, 1) * 5; // 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75
-    
+    let percent = 0;
+    do { percent = getRandomInt(11, 79); } while (percent === 50); // at 50%, 0.5w would be two choices
+    const increase = Math.random() < 0.6;
+    const clean = (x: number) => x.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+
     // STEP 2: Create options
-    const decimal = (percent / 100).toFixed(2).replace(/\.?0+$/, ''); // Clean decimal format
-    const multiplier = (1 + percent / 100).toFixed(2).replace(/\.?0+$/, '');
-    
-    const correctText = `${multiplier}w`;
-    
+    const decimal = clean(percent / 100);                 // 0.35
+    const up = clean((100 + percent) / 100);              // 1.35
+    const down = clean((100 - percent) / 100);            // 0.65
+    const correct = increase ? up : down;
+    const opposite = increase ? down : up;
+    const sign = increase ? '+' : '-';
+    const word = increase ? 'increasing' : 'decreasing';
+    const change = increase ? 'increase' : 'decrease';
+
     const optionsData = [
-      { text: correctText, isCorrect: true },
-      { text: `${(1 - percent/100).toFixed(2).replace(/\.?0+$/, '')}w`, isCorrect: false, reason: "represents a decrease rather than an increase" },
-      { text: `${percent}w`, isCorrect: false, reason: "represents multiplying by the percentage value rather than the decimal equivalent" },
-      { text: `${decimal}w`, isCorrect: false, reason: "represents only the increase, not the total new amount" }
+      { text: `$${correct}w$`, isCorrect: true, reason: '' },
+      { text: `$${opposite}w$`, isCorrect: false, reason: `$${opposite}w$ is the result of ${increase ? 'decreasing' : 'increasing'} $w$ by ${percent}%, not ${word} it` },
+      { text: `$${decimal}w$`, isCorrect: false, reason: `$${decimal}w$ is only the amount of the ${change}, ${percent}% of $w$, not the new quantity` },
+      { text: `$w ${sign} ${percent}$`, isCorrect: false, reason: `$w ${sign} ${percent}$ ${increase ? 'adds' : 'subtracts'} the number ${percent} itself instead of ${percent}% of $w$` },
     ];
-    
+
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
       letter: String.fromCharCode(65 + index)
     }));
-    
+
     const correctOption = shuffledOptions.find(o => o.isCorrect)!;
     const incorrectOptions = shuffledOptions.filter(opt => !opt.isCorrect);
-    
+
     // STEP 3: Return question data
     return {
-      questionText: `Which expression represents the result of increasing a positive quantity $w$ by ${percent}%?`,
+      questionText: `Which expression represents the result of ${word} a positive quantity $w$ by ${percent}%?`,
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
-      correctAnswer: correctText,
-      explanation: `Choice ${correctOption.letter} is correct. To find the result of increasing a quantity $w$ by ${percent}\\%, add the increase to the original amount. The increase is ${percent}\\% of $w$, or $${decimal}w$. The new quantity is $w + ${decimal}w = ${multiplier}w$. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      correctAnswer: `$${correct}w$`,
+      explanation: `Choice ${correctOption.letter} is correct. The ${change} is ${percent}% of $w$, which is $${decimal}w$. ${increase ? 'Adding the increase to' : 'Subtracting the decrease from'} the original quantity gives $w ${sign} ${decimal}w = ${correct}w$. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
