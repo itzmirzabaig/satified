@@ -44,41 +44,36 @@ export const generator_974 = {
       const nn = n / g, dd = d / g;
       return dd === 1 ? `${nn}` : `\\frac{${nn}}{${dd}}`;
     };
-    const value = (n: number, d: number): number => n / d;
-
-    let numerator = 0, denominator = 0, feetPerYard = 0;
-    let correctStr = '', wrongMultiplyStr = '', wrongNoConvStr = '', wrongAddStr = '';
-
-    let tries = 0;
+    // Fixed: feetPerYard used to be random from 2 to 5, so the stem said things like
+    // "5 feet = 1 yard" (false: 1 yard is 3 feet). It is now always 3. The given speed
+    // could also be an unreduced fraction (6/12), and the "added 3 to the denominator"
+    // distractor was not a real slip; it is now the reciprocal (seconds per yard), and
+    // every reason names its value. With 3 feet per yard the four values are always
+    // distinct: n/(3d) < n/d < 3n/d <= 27/10 < 3 < 3d/n.
+    const feetPerYard = 3;
+    let numerator = 0, denominator = 0;
     do {
       numerator = getRandomInt(1, 9);
       denominator = getRandomInt(10, 30);
-      feetPerYard = getRandomInt(2, 5);
+    } while (gcd(numerator, denominator) !== 1);
 
-      // Correct: divide the rate by feetPerYard -> numerator / (denominator * feetPerYard)
-      correctStr = frac(numerator, denominator * feetPerYard);
-      // Wrong 1: multiply instead of divide -> (numerator * feetPerYard) / denominator
-      wrongMultiplyStr = frac(numerator * feetPerYard, denominator);
-      // Wrong 2: forget to convert, leave the rate in feet per second
-      wrongNoConvStr = frac(numerator, denominator);
-      // Wrong 3: add feetPerYard to the denominator instead of multiplying
-      wrongAddStr = frac(numerator, denominator + feetPerYard);
-    } while (
-      tries++ < 50 &&
-      new Set([
-        value(numerator, denominator * feetPerYard),
-        value(numerator * feetPerYard, denominator),
-        value(numerator, denominator),
-        value(numerator, denominator + feetPerYard)
-      ]).size !== 4
-    );
+    // Correct: divide the rate by 3 -> numerator / (3 * denominator)
+    const correctStr = frac(numerator, denominator * feetPerYard);
+    // Wrong 1: multiply by 3 instead of dividing
+    const wrongMultiplyStr = frac(numerator * feetPerYard, denominator);
+    // Wrong 2: forget to convert, leave the rate in feet per second
+    const wrongNoConvStr = frac(numerator, denominator);
+    // Wrong 3: inverted rate, seconds per yard instead of yards per second
+    const wrongInvertStr = frac(denominator * feetPerYard, numerator);
 
     const optionsData = [
-      { text: correctStr, isCorrect: true },
-      { text: wrongMultiplyStr, isCorrect: false, reason: `comes from multiplying the rate by ${feetPerYard} instead of dividing by ${feetPerYard}` },
-      { text: wrongNoConvStr, isCorrect: false, reason: `is the original speed in feet per second, left without converting to yards` },
-      { text: wrongAddStr, isCorrect: false, reason: `adds ${feetPerYard} to the denominator instead of multiplying the denominator by ${feetPerYard}` }
+      { text: correctStr, isCorrect: true, reason: '' },
+      { text: wrongMultiplyStr, isCorrect: false, reason: `$${wrongMultiplyStr}$ is the result of multiplying the speed by ${feetPerYard} instead of dividing it by ${feetPerYard}; that would give the speed in a unit smaller than a foot, not in yards` },
+      { text: wrongNoConvStr, isCorrect: false, reason: `$${wrongNoConvStr}$ is the original speed in feet per second, never converted to yards` },
+      { text: wrongInvertStr, isCorrect: false, reason: `$${wrongInvertStr}$ is the reciprocal of the correct speed, which is the number of seconds the insect needs to move 1 yard, not the number of yards it moves in 1 second` }
     ];
+    const unreduced = `\\frac{${numerator}}{${denominator * feetPerYard}}`;
+    const finalStep = unreduced === correctStr ? '' : ` = ${correctStr}`;
 
     const shuffledOptions = shuffle(optionsData).map((opt, index) => ({
       ...opt,
@@ -94,7 +89,7 @@ export const generator_974 = {
       figureCode: null,
       options: shuffledOptions.map(o => ({ text: o.text })),
       correctAnswer: correctStr,
-      explanation: `Choice ${correctLetter} is correct. Because ${feetPerYard} feet make 1 yard, dividing the speed by ${feetPerYard} converts feet per second to yards per second: $\\frac{${numerator}}{${denominator}} \\div ${feetPerYard} = \\frac{${numerator}}{${denominator}} \\times \\frac{1}{${feetPerYard}} = \\frac{${numerator}}{${denominator * feetPerYard}} = ${correctStr}$ yards per second. Choice ${incorrectOptions[0].letter} is incorrect because it ${incorrectOptions[0].reason}. Choice ${incorrectOptions[1].letter} is incorrect because it ${incorrectOptions[1].reason}. Choice ${incorrectOptions[2].letter} is incorrect because it ${incorrectOptions[2].reason}.`
+      explanation: `Choice ${correctLetter} is correct. Because ${feetPerYard} feet make 1 yard, dividing the speed by ${feetPerYard} converts feet per second to yards per second: $\\frac{${numerator}}{${denominator}} \\div ${feetPerYard} = \\frac{${numerator}}{${denominator}} \\times \\frac{1}{${feetPerYard}} = ${unreduced}${finalStep}$. So the insect moves $${correctStr}$ yards per second. ${incorrectOptions.map(o => `Choice ${o.letter} is incorrect because ${o.reason}.`).join(' ')}`
     };
   }
 };
